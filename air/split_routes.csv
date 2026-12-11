@@ -1,0 +1,37 @@
+﻿airport,airline_icao,airline,origin_iata,origin_icao,origin,terminal,origin_country
+LHR,BAW,British Airways,ATL,KATL,Hartsfield-Jackson Atlanta International Airport,T3,US
+LHR,BAW,British Airways,AUS,KAUS,Austin-Bergstrom International Airport,T3,US
+LHR,BAW,British Airways,BAH,OBBI,Bahrain International Airport,T3,BH
+LHR,BAW,British Airways,BWI,KBWI,Baltimore-Washington International Thurgood Marshall Airport,T3,US
+LHR,BAW,British Airways,BDA,TXKF,L.F. Wade International Airport,T3,BM
+LHR,BAW,British Airways,OTP,LROP,Henri Coandă International Airport,T3,RO
+LHR,BAW,British Airways,BUD,LHBP,Budapest Ferenc Liszt International Airport,T3,HU
+LHR,BAW,British Airways,DFW,KDFW,Dallas-Fort Worth International Airport,T3,US
+LHR,BAW,British Airways,FSC,LFKF,Figari Sud-Corse Airport,T3,FR
+LHR,BAW,British Airways,GIB,LXGB,Gibraltar Airport,T3,GI
+LHR,BAW,British Airways,GOT,ESGG,Gothenburg-Landvetter Airport,T3,SE
+LHR,BAW,British Airways,GCM,MWCR,Owen Roberts International Airport,T3,KY
+LHR,BAW,British Airways,HAJ,EDDV,Hannover Airport,T3,DE
+LHR,BAW,British Airways,KRK,EPKK,Kraków John Paul II International Airport,T3,PL
+LHR,BAW,British Airways,LUX,ELLX,Luxembourg-Findel International Airport,T3,LU
+LHR,BAW,British Airways,LYS,LFLL,Lyon Saint-Exupery Airport,T3,FR
+LHR,BAW,British Airways,MRS,LFML,Marseille Provence Airport,T3,FR
+LHR,BAW,British Airways,NAP,LIRN,Napoli / Capodichino International Airport,T3,IT
+LHR,BAW,British Airways,OLB,LIEO,Olbia / Costa Smeralda Airport,T3,IT
+LHR,BAW,British Airways,OSL,ENGM,Oslo Gardermoen Airport,T3,NO
+LHR,BAW,British Airways,PMI,LEPA,Palma De Mallorca Airport,T3,ES
+LHR,BAW,British Airways,PEG,LIRZ,Perugia / San Egidio Airport,T3,IT
+LHR,BAW,British Airways,PHX,KPHX,Phoenix Sky Harbor International Airport,T3,US
+LHR,BAW,British Airways,PRG,LKPR,Václav Havel Airport,T3,CZ
+LHR,BAW,British Airways,PLS,MBPV,Providenciales Airport,T3,TC
+LHR,BAW,British Airways,RIX,EVRA,Riga International Airport,T3,LV
+LHR,BAW,British Airways,RMI,LIPR,Rimini / Miramare - Federico Fellini International Airport,T3,IT
+LHR,BAW,British Airways,GRU,SBGR,Guarulhos - Governador Andre Franco Montoro International Airport,T3,BR
+LHR,BAW,British Airways,SOF,LBSF,Sofia Airport,T3,BG
+LHR,BAW,British Airways,STR,EDDS,Stuttgart Airport,T3,DE
+LHR,BAW,British Airways,TIA,LATI,Tirana International Airport Mother Teresa,T3,AL
+LHR,BAW,British Airways,TIV,LYTV,Tivat Airport,T3,ME
+LHR,BAW,British Airways,TLS,LFBO,Toulouse-Blagnac Airport,T3,FR
+LHR,BAW,British Airways,VLC,LEVC,Valencia Airport,T3,ES
+LHR,BAW,British Airways,YVR,CYVR,Vancouver International Airport,T3,CA
+LHR,BAW,British Airways,VIE,LOWW,Vienna International Airport,T3,AT

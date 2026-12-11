@@ -1,0 +1,7 @@
+pandas
+requests
+python-dotenv
+airportsdata
+pycountry
+mcp>=2
+uvicorn

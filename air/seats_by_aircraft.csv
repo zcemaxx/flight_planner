@@ -1,0 +1,54 @@
+﻿typecode,aircraft,seats,notes,source
+A319,Airbus A319,140,,PLACEHOLDER: typical seats per type; real layouts vary by airline
+A320,Airbus A320,170,,PLACEHOLDER: typical seats per type; real layouts vary by airline
+A20N,Airbus A320neo,175,,PLACEHOLDER: typical seats per type; real layouts vary by airline
+A321,Airbus A321,195,,PLACEHOLDER: typical seats per type; real layouts vary by airline
+A21N,Airbus A321neo,200,,PLACEHOLDER: typical seats per type; real layouts vary by airline
+A338,Airbus A330-800neo,235,,https://www.aerolopa.com/ku-338
+BCS1,Airbus A220-100,120,,PLACEHOLDER: typical seats per type; real layouts vary by airline
+BCS3,Airbus A220-300,145,,PLACEHOLDER: typical seats per type; real layouts vary by airline
+B737,Boeing 737-700,145,,PLACEHOLDER: typical seats per type; real layouts vary by airline
+B738,Boeing 737-800,180,,PLACEHOLDER: typical seats per type; real layouts vary by airline
+B38M,Boeing 737 MAX 8,180,,PLACEHOLDER: typical seats per type; real layouts vary by airline
+B739,Boeing 737-900,185,,PLACEHOLDER: typical seats per type; real layouts vary by airline
+B39M,Boeing 737 MAX 9,190,,PLACEHOLDER: typical seats per type; real layouts vary by airline
+B773,Boeing 777-300,300,,
+E190,Embraer E190,100,,PLACEHOLDER: typical seats per type; real layouts vary by airline
+E195,Embraer E195,120,,PLACEHOLDER: typical seats per type; real layouts vary by airline
+E290,Embraer E190-E2,105,,PLACEHOLDER: typical seats per type; real layouts vary by airline
+E295,Embraer E195-E2,130,,PLACEHOLDER: typical seats per type; real layouts vary by airline
+AT76,ATR 72-600,70,,PLACEHOLDER: typical seats per type; real layouts vary by airline
+DH8D,De Havilland Dash 8-400,78,,PLACEHOLDER: typical seats per type; real layouts vary by airline
+B752,Boeing 757-200,190,,PLACEHOLDER: typical seats per type; real layouts vary by airline
+B763,Boeing 767-300,230,,PLACEHOLDER: typical seats per type; real layouts vary by airline
+B764,Boeing 767-400,240,,PLACEHOLDER: typical seats per type; real layouts vary by airline
+B772,Boeing 777-200,300,,PLACEHOLDER: typical seats per type; real layouts vary by airline
+B77L,Boeing 777-200LR,300,Also built as freighters: cargo flights are usually excluded by having no terminal,PLACEHOLDER: typical seats per type; real layouts vary by airline
+B77W,Boeing 777-300ER,360,,PLACEHOLDER: typical seats per type; real layouts vary by airline
+B788,Boeing 787-8,240,,PLACEHOLDER: typical seats per type; real layouts vary by airline
+B789,Boeing 787-9,280,,PLACEHOLDER: typical seats per type; real layouts vary by airline
+B78X,Boeing 787-10,320,,PLACEHOLDER: typical seats per type; real layouts vary by airline
+A332,Airbus A330-200,260,,PLACEHOLDER: typical seats per type; real layouts vary by airline
+A333,Airbus A330-300,290,,PLACEHOLDER: typical seats per type; real layouts vary by airline
+A339,Airbus A330-900neo,290,,PLACEHOLDER: typical seats per type; real layouts vary by airline
+A359,Airbus A350-900,320,,PLACEHOLDER: typical seats per type; real layouts vary by airline
+A35K,Airbus A350-1000,360,,PLACEHOLDER: typical seats per type; real layouts vary by airline
+A388,Airbus A380,500,"e.g. Emirates, Qatar, BA, Singapore",PLACEHOLDER: typical seats per type; real layouts vary by airline
+A380,Airbus A380,500,,
+B744,Boeing 747-400,380,Also built as freighters: cargo flights are usually excluded by having no terminal,PLACEHOLDER: typical seats per type; real layouts vary by airline
+B748,Boeing 747-8,400,Also built as freighters: cargo flights are usually excluded by having no terminal,PLACEHOLDER: typical seats per type; real layouts vary by airline
+A306,Airbus A300-600 (freighter),0,,
+F100,Fokker 100,100,,
+E145,Embraer 145,50,,
+CL30,Bombardier Challenger 300,9,,
+C25A,Cessna Citation CJ2,6,,
+C550,Cessna Citation II,8,,
+C68A,Cessna Citation Latitude,9,,
+GLF4,Gulfstream IV,14,,
+PA34,Piper Seneca,4,,
+DA42,Diamond DA42,3,,
+EFOX,Eurofox,1,,
+CTLN,Catalina,0,,
+SF25,Scheibe SF25 motor glider,0,,
+SC7,Short Skyvan,0,,
+SB91,Saab 91D Safir,0,,

@@ -1,0 +1,103 @@
+{
+  "generated_utc": "2026-12-07T07:33:27+00:00",
+  "days": [
+    "2026-11-30",
+    "2026-12-06"
+  ],
+  "passengers_per_flight": "aircraft type from the OpenSky aircraft database, else long_haul_flights.csv; seats from seats_by_airline.csv (airline + type), else seats_by_aircraft.csv, else default seats",
+  "default_seats": 150,
+  "load_factor": 0.9,
+  "assumptions": [
+    "desk_share_by_origin.csv",
+    "egate_countries.csv",
+    "seats_by_aircraft.csv",
+    "seats_by_airline.csv",
+    "long_haul_flights.csv"
+  ],
+  "connecting_ratio": "not applied: all passengers assumed to enter the UK",
+  "source": "OpenSky Network (opensky-network.org), aggregated hourly counts",
+  "flight_days": {
+    "flights_seen": 287,
+    "long_haul_flights_not_seen": 2
+  },
+  "coverage": {
+    "LGW": {
+      "arrivals": 1917,
+      "no_border_dropped": 360,
+      "unknown_origin": 150,
+      "origin_sources": {
+        "OpenSky estimate": 0.759,
+        "flight row": 0.152,
+        "unknown": 0.089
+      },
+      "avg_pax_per_flight": 170.0,
+      "seats_from_aircraft_type": 0.0,
+      "seat_sources": {
+        "airline's own layout": 0.696,
+        "typical for type": 0.174,
+        "default": 0.13
+      },
+      "type_sources": {
+        "aircraft database": 0.859,
+        "unknown": 0.126,
+        "flight row": 0.015
+      },
+      "types_to_add": {
+        "DA62": 1,
+        "A109": 1,
+        "FA50": 1,
+        "EC35": 1,
+        "C525": 1,
+        "GLF6": 1
+      },
+      "desk_share_of_entering": 0.254,
+      "international": 1557,
+      "unknown_terminal": 11,
+      "unknown_share": 0.007,
+      "airlines_to_add": {
+        "MAC": 3,
+        "XMS": 2,
+        "PVG": 2,
+        "DLA": 1,
+        "AXY": 1,
+        "GRD": 1,
+        "LXJ": 1
+      }
+    },
+    "LHR": {
+      "arrivals": 4354,
+      "no_border_dropped": 567,
+      "unknown_origin": 108,
+      "origin_sources": {
+        "OpenSky estimate": 0.556,
+        "flight row": 0.418,
+        "unknown": 0.026
+      },
+      "avg_pax_per_flight": 203.4,
+      "seats_from_aircraft_type": 0.0,
+      "seat_sources": {
+        "airline's own layout": 0.844,
+        "typical for type": 0.098,
+        "default": 0.058
+      },
+      "type_sources": {
+        "aircraft database": 0.91,
+        "unknown": 0.058,
+        "flight row": 0.032
+      },
+      "types_to_add": {},
+      "desk_share_of_entering": 0.3,
+      "international": 3787,
+      "unknown_terminal": 19,
+      "unknown_share": 0.005,
+      "airlines_to_add": {
+        "BCS": 13,
+        "GZB": 2,
+        "SHT": 1,
+        "QAF": 1,
+        "V8O": 1,
+        "ULC": 1
+      }
+    }
+  }
+}

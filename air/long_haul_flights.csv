@@ -1,0 +1,290 @@
+﻿callsign,flight_number,airline_icao,origin_icao,distance_km,typical_arrival_local,terminal,aircraft,typecode,desk_share,flights_per_week,source,accessed,notes
+CES551,MU551,CES,ZSPD,9241,17:15,T4,Boeing 777-300ER,B77W,0.9,7,"OpenSky, flightradar24",2026/12/4,PVG-LHR; Chinese passport holders go to staffed desk; desk_share 0.9 is an assumption: most passengers Chinese passport holders
+BAW12,BA12,BAW,WSSS,10883,5:19,T5,Airbus A380,A388,0.5,7,"OpenSky, flightradar24",2026/12/4,SIN-LHR; SG is egate country; aircraft seen: B77W 2/7; Indian passport holders transfer at SG go to staffed desk
+BAW16,BA16,BAW,WSSS,10883,5:06,T5,Boeing 777-300ER,B77W,0.1,7,"OpenSky, flightradar24",2026/12/4,SYD-SIN-LHR; AU is egate country
+QFA1,QF1,QFA,WSSS,10883,6:12,T3,Airbus A380,A388,0.1,7,"OpenSky, flightradar24",2026/12/4,SYD-SIN-LHR; AU is egate country
+SIA322,SQ322,SIA,WSSS,10883,5:28,T2,Airbus A380,A388,0.5,7,"OpenSky, flightradar24",2026/12/4,SIN-LHR; SG is egate country; Indian/Chinese passport holders transfer at SG go to staffed desk
+SIA318,SQ318,SIA,WSSS,10883,18:45,T2,Boeing 777-300ER,B77W,0.5,7,"OpenSky, flightradar24",2026/12/4,SIN-LHR; SG is egate country; Indian/Chinese passport holders transfer at SG go to staffed desk
+SIA306,SQ306,SIA,WSSS,10883,7:14,T2,Airbus A350-900,A359,0.5,7,"OpenSky, flightradar24",2026/12/4,SIN-LHR; SG is egate country; Indian/Chinese passport holders transfer at SG go to staffed desk
+SIA308,SQ308,SIA,WSSS,10883,15:31,T2,Airbus A380,A388,0.5,7,"OpenSky, flightradar24",2026/12/4,SIN-LHR; SG is egate country; Indian/Chinese passport holders transfer at SG go to staffed desk
+QFA219,QF219,QFA,WSSS,10883,5:37,T3,Boeing 787-9,B789,0.1,7,"OpenSky, flightradar24",2026/12/4,PER-SIN-LHR; AU is egate country
+SIA314,SQ314,SIA,WSSS,10872,8:53,N,Airbus A350-900,A359,0.5,7,"OpenSky, flightradar24",2026/12/4,SIN-LGW; SG is egate country; Indian/Chinese passport holders transfer at SG go to staffed desk
+SIA312,SQ312,SIA,WSSS,10872,6:15,N,Airbus A350-900,A359,0.5,7,"OpenSky, flightradar24",2026/12/4,SIN-LGW; SG is egate country; Indian/Chinese passport holders transfer at SG go to staffed desk
+MAS2,MH2,MAS,WMKK,10605,5:21,T4,Airbus A350-900,A359,0.7,7,"OpenSky, flightradar24",2026/12/4,KUL-LHR; Malaysian passport holders go to staffed desk
+BAW34,BA34,BAW,WMKK,10605,5:04,T5,Boeing 787-9,B789,0.7,7,"OpenSky, flightradar24",2026/12/4,KUL-LHR; Malaysian passport holders go to staffed desk
+MAS4,MH4,MAS,WMKK,10605,15:20,T4,Airbus A350-900,A359,0.7,7,"OpenSky, flightradar24",2026/12/4,KUL-LHR; Malaysian passport holders go to staffed desk
+CAL081,CI081,CAL,RCTP,9784,16:43,T3,Airbus A350-900,A359,0.7,5,"OpenSky, flightradar24",2026/12/4,TPE-LHR; Taiwanese passport holders go to staffed desk
+BAW42,BA42,BAW,FACT,9681,6:27,T5,Boeing 777-300ER,B77W,0.7,7,"OpenSky, flightradar24",2026/12/4,CPT-LHR; South African passport holders go to staffed desk
+VIR479F,VS479,VIR,FACT,9681,6:35,T3,Boeing 787-9,B789,0.7,7,"OpenSky, flightradar24",2026/12/4,CPT-LHR; South African passport holders go to staffed desk
+BAW58L,BA58,BAW,FACT,9681,4:37,T5,Boeing 777-200,B772,0.7,7,"OpenSky, flightradar24",2026/12/4,CPT-LHR; South African passport holders go to staffed desk
+CPA257,CX257,CPA,VHHH,9631,14:54,T3,Airbus A350-900,A359,0.7,7,"OpenSky, flightradar24",2026/12/4,HKG-LHR; Hong Kong passport holders go to staffed desk; aircraft seen: A35K 3/7
+CPA251,CX251,CPA,VHHH,9631,5:37,T3,Boeing 777-300ER,B77W,0.7,7,"OpenSky, flightradar24",2026/12/4,HKG-LHR; Hong Kong passport holders go to staffed desk
+CPA253,CX253,CPA,VHHH,9631,20:20,T3,Boeing 777-300ER,B77W,0.7,7,"OpenSky, flightradar24",2026/12/4,HKG-LHR; Hong Kong passport holders go to staffed desk
+CPA255,CX255,CPA,VHHH,9631,7:03,T3,Boeing 777-300ER,B77W,0.7,7,"OpenSky, flightradar24",2026/12/4,HKG-LHR; Hong Kong passport holders go to staffed desk
+BAW32,BA32,BAW,VHHH,9631,5:44,T5,Airbus A350-1000,A35K,0.7,7,"OpenSky, flightradar24",2026/12/4,HKG-LHR; Hong Kong passport holders go to staffed desk
+CPA239,CX239,CPA,VHHH,9631,17:17,T3,Airbus A350-1000,A35K,0.7,5,"OpenSky, flightradar24",2026/12/4,HKG-LHR; Hong Kong passport holders go to staffed desk; aircraft seen: A359 1/5
+CSZ887,ZH887,CSZ,ZGSZ,9595,19:12,T2,Airbus A350-900,A359,0.9,7,"OpenSky, flightradar24",2026/12/4,SZX-LHR; Chinese passport holders go to staffed desk; aircraft seen: A333 2/7
+ANA211,NH211,ANA,RJTT,9591,15:31,T2,Boeing 777-300ER,B77W,0.1,7,"OpenSky, flightradar24",2026/12/4,HND-LHR; JP is egate country
+JAL41,JL41,JAL,RJTT,9591,6:18,T3,Airbus A350-1000,A35K,0.1,7,"OpenSky, flightradar24",2026/12/4,HND-LHR; JP is egate country
+JAL43,JL43,JAL,RJTT,9591,15:06,T3,Airbus A350-1000,A35K,0.1,7,"OpenSky, flightradar24",2026/12/4,HND-LHR; JP is egate country
+BAW6,BA6,BAW,RJTT,9591,19:10,T5,Boeing 777-200,B772,0.1,7,"OpenSky, flightradar24",2026/12/4,HND-LHR; JP is egate country
+BAW8,BA8,BAW,RJTT,9591,15:19,T5,Boeing 787-9,B789,0.1,7,"OpenSky, flightradar24",2026/12/4,HND-LHR; JP is egate country
+EVA067,BR067,EVA,VTBS,9578,19:04,T2,Boeing 777-300ER,B77W,0.7,7,"OpenSky, flightradar24",2026/12/4,TPE-BKK-LHR; Taiwanese passport holders go to staffed desk
+THA916,TG916,THA,VTBS,9578,19:25,T2,Boeing 777-300ER,B77W,0.7,7,"OpenSky, flightradar24",2026/12/4,BKK-LHR; Thai passport holders go to staffed desk
+SVA119,SV119,SVA,OEJN,4748,12:21,T4,Boeing 787-10,B78X,0.9,7,"OpenSky, flightradar24",2026/12/4,"JED-LHR; Saudi passport holders go to staffed desk; aircraft seen: B77W 3/7, B789 1/7"
+BAW2230,BA2230,BAW,VTBS,9570,5:05,S,Boeing 777-200,B772,0.5,6,"OpenSky, flightradar24",2026/12/4,BKK-LGW; Thai passport holders go to staffed desk
+BAW246,BA246,BAW,SBGR,9460,6:08,T3,Airbus A350-1000,A35K,0.7,7,"OpenSky, flightradar24",2026/12/4,GRU-LHR; Brazilian passport holders go to staffed desk
+TAM8084,LA8084,TAM,SBGR,9460,14:39,T3,Boeing 777-300ER,B77W,0.9,7,"OpenSky, flightradar24",2026/12/4,GRU-LHR; Brazilian passport holders go to staffed desk
+BAW248,BA248,BAW,SBGL,9253,8:18,T5,Boeing 777-200,B772,0.7,7,"OpenSky, flightradar24",2026/12/4,EZE-GIG-LHR; Argentine passport holders go to staffed desk
+BAW56,BA56,BAW,FAOR,9074,4:42,T5,Airbus A380,A388,0.7,7,"OpenSky, flightradar24",2026/12/4,JNB-LHR; South African passport holders go to staffed desk
+VIR450,VS450,VIR,FAOR,9074,6:49,T3,Airbus A350-1000,A35K,0.7,7,"OpenSky, flightradar24",2026/12/4,JNB-LHR; South African passport holders go to staffed desk
+BAW54,BA54,BAW,FAOR,9074,6:49,T5,Boeing 787-9,B789,0.7,7,"OpenSky, flightradar24",2026/12/4,JNB-LHR; South African passport holders go to staffed desk
+MAU42,MK42,MAU,FIMP,9748,6:44,N,Airbus A350-900,A359,0.5,5,"OpenSky, flightradar24",2026/12/4,MRU-LGW; Mauritian passport holders go to staffed desk
+AMX007,AM007,AMX,MMMX,8904,14:45,T3,Boeing 787-9,B789,0.9,7,"OpenSky, flightradar24",2026/12/4,MEX-LHR; Mexican passport holders go to staffed desk; aircraft seen: B788 1/7; 2/7 flights in B788
+BAW242,BA242,BAW,MMMX,8904,13:03,T5,Boeing 787-9,B789,0.7,5,"OpenSky, flightradar24",2026/12/4,MEX-LHR; Mexican passport holders go to staffed desk
+AAR521,OZ521,AAR,RKSI,8861,15:56,T2,Airbus A350-900,A359,0.1,7,"OpenSky, flightradar24",2026/12/4,ICN-LHR; KR is egate country
+KAL907,KE907,KAL,RKSI,8861,16:39,T4,Boeing 777-300ER,B77W,0.1,7,"OpenSky, flightradar24",2026/12/4,ICN-LHR; KR is egate country
+VIR209,VS209,VIR,RKSI,8861,19:44,T3,Boeing 787-9,B789,0.1,6,"OpenSky, flightradar24",2026/12/4,ICN-LHR; KR is egate country
+BAW272,BA272,BAW,KSAN,8807,12:52,T5,Boeing 777-200,B772,0.1,7,"OpenSky, flightradar24",2026/12/4,SAN-LHR; US is egate country; aircraft seen: B77W 2/7
+AAL134,AA134,AAL,KLAX,8760,11:14,T3,Boeing 777-300ER,B77W,0.1,7,"OpenSky, flightradar24",2026/12/4,LAX-LHR; US is egate country
+UAL923,UA923,UAL,KLAX,8760,13:19,T2,Boeing 787-9,B789,0.1,7,"OpenSky, flightradar24",2026/12/4,LAX-LHR; US is egate country
+BAW4E,BA268,BAW,KLAX,8760,15:18,T5,Boeing 777-300ER,B77W,0.1,7,"OpenSky, flightradar24",2026/12/4,LAX-LHR; US is egate country
+VIR8Y,VS8,VIR,KLAX,8760,11:06,T3,Airbus A350-1000,A35K,0.1,7,"OpenSky, flightradar24",2026/12/4,LAX-LHR; US is egate country; aircraft seen: A339 2/7
+BAW8DS,BA282,BAW,KLAX,8760,9:43,T5,Boeing 777-300ER,B77W,0.1,7,"OpenSky, flightradar24",2026/12/4,LAX-LHR; US is egate country
+VIR24M,VS24,VIR,KLAX,8760,16:44,T3,Boeing 787-9,B789,0.1,7,"OpenSky, flightradar24",2026/12/4,LAX-LHR; US is egate country; aircraft seen: A35K 1/7
+AAL136,AA136,AAL,KLAX,8760,12:41,T3,Boeing 787-9,B789,0.1,7,"OpenSky, flightradar24",2026/12/4,LAX-LHR; US is egate country
+BAW28F,BA280,BAW,KLAX,8760,12:15,T5,Boeing 777-300ER,B77W,0.1,7,"OpenSky, flightradar24",2026/12/4,LAX-LHR; US is egate country
+BAW232,BA232,BAW,MROC,8708,10:41,T5,Boeing 787-8,B788,0.7,5,"OpenSky, flightradar24",2026/12/4,SJO-LHR; Costa Rican passport holders go to staffed desk
+UAL930,UA930,UAL,KSFO,8616,11:16,T2,Boeing 787-9,B789,0.1,7,"OpenSky, flightradar24",2026/12/4,SFO-LHR; US is egate country
+BAW2X,BA284,BAW,KSFO,8616,11:42,T5,Airbus A380,A388,0.1,7,"OpenSky, flightradar24",2026/12/4,SFO-LHR; US is egate country
+VIR20V,VS20,VIR,KSFO,8616,10:50,T3,Boeing 787-9,B789,0.1,7,"OpenSky, flightradar24",2026/12/4,SFO-LHR; US is egate country
+UAL901,UA901,UAL,KSFO,8616,7:05,T2,Boeing 787-9,B789,0.1,7,"OpenSky, flightradar24",2026/12/4,SFO-LHR; US is egate country
+BAW6B,BA286,BAW,KSFO,8616,14:40,T5,Boeing 777-300ER,B77W,0.1,7,"OpenSky, flightradar24",2026/12/4,SFO-LHR; US is egate country; aircraft seen: B772 2/7
+AVA120,AV120,AVA,SKBO,8473,14:35,T2,Boeing 787-8,B788,0.9,7,"OpenSky, flightradar24",2026/12/4,BOG-LHR; Colombian passport holders go to staffed desk
+BAW3GB,BA288,BAW,KPHX,8463,13:35,T3,Airbus A350-1000,A35K,0.1,7,"OpenSky, flightradar24",2026/12/4,PHX-LHR; US is egate country
+BAW4LV,BA274,BAW,KLAS,8395,14:27,T5,Airbus A350-1000,A35K,0.1,7,"OpenSky, flightradar24",2026/12/4,LAS-LHR; US is egate country
+VIR156T,VS156,VIR,KLAS,8395,16:05,T3,Boeing 787-9,B789,0.1,7,"OpenSky, flightradar24",2026/12/4,LAS-LHR; US is egate country
+CSN673,CZ673,CSN,ZBAD,8197,17:50,T4,Airbus A350-900,A359,0.9,7,"OpenSky, flightradar24",2026/12/4,PKX-LHR; Chinese passport holders go to staffed desk
+BAW36,BA36,BAW,VOMM,8235,13:13,T5,Boeing 787-8,B788,0.7,7,"OpenSky, flightradar24",2026/12/4,MAA-LHR; Indian passport holders go to staffed desk
+AIC47X,AI133,AIC,VOBL,8047,19:13,T2,Boeing 787-8,B788,0.9,7,"OpenSky, flightradar24",2026/12/4,BLR-LHR; Indian passport holders go to staffed desk
+BAW118,BA118,BAW,VOBL,8047,13:15,T5,Boeing 777-200,B772,0.7,7,"OpenSky, flightradar24",2026/12/4,BLR-LHR; Indian passport holders go to staffed desk
+BAW130,BA130,BAW,VOBL,8047,8:19,T5,Boeing 787-8,B788,0.7,7,"OpenSky, flightradar24",2026/12/4,BLR-LHR; Indian passport holders go to staffed desk; aircraft seen: B789 1/7
+VIR317,VS317,VIR,VOBL,8047,11:02,T3,Boeing 787-9,B789,0.7,7,"OpenSky, flightradar24",2026/12/4,BLR-LHR; Indian passport holders go to staffed desk
+BAW2202,BA2202,BAW,MMUN,7977,8:46,S,Boeing 777-200,B772,0.7,7,"OpenSky, flightradar24",2026/12/4,CUN-LGW; Mexican passport holders go to staffed desk
+BAW19W,BA190,BAW,KAUS,7893,10:05,T3,Airbus A350-1000,A35K,0.1,7,"OpenSky, flightradar24",2026/12/4,AUS-LHR; US is egate country
+BAW26V,BA266,BAW,KPDX,7886,11:12,T5,Boeing 787-8,B788,0.1,4,"OpenSky, flightradar24",2026/12/4,PDX-LHR; US is egate country
+BAW81V,BA194,BAW,KIAH,7763,6:54,T5,Boeing 787-9,B789,0.1,7,"OpenSky, flightradar24",2026/12/4,IAH-LHR; US is egate country; aircraft seen: B788 1/7
+UAL880,UA880,UAL,KIAH,7763,7:39,T2,Boeing 777-200,B772,0.1,7,"OpenSky, flightradar24",2026/12/4,IAH-LHR; US is egate country; aircraft seen: B789 3/7
+UAL5,UA5,UAL,KIAH,7763,10:25,T2,Boeing 777-200,B772,0.1,7,"OpenSky, flightradar24",2026/12/4,IAH-LHR; US is egate country
+BAW196E,BA196,BAW,KIAH,7763,12:34,T5,Boeing 787-8,B788,0.1,5,"OpenSky, flightradar24",2026/12/4,IAH-LHR; US is egate country; aircraft seen: B78X 1/5
+ASA100,AS100,ASA,KSEA,7702,12:14,T3,Boeing 787-9,B789,0.1,7,"OpenSky, flightradar24",2026/12/4,SEA-LHR; US is egate country
+DAL20,DL20,DAL,KSEA,7702,10:15,T3,Airbus A330-200,A332,0.1,7,"OpenSky, flightradar24",2026/12/4,SEA-LHR; US is egate country
+BAW48Q,BA48,BAW,KSEA,7702,11:46,T5,Boeing 787-10,B78X,0.1,7,"OpenSky, flightradar24",2026/12/4,SEA-LHR; US is egate country; aircraft seen: B789 1/7
+AAL50,AA50,AAL,KDFW,7627,6:44,T3,Boeing 777-300ER,B77W,0.1,7,"OpenSky, flightradar24",2026/12/4,DFW-LHR; US is egate country; aircraft seen: B772 1/7
+AAL80,AA80,AAL,KDFW,7627,9:40,T3,Boeing 787-9,B789,0.1,7,"OpenSky, flightradar24",2026/12/4,DFW-LHR; US is egate country
+BAW8K,BA192,BAW,KDFW,7627,12:04,T3,Airbus A350-1000,A35K,0.1,7,"OpenSky, flightradar24",2026/12/4,DFW-LHR; US is egate country
+AAL20,AA20,AAL,KDFW,7627,8:13,T3,Boeing 777-300ER,B77W,0.1,7,"OpenSky, flightradar24",2026/12/4,DFW-LHR; US is egate country; aircraft seen: B772 1/7
+AAL78,AA78,AAL,KDFW,7627,11:52,T3,Boeing 777-300ER,B77W,0.1,7,"OpenSky, flightradar24",2026/12/4,DFW-LHR; US is egate country
+ACA860,AC860,ACA,CYVR,7579,11:20,T2,Boeing 777-300ER,B77W,0.1,7,"OpenSky, flightradar24",2026/12/4,YVR-LHR; CA is egate country
+BAW88C,BA84,BAW,CYVR,7579,13:50,T3,Airbus A350-1000,A35K,0.1,7,"OpenSky, flightradar24",2026/12/4,YVR-LHR; CA is egate country
+BAW21ML,BA218,BAW,KDEN,7496,8:46,T5,Boeing 787-9,B789,0.1,7,"OpenSky, flightradar24",2026/12/4,"DEN-LHR; US is egate country; aircraft seen: B788 2/7, B78X 1/7"
+UAL27,UA27,UAL,KDEN,7496,9:20,T2,Boeing 787-9,B789,0.1,7,"OpenSky, flightradar24",2026/12/4,DEN-LHR; US is egate country
+BAW224U,BA224,BAW,KMSY,7435,10:12,T5,Boeing 787-8,B788,0.1,4,"OpenSky, flightradar24",2026/12/4,MSY-LHR; US is egate country; aircraft seen: B78X 1/4
+AIC13V,AI129,AIC,VABB,7213,10:47,T2,Boeing 787-8,B788,0.9,7,"OpenSky, flightradar24",2026/12/4,BOM-LHR; Indian passport holders go to staffed desk
+AIC63H,AI131,AIC,VABB,7213,18:54,T2,Boeing 787-9,B789,0.9,7,"OpenSky, flightradar24",2026/12/4,BOM-LHR; Indian passport holders go to staffed desk
+VIR359,VS359,VIR,VABB,7213,9:54,T3,Airbus A350-1000,A35K,0.7,7,"OpenSky, flightradar24",2026/12/4,BOM-LHR; Indian passport holders go to staffed desk
+VIR355,VS355,VIR,VABB,7213,17:14,T3,Airbus A350-1000,A35K,0.7,7,"OpenSky, flightradar24",2026/12/4,BOM-LHR; Indian passport holders go to staffed desk
+BAW134,BA134,BAW,VABB,7213,12:20,T5,Boeing 787-8,B788,0.7,7,"OpenSky, flightradar24",2026/12/4,BOM-LHR; Indian passport holders go to staffed desk; aircraft seen: B789 1/7
+BAW198,BA198,BAW,VABB,7213,18:26,T5,Boeing 777-200,B772,0.7,7,"OpenSky, flightradar24",2026/12/4,BOM-LHR; Indian passport holders go to staffed desk
+BAW138,BA138,BAW,VABB,7213,6:51,T5,Airbus A350-1000,A35K,0.7,7,"OpenSky, flightradar24",2026/12/4,BOM-LHR; Indian passport holders go to staffed desk
+AAL56,AA56,AAL,KMIA,7109,11:31,T3,Boeing 777-300ER,B77W,0.1,7,"OpenSky, flightradar24",2026/12/4,MIA-LHR; US is egate country
+BAW6R,BA206,BAW,KMIA,7109,6:31,T5,Airbus A380,A388,0.1,7,"OpenSky, flightradar24",2026/12/4,MIA-LHR; US is egate country
+VIR6J,VS6,VIR,KMIA,7109,6:09,T3,Boeing 787-9,B789,0.1,7,"OpenSky, flightradar24",2026/12/4,"MIA-LHR; US is egate country; aircraft seen: A333 2/7, A339 1/7"
+VIR118,VS118,VIR,KMIA,7109,12:10,T3,Boeing 787-9,B789,0.1,7,"OpenSky, flightradar24",2026/12/4,MIA-LHR; US is egate country
+BAW34N,BA208,BAW,KMIA,7109,11:27,T5,Airbus A380,A388,0.1,7,"OpenSky, flightradar24",2026/12/4,MIA-LHR; US is egate country
+BAW12TB,BA210,BAW,KTPA,7085,9:19,T5,Boeing 787-10,B78X,0.1,5,"OpenSky, flightradar24",2026/12/4,TPA-LHR; US is egate country
+VIR130C,VS130,VIR,KTPA,7085,11:42,T3,Boeing 787-9,B789,0.1,4,"OpenSky, flightradar24",2026/12/4,TPA-LHR; US is egate country; aircraft seen: A333 1/4
+WJA2,WS2,WJA,CYYC,7015,12:39,T4,Boeing 787-9,B789,0.1,7,"OpenSky, flightradar24",2026/12/4,YYC-LHR; CA is egate country
+ACA850,AC850,ACA,CYYC,7015,9:25,T2,Airbus A330-300,A333,0.1,6,"OpenSky, flightradar24",2026/12/4,YYC-LHR; CA is egate country
+BAW63H,BA2036,BAW,KMCO,6991,7:27,S,Boeing 777-200,B772,0.1,7,"OpenSky, flightradar24",2026/12/4,MCO-LGW; US is egate country
+VIR92MC,VS92,VIR,KMCO,6965,9:37,T3,Airbus A350-1000,A35K,0.1,7,"OpenSky, flightradar24",2026/12/4,MCO-LHR; US is egate country
+AIC95H,AI159,AIC,VAAH,6849,10:48,S,Boeing 777-300ER,B77W,0.9,4,"OpenSky, flightradar24",2026/12/4,AMD-LGW; Indian passport holders go to staffed desk
+BAW5KW,BA2158,BAW,TLPL,6800,7:25,S,Boeing 777-200,B772,0.1,7,"OpenSky, flightradar24",2026/12/4,UVF-LGW; Saint Lucian passport holders go to staffed desk
+DAL30,DL30,DAL,KATL,6761,7:18,T3,Airbus A330-200,A332,0.1,7,"OpenSky, flightradar24",2026/12/4,ATL-LHR; US is egate country; aircraft seen: A333 1/7
+DAL32,DL32,DAL,KATL,6761,8:50,T3,Airbus A330-900neo,A339,0.1,7,"OpenSky, flightradar24",2026/12/4,ATL-LHR; US is egate country
+VIR104L,VS104,VIR,KATL,6761,6:14,T3,Airbus A350-1000,A35K,0.1,7,"OpenSky, flightradar24",2026/12/4,ATL-LHR; US is egate country
+BAW23T,BA226,BAW,KATL,6761,11:40,T3,Boeing 777-200,B772,0.1,7,"OpenSky, flightradar24",2026/12/4,ATL-LHR; US is egate country
+DAL36,DL36,DAL,KATL,6761,11:22,T3,Boeing 767-400,B764,0.1,7,"OpenSky, flightradar24",2026/12/4,ATL-LHR; US is egate country
+AIC97K,AI111,AIC,VIDP,6731,10:59,T2,Boeing 787-9,B789,0.9,7,"OpenSky, flightradar24",2026/12/4,DEL-LHR; Indian passport holders go to staffed desk
+AIC98V,AI161,AIC,VIDP,6731,6:31,T2,Airbus A350-900,A359,0.9,7,"OpenSky, flightradar24",2026/12/4,DEL-LHR; Indian passport holders go to staffed desk
+AIC27J,AI2017,AIC,VIDP,6731,19:00,T2,Boeing 787-9,B789,0.9,7,"OpenSky, flightradar24",2026/12/4,DEL-LHR; Indian passport holders go to staffed desk; aircraft seen: B788 1/7
+BAW256,BA256,BAW,VIDP,6731,14:53,T5,Boeing 777-200,B772,0.7,7,"OpenSky, flightradar24",2026/12/4,DEL-LHR; Indian passport holders go to staffed desk; aircraft seen: A35K 3/7
+BAW142,BA142,BAW,VIDP,6731,7:16,T5,Airbus A350-1000,A35K,0.7,7,"OpenSky, flightradar24",2026/12/4,DEL-LHR; Indian passport holders go to staffed desk
+AIC57E,AI2015,AIC,VIDP,6731,20:04,T2,Boeing 787-9,B789,0.9,7,"OpenSky, flightradar24",2026/12/4,DEL-LHR; Indian passport holders go to staffed desk; aircraft seen: A359 3/7
+VIR301,VS301,VIR,VIDP,6731,15:23,T3,Boeing 787-9,B789,0.7,7,"OpenSky, flightradar24",2026/12/4,DEL-LHR; Indian passport holders go to staffed desk
+BAW136,BA136,BAW,VIDP,6731,11:30,T5,Boeing 787-8,B788,0.7,7,"OpenSky, flightradar24",2026/12/4,"DEL-LHR; Indian passport holders go to staffed desk; aircraft seen: B789 3/7, B78X 1/7"
+VIR303,VS303,VIR,VIDP,6731,8:57,T3,Airbus A350-1000,A35K,0.7,7,"OpenSky, flightradar24",2026/12/4,DEL-LHR; Indian passport holders go to staffed desk
+BAW22E,BA222,BAW,KBNA,6713,8:51,T5,Boeing 777-200,B772,0.1,7,"OpenSky, flightradar24",2026/12/4,BNA-LHR; US is egate country
+DAL10,DL10,DAL,KMSP,6443,6:43,T3,Airbus A330-900neo,A339,0.1,7,"OpenSky, flightradar24",2026/12/4,MSP-LHR; US is egate country; aircraft seen: A333 1/7
+AAL732,AA732,AAL,KCLT,6410,9:20,T3,Boeing 777-200,B772,0.1,7,"OpenSky, flightradar24",2026/12/4,CLT-LHR; US is egate country
+AAL730,AA730,AAL,KCLT,6410,6:53,T3,Boeing 777-300ER,B77W,0.1,7,"OpenSky, flightradar24",2026/12/4,CLT-LHR; US is egate country
+AAL734,AA734,AAL,KCLT,6410,11:32,T3,Boeing 777-200,B772,0.1,7,"OpenSky, flightradar24",2026/12/4,CLT-LHR; US is egate country
+BAW120,BA120,BAW,KCVG,6361,9:30,T5,Boeing 787-8,B788,0.1,4,"OpenSky, flightradar24",2026/12/4,"CVG-LHR; US is egate country; aircraft seen: B789 1/4, B78X 1/4"
+AAL86,AA86,AAL,KORD,6344,7:47,T3,Boeing 787-9,B789,0.1,7,"OpenSky, flightradar24",2026/12/4,ORD-LHR; US is egate country
+BAW20R,BA294,BAW,KORD,6344,6:37,T5,Boeing 787-10,B78X,0.1,7,"OpenSky, flightradar24",2026/12/4,ORD-LHR; US is egate country; aircraft seen: B772 1/7
+UAL929,UA929,UAL,KORD,6344,5:20,T2,Boeing 767-300,B763,0.1,7,"OpenSky, flightradar24",2026/12/4,ORD-LHR; US is egate country
+BAW6AC,BA296,BAW,KORD,6344,11:13,T5,Boeing 787-10,B78X,0.1,7,"OpenSky, flightradar24",2026/12/4,ORD-LHR; US is egate country; aircraft seen: B789 1/7
+UAL920,UA920,UAL,KORD,6344,7:27,T2,Boeing 767-300,B763,0.1,7,"OpenSky, flightradar24",2026/12/4,ORD-LHR; US is egate country
+UAL938,UA938,UAL,KORD,6344,11:39,T2,Boeing 767-300,B763,0.1,7,"OpenSky, flightradar24",2026/12/4,ORD-LHR; US is egate country
+AAL90,AA90,AAL,KORD,6344,9:24,T3,Boeing 787-9,B789,0.1,7,"OpenSky, flightradar24",2026/12/4,ORD-LHR; US is egate country
+AAL174,AA174,AAL,KRDU,6216,8:39,T3,Boeing 777-200,B772,0.1,7,"OpenSky, flightradar24",2026/12/4,RDU-LHR; US is egate country
+DAL16,DL16,DAL,KDTW,6044,7:48,T3,Airbus A330-900neo,A339,0.1,7,"OpenSky, flightradar24",2026/12/4,DTW-LHR; US is egate country
+BAW70Q,BA170,BAW,KPIT,5971,9:32,T5,Boeing 787-8,B788,0.1,4,"OpenSky, flightradar24",2026/12/4,PIT-LHR; US is egate country
+BAW216,BA216,BAW,KIAD,5902,6:11,T5,Boeing 787-10,B78X,0.1,7,"OpenSky, flightradar24",2026/12/4,IAD-LHR; US is egate country; aircraft seen: B789 2/7
+UAL924,UA924,UAL,KIAD,5902,10:37,T2,Boeing 767-400,B764,0.1,7,"OpenSky, flightradar24",2026/12/4,"IAD-LHR; US is egate country; aircraft seen: B763 1/7, B752 1/7"
+UAL918,UA918,UAL,KIAD,5902,6:34,T2,Boeing 777-200,B772,0.1,7,"OpenSky, flightradar24",2026/12/4,IAD-LHR; US is egate country
+BAW29C,BA292,BAW,KIAD,5902,9:47,T5,Boeing 787-10,B78X,0.1,7,"OpenSky, flightradar24",2026/12/4,"IAD-LHR; US is egate country; aircraft seen: B772 2/7, B789 2/7"
+VIR22Q,VS22,VIR,KIAD,5902,7:03,T3,Airbus A330-300,A333,0.1,7,"OpenSky, flightradar24",2026/12/4,"IAD-LHR; US is egate country; aircraft seen: A35K 1/7, A339 1/7"
+BAW2LJ,BA228,BAW,KBWI,5833,7:10,T3,Boeing 777-200,B772,0.1,7,"OpenSky, flightradar24",2026/12/4,BWI-LHR; US is egate country
+TSC122,TS122,TSC,CYYZ,5739,9:28,N,Airbus A321neo,A21N,0.1,6,"OpenSky, flightradar24",2026/12/4,YYZ-LGW; CA is egate country; aircraft seen: A332 2/6
+ACA858,AC858,ACA,CYYZ,5707,10:57,T2,Boeing 777-300ER,B77W,0.1,7,"OpenSky, flightradar24",2026/12/4,YYZ-LHR; CA is egate country
+ACA856,AC856,ACA,CYYZ,5707,8:30,T2,Boeing 777-300ER,B77W,0.1,7,"OpenSky, flightradar24",2026/12/4,YYZ-LHR; CA is egate country; aircraft seen: B789 3/7
+BAW98T,BA98,BAW,CYYZ,5707,10:07,T5,Airbus A350-1000,A35K,0.1,7,"OpenSky, flightradar24",2026/12/4,"YYZ-LHR; CA is egate country; aircraft seen: B78X 2/7, B772 1/7"
+BAW5CA,BA92,BAW,CYYZ,5707,6:06,T5,Boeing 787-9,B789,0.1,7,"OpenSky, flightradar24",2026/12/4,"YYZ-LHR; CA is egate country; aircraft seen: B78X 3/7, A35K 1/7"
+ACA854,AC854,ACA,CYYZ,5707,6:05,T2,Airbus A330-300,A333,0.1,5,"OpenSky, flightradar24",2026/12/4,YYZ-LHR; CA is egate country
+AAL728,AA728,AAL,KPHL,5690,7:20,T3,Boeing 787-9,B789,0.1,7,"OpenSky, flightradar24",2026/12/4,PHL-LHR; US is egate country
+BAW9HL,BA66,BAW,KPHL,5690,6:17,T5,Airbus A350-1000,A35K,0.1,7,"OpenSky, flightradar24",2026/12/4,PHL-LHR; US is egate country
+UAL934,UA934,UAL,KEWR,5562,20:10,T2,Boeing 767-300,B763,0.1,7,"OpenSky, flightradar24",2026/12/4,"EWR-LHR; US is egate country; aircraft seen: B764 1/7, B752 1/7"
+BAW9E,BA184,BAW,KEWR,5562,6:10,T5,Boeing 777-200,B772,0.1,7,"OpenSky, flightradar24",2026/12/4,EWR-LHR; US is egate country
+UAL904,UA904,UAL,KEWR,5562,8:56,T2,Boeing 787-9,B789,0.1,7,"OpenSky, flightradar24",2026/12/4,EWR-LHR; US is egate country; aircraft seen: B772 3/7
+UAL16,UA16,UAL,KEWR,5562,6:15,T2,Boeing 767-300,B763,0.1,7,"OpenSky, flightradar24",2026/12/4,EWR-LHR; US is egate country
+UAL14,UA14,UAL,KEWR,5562,8:08,T2,Boeing 767-300,B763,0.1,7,"OpenSky, flightradar24",2026/12/4,EWR-LHR; US is egate country
+UAL122,UA122,UAL,KEWR,5562,21:05,T2,Boeing 787-9,B789,0.1,7,"OpenSky, flightradar24",2026/12/4,EWR-LHR; US is egate country
+UAL940,UA940,UAL,KEWR,5562,10:05,T2,Boeing 767-300,B763,0.1,7,"OpenSky, flightradar24",2026/12/4,EWR-LHR; US is egate country
+BAW49N,BA188,BAW,KEWR,5562,9:24,T5,Boeing 777-200,B772,0.1,7,"OpenSky, flightradar24",2026/12/4,"EWR-LHR; US is egate country; aircraft seen: B78X 1/7, B77W 1/7"
+AAL100,AA100,AAL,KJFK,5540,6:13,T3,Boeing 777-300ER,B77W,0.1,7,"OpenSky, flightradar24",2026/12/4,JFK-LHR; US is egate country
+AAL104,AA104,AAL,KJFK,5540,8:38,T3,Boeing 787-9,B789,0.1,7,"OpenSky, flightradar24",2026/12/4,JFK-LHR; US is egate country
+BAW172,BA172,BAW,KJFK,5540,8:12,T5,Boeing 777-200,B772,0.1,7,"OpenSky, flightradar24",2026/12/4,JFK-LHR; US is egate country; aircraft seen: B77W 1/7
+BAW176A,BA176,BAW,KJFK,5540,6:50,T5,Boeing 777-200,B772,0.1,7,"OpenSky, flightradar24",2026/12/4,JFK-LHR; US is egate country; aircraft seen: B77W 1/7
+BAW178,BA178,BAW,KJFK,5540,19:32,T5,Boeing 777-200,B772,0.1,7,"OpenSky, flightradar24",2026/12/4,JFK-LHR; US is egate country
+BAW14K,BA114,BAW,KJFK,5540,9:26,T5,Boeing 787-10,B78X,0.1,7,"OpenSky, flightradar24",2026/12/4,JFK-LHR; US is egate country
+JBU7,B67,JBU,KJFK,5540,8:50,T2,Airbus A321neo,A21N,0.1,7,"OpenSky, flightradar24",2026/12/4,JFK-LHR; US is egate country
+JBU1107,B61107,JBU,KJFK,5540,21:04,T2,Airbus A321neo,A21N,0.1,7,"OpenSky, flightradar24",2026/12/4,JFK-LHR; US is egate country
+BAW40F,BA112,BAW,KJFK,5540,6:02,T5,Boeing 777-200,B772,0.1,7,"OpenSky, flightradar24",2026/12/4,JFK-LHR; US is egate country; aircraft seen: B77W 3/7
+VIR4C,VS4,VIR,KJFK,5540,5:41,T3,Airbus A330-900neo,A339,0.1,7,"OpenSky, flightradar24",2026/12/4,JFK-LHR; US is egate country
+VIR46K,VS46,VIR,KJFK,5540,6:53,T3,Airbus A330-900neo,A339,0.1,7,"OpenSky, flightradar24",2026/12/4,JFK-LHR; US is egate country; aircraft seen: B789 2/7
+VIR26Q,VS26,VIR,KJFK,5540,19:24,T3,Airbus A330-900neo,A339,0.1,7,"OpenSky, flightradar24",2026/12/4,JFK-LHR; US is egate country
+VIR10H,VS10,VIR,KJFK,5540,9:06,T3,Airbus A330-900neo,A339,0.1,7,"OpenSky, flightradar24",2026/12/4,"JFK-LHR; US is egate country; aircraft seen: A333 1/7, A35K 1/7"
+DAL3,DL3,DAL,KJFK,5540,10:04,T3,Boeing 767-400,B764,0.1,7,"OpenSky, flightradar24",2026/12/4,JFK-LHR; US is egate country
+BAW11J,BA174,BAW,KJFK,5540,6:19,T5,Boeing 777-300ER,B77W,0.1,7,"OpenSky, flightradar24",2026/12/4,JFK-LHR; US is egate country; aircraft seen: B772 2/7
+BAW116,BA116,BAW,KJFK,5540,8:08,T5,Boeing 777-300ER,B77W,0.1,7,"OpenSky, flightradar24",2026/12/4,JFK-LHR; US is egate country; aircraft seen: B772 3/7
+AAL142,AA142,AAL,KJFK,5540,21:28,T3,Boeing 777-200,B772,0.1,5,"OpenSky, flightradar24",2026/12/4,JFK-LHR; US is egate country
+BAW182,BA182,BAW,KJFK,5540,11:18,T5,Boeing 777-300ER,B77W,0.1,7,"OpenSky, flightradar24",2026/12/4,JFK-LHR; US is egate country; aircraft seen: B772 1/7
+DAL1,DL1,DAL,KJFK,5540,7:44,T3,Boeing 767-400,B764,0.1,7,"OpenSky, flightradar24",2026/12/4,JFK-LHR; US is egate country
+BAW18B,BA158,BAW,TXKF,5519,7:01,T3,Boeing 777-200,B772,0.1,5,"OpenSky, flightradar24",2026/12/4,BDA-LHR; Bermudian passport holders go to staffed desk
+ETD69W,EY65,ETD,OMAA,5517,13:53,T4,Airbus A350-1000,A35K,0.7,7,"OpenSky, flightradar24",2026/12/4,AUH-LHR; Emirati passport holders go to staffed desk
+ETD75F,EY63,ETD,OMAA,5517,12:04,T4,Airbus A380,A388,0.7,7,"OpenSky, flightradar24",2026/12/4,AUH-LHR; Emirati passport holders go to staffed desk
+BAW104,BA104,BAW,OMDB,5498,14:33,T5,Boeing 787-10,B78X,0.5,7,"OpenSky, flightradar24",2026/12/4,DXB-LHR; Emirati passport holders go to staffed desk
+UAE1,EK1,UAE,OMDB,5498,11:36,T3,Airbus A380,A388,0.7,7,"OpenSky, flightradar24",2026/12/4,DXB-LHR; Emirati passport holders go to staffed desk
+UAE4CK,EK5,UAE,OMDB,5498,19:42,T3,Airbus A380,A388,0.7,7,"OpenSky, flightradar24",2026/12/4,DXB-LHR; Emirati passport holders go to staffed desk
+UAE4PY,EK31,UAE,OMDB,5498,15:50,T3,Airbus A380,A388,0.7,7,"OpenSky, flightradar24",2026/12/4,DXB-LHR; Emirati passport holders go to staffed desk
+UAE62T,EK29,UAE,OMDB,5498,13:34,T3,Airbus A380,A388,0.7,7,"OpenSky, flightradar24",2026/12/4,DXB-LHR; Emirati passport holders go to staffed desk
+UAE70M,EK3,UAE,OMDB,5498,18:04,T3,Airbus A380,A388,0.7,7,"OpenSky, flightradar24",2026/12/4,DXB-LHR; Emirati passport holders go to staffed desk
+UAE7,EK7,UAE,OMDB,5498,6:56,T3,Airbus A380,A388,0.7,7,"OpenSky, flightradar24",2026/12/4,DXB-LHR; Emirati passport holders go to staffed desk
+ABY265,G9265,ABY,OMSJ,5477,7:28,S,Airbus A321neo,A21N,0.9,7,"OpenSky, flightradar24",2026/12/4,SHJ-LGW; Emirati passport holders go to staffed desk
+UAE7TR,EK9,UAE,OMDB,5473,18:02,N,Airbus A380,A388,0.7,7,"OpenSky, flightradar24",2026/12/4,DXB-LGW; Emirati passport holders go to staffed desk; aircraft seen: B77W 3/7
+UAE69,EK69,UAE,OMDB,5473,20:30,N,Airbus A350-900,A359,0.7,7,"OpenSky, flightradar24",2026/12/4,DXB-LGW; Emirati passport holders go to staffed desk
+UAE72V,EK15,UAE,OMDB,5473,11:33,N,Airbus A380,A388,0.7,7,"OpenSky, flightradar24",2026/12/4,DXB-LGW; Emirati passport holders go to staffed desk; aircraft seen: B77W 3/7
+UAE9W,EK11,UAE,OMDB,5473,6:23,N,Airbus A380,A388,0.7,7,"OpenSky, flightradar24",2026/12/4,DXB-LGW; Emirati passport holders go to staffed desk; aircraft seen: B77W 3/7
+QTR85M,QR3,QTR,OTHH,5243,12:11,T4,Airbus A380,A388,0.7,7,"OpenSky, flightradar24",2026/12/4,DOH-LHR; Qatari passport holders go to staffed desk
+QTR39J,QR11,QTR,OTHH,5243,6:29,T4,Airbus A380,A388,0.7,7,"OpenSky, flightradar24",2026/12/4,DOH-LHR; Qatari passport holders go to staffed desk
+QTR49V,QR109,QTR,OTHH,5243,13:42,T4,Boeing 777-300ER,B77W,0.7,7,"OpenSky, flightradar24",2026/12/4,"DOH-LHR; Qatari passport holders go to staffed desk; aircraft seen: A35K 2/7, A359 1/7"
+QTR78R,QR5,QTR,OTHH,5243,21:30,T4,Airbus A350-1000,A35K,0.7,7,"OpenSky, flightradar24",2026/12/4,DOH-LHR; Qatari passport holders go to staffed desk; aircraft seen: A359 1/7
+BAW126,BA126,BAW,OTHH,5243,7:16,T5,Boeing 777-200,B772,0.5,7,"OpenSky, flightradar24",2026/12/4,"DOH-LHR; Qatari passport holders go to staffed desk; aircraft seen: B77W 1/7, B788 1/7"
+QTR56H,QR7,QTR,OTHH,5243,13:20,T4,Airbus A350-900,A359,0.7,7,"OpenSky, flightradar24",2026/12/4,"DOH-LHR; Qatari passport holders go to staffed desk; aircraft seen: B77W 1/7, A35K 1/7, B77L 1/7"
+QTR31Q,QR119,QTR,OTHH,5243,7:39,T4,Airbus A350-900,A359,0.7,7,"OpenSky, flightradar24",2026/12/4,DOH-LHR; Qatari passport holders go to staffed desk
+QTR1A,QR15,QTR,OTHH,5243,19:30,T4,Airbus A350-900,A359,0.7,7,"OpenSky, flightradar24",2026/12/4,"DOH-LHR; Qatari passport holders go to staffed desk; aircraft seen: A35K 2/7, B77W 2/7"
+QTR34T,QR105,QTR,OTHH,5243,7:15,T4,Boeing 777-200LR,B77L,0.7,4,"OpenSky, flightradar24",2026/12/4,DOH-LHR; Qatari passport holders go to staffed desk; aircraft seen: A35K 2/4
+AAL108,AA108,AAL,KBOS,5240,6:23,T3,Boeing 777-200,B772,0.1,7,"OpenSky, flightradar24",2026/12/4,BOS-LHR; US is egate country
+BAW212,BA212,BAW,KBOS,5240,6:06,T5,Boeing 777-200,B772,0.1,7,"OpenSky, flightradar24",2026/12/4,BOS-LHR; US is egate country
+JBU1620,B61620,JBU,KBOS,5240,6:35,T2,Airbus A321neo,A21N,0.1,7,"OpenSky, flightradar24",2026/12/4,BOS-LHR; US is egate country
+VIR12E,VS12,VIR,KBOS,5240,9:13,T3,Boeing 787-9,B789,0.1,7,"OpenSky, flightradar24",2026/12/4,BOS-LHR; US is egate country
+BAW29G,BA238,BAW,KBOS,5240,18:24,T5,Boeing 787-10,B78X,0.1,7,"OpenSky, flightradar24",2026/12/4,BOS-LHR; US is egate country; aircraft seen: B788 1/7
+BAW51B,BA202,BAW,KBOS,5240,9:10,T5,Boeing 777-200,B772,0.1,7,"OpenSky, flightradar24",2026/12/4,BOS-LHR; US is egate country; aircraft seen: B77W 2/7
+DAL58,DL58,DAL,KBOS,5240,6:39,T3,Airbus A330-900neo,A339,0.1,7,"OpenSky, flightradar24",2026/12/4,BOS-LHR; US is egate country; aircraft seen: A333 1/7
+QTR79U,QR329,QTR,OTHH,5216,5:51,N,Boeing 787-9,B789,0.7,7,"OpenSky, flightradar24",2026/12/4,DOH-LGW; Qatari passport holders go to staffed desk
+ACA864,AC864,ACA,CYUL,5214,6:53,T2,Airbus A330-300,A333,0.1,7,"OpenSky, flightradar24",2026/12/4,YUL-LHR; CA is egate country
+BAW9EW,BA94,BAW,CYUL,5214,8:45,T5,Boeing 787-8,B788,0.1,7,"OpenSky, flightradar24",2026/12/4,YUL-LHR; CA is egate country; aircraft seen: B789 2/7
+GFA003,GF003,GFA,OBBI,5094,14:20,T4,Boeing 787-9,B789,0.7,7,"OpenSky, flightradar24",2026/12/4,BAH-LHR; Bahraini passport holders go to staffed desk
+GFA007,GF007,GFA,OBBI,5094,6:19,T4,Boeing 787-9,B789,0.7,7,"OpenSky, flightradar24",2026/12/4,BAH-LHR; Bahraini passport holders go to staffed desk
+ROU2080,RV2080,ROU,CYHZ,4585,20:34,T2,Boeing 737 MAX 8,B38M,0.1,7,"OpenSky, flightradar24",2026/12/4,YHZ-LHR; CA is egate country
+RJA111,RJ111,RJA,OJAI,3683,13:57,T3,Boeing 787-9,B789,0.9,7,"OpenSky, flightradar24",2026/12/4,AMM-LHR; Jordanian passport holders go to staffed desk
+BAW401,BA401,BAW,OJAI,3683,12:13,T5,Airbus A320neo,A20N,0.7,4,"OpenSky, flightradar24",2026/12/4,AMM-LHR; Jordanian passport holders go to staffed desk
+BAW405,BA405,BAW,LLBG,3589,9:40,T5,Airbus A321neo,A21N,0.7,7,"OpenSky, flightradar24",2026/12/4,TLV-LHR; Israeli passport holders go to staffed desk
+ELY317,LY317,ELY,LLBG,3589,19:54,T4,Boeing 787-9,B789,0.9,5,"OpenSky, flightradar24",2026/12/4,"TLV-LHR; Israeli passport holders go to staffed desk; aircraft seen: B772 2/5, B788 1/5"
+ELY315,LY315,ELY,LLBG,3589,12:08,T4,Boeing 787-9,B789,0.9,6,"OpenSky, flightradar24",2026/12/4,TLV-LHR; Israeli passport holders go to staffed desk
+WUK8859,W95804,WUK,LLBG,3557,1:09,S,Airbus A321neo,A21N,0.9,6,"OpenSky, flightradar24",2026/12/4,TLV-LGW; Israeli passport holders go to staffed desk
+APO7578,P47578,APK,DNMM,4967,5:42,S,Boeing 777-300,B773,0.9,7,"OpenSky, flightradar24",2026/12/4,LOS-LGW; Nigerian passport holders go to staffed desk; aircraft seen: B772 1/7
+APO7574,P47574,APK,DNAA,4722,16:15,S,Boeing 777-200,B772,0.9,3,"OpenSky, flightradar24",2026/12/4,ABV-LGW; Nigerian passport holders go to staffed desk; aircraft seen: B772 1/7
+APO7576,P47576,APK,DNAA,4722,16:35,T3,Boeing 777-200,B772,0.9,3,"OpenSky, flightradar24",2026/12/4,ABV-LHR; Nigerian passport holders go to staffed desk; aircraft seen: B772 1/7
+BAW2152,BA2152,BAW,TBPB,6759,9:09,S,Boeing 777-200,B772,0.1,7,"OpenSky, flightradar24",2026/12/4,BGI-LGW; Barbadian passport holders go to staffed desk
+BAW2156,BA2156,BAW,TAPA,6564,4:52,S,Boeing 777-200,B772,0.1,7,"OpenSky, flightradar24",2026/12/4,SKB-ANU-LGW; Kittitian passport holders go to staffed desk
+EZY86KJ,U28856,EZY,DTNH,1877,13:41,N,Airbus A319,A319,0.1,7,"OpenSky, flightradar24",2026/12/4,"NBE-LGW; Tunisian passport holders go to staffed desk; aircraft seen: A20N 3/7, A320 1/7"
+SVA121,SV121,SVA,OERK,4941,13:57,T4,Boeing 777-300ER,B77W,0.9,7,"OpenSky, flightradar24",2026/12/4,RUH-LHR; Saudi passport holders go to staffed desk
+SVA117,SV117,SVA,OEJN,4748,20:00,T4,Boeing 787-9,B789,0.9,7,"OpenSky, flightradar24",2026/12/4,JED-LHR; Saudi passport holders go to staffed desk; some days from DMM
+BAW276,BA276,BAW,VOHS,7754,12:33,T5,Boeing 787-8,B788,0.7,7,"OpenSky, flightradar24",2026/12/4,HYD-LHR; Indian passport holders go to staffed desk
+BAW407,BA407,BAW,HECA,3533,10:25,T5,Airbus A321neo,A21N,0.7,7,"OpenSky, flightradar24",2026/12/4,CAI-LHR; Egyptian passport holders go to staffed desk; aircraft seen: A20N 3/7
+BAW399,BA399,BAW,HECA,3533,8:27,T5,Airbus A321neo,A21N,0.7,7,"OpenSky, flightradar24",2026/12/4,CAI-LHR; Egyptian passport holders go to staffed desk
+BAW397,BA397,BAW,HECA,3533,20:31,T5,Airbus A321neo,A21N,0.7,7,"OpenSky, flightradar24",2026/12/4,CAI-LHR; Egyptian passport holders go to staffed desk
+BAW74X,BA74,BAW,DNMM,5004,4:34,T5,Boeing 787-10,B78X,0.7,7,"OpenSky, flightradar24",2026/12/4,LOS-LHR; Nigerian passport holders go to staffed desk
+BAW669,BA669,BAW,GMMX,2294,15:56,T5,Airbus A320,A320,0.1,7,"OpenSky, flightradar24",2026/12/4,"RAK-LHR; Moroccan passport holders go to staffed desk; aircraft seen: A20N 2/7, A21N 2/7"
+BAW64M,BA64,BAW,HKJK,6841,6:03,T5,Boeing 787-10,B78X,0.7,7,"OpenSky, flightradar24",2026/12/4,NBO-LHR; Kenyan passport holders go to staffed desk; aircraft seen: B789 2/7
+BAW82,BA82,BAW,DNAA,4774,14:09,T5,Boeing 777-200,B772,0.7,7,"OpenSky, flightradar24",2026/12/4,ABV-LHR; Nigerian passport holders go to staffed desk
+VIR412W,VS412,VIR,DNMM,5004,15:00,T3,Airbus A330-900neo,A339,0.9,7,"OpenSky, flightradar24",2026/12/4,LOS-LHR; Nigerian passport holders go to staffed desk; aircraft seen: A333 2/7
+EFW8AK,BA2811,EFW,GMMX,2266,14:57,S,Airbus A320,A320,0.1,7,"OpenSky, flightradar24",2026/12/4,RAK-LGW; Moroccan passport holders go to staffed desk
+CES201,MU201,CES,ZSPD,9252,6:06,N,Boeing 787-9,B789,0.9,7,"OpenSky, flightradar24",2026/12/4,PVG-LGW; Chinese passport holders go to staffed desk
+EZY34ZJ,U28744,EZY,HEGN,3900,20:58,N,Airbus A321neo,A21N,0.1,5,"OpenSky, flightradar24",2026/12/4,HRG-LGW; Egyptian passport holders go to staffed desk; aircraft seen: A20N 1/5
+EZY56PE,U28130,EZY,GCLP,2879,16:58,N,Airbus A320,A320,0.1,6,"OpenSky, flightradar24",2026/12/4,LPA-LGW; ES is egate country; aircraft seen: A20N 2/6
+BAW78,BA78,BAW,DGAA,5100,5:19,T5,Airbus A350-1000,A35K,0.7,7,"OpenSky, flightradar24",2026/12/4,ACC-LHR; Ghanaian passport holders go to staffed desk
+EZY79RK,U28742,EZY,HESH,3866,22:14,N,Airbus A321neo,A21N,0.1,5,"OpenSky, flightradar24",2026/12/4,SSH-LGW; Egyptian passport holders go to staffed desk; aircraft seen: A20N 1/5
+EZY64FX,U28706,EZY,GMMX,2266,15:47,N,Airbus A320,A320,0.1,6,"OpenSky, flightradar24",2026/12/4,"RAK-LGW; Moroccan passport holders go to staffed desk; aircraft seen: A319 1/6, A21N 1/6"
+RWD710,WB710,RWD,HRYR,6605,6:27,T4,Airbus A330-200,A332,0.9,5,"OpenSky, flightradar24",2026/12/4,KGL-LHR; Rwandan passport holders go to staffed desk; aircraft seen: A333 2/5
+KAC101,KU101,KAC,OKKK,4675,13:13,T4,Boeing 777-300ER,B77W,0.9,7,"OpenSky, flightradar24",2026/12/4,KWI-LHR; Kuwaiti passport holders go to staffed desk
+BAW154,BA154,BAW,TBPB,6751,8:16,T5,Boeing 787-10,B78X,0.1,3,"OpenSky, flightradar24",2026/12/4,BGI-LHR; Barbadian passport holders go to staffed desk
+EZY32FE,U28042,EZY,GCFV,2770,16:25,N,Airbus A320,A320,0.1,5,"OpenSky, flightradar24",2026/12/4,FUE-LGW; ES is egate country; aircraft seen: A20N 1/5
+CES213,MU213,CES,ZSPD,9252,13:28,N,Boeing 787-9,B789,0.9,5,"OpenSky, flightradar24",2026/12/4,PVG-LGW; Chinese passport holders go to staffed desk
+EZY29UB,U28710,EZY,GMMX,2266,22:36,N,Airbus A320,A320,0.1,4,"OpenSky, flightradar24",2026/12/4,"RAK-LGW; Moroccan passport holders go to staffed desk; aircraft seen: A319 1/4, A21N 1/4"
+EZY37XH,U28704,EZY,GMAD,2438,17:19,N,Airbus A320,A320,0.1,4,"OpenSky, flightradar24",2026/12/4,AGA-LGW; Moroccan passport holders go to staffed desk; aircraft seen: A319 1/4
+EFW8ZT,BA2705,EFW,GCRR,2710,17:13,S,Airbus A321,A321,0.1,4,"OpenSky, flightradar24",2026/12/4,ACE-LGW; ES is egate country; aircraft seen: A320 1/4
+EZY46UH,U28848,EZY,EFRO,2242,15:54,N,Airbus A320,A320,0.1,5,"OpenSky, flightradar24",2026/12/4,RVN-LGW; FI is egate country; aircraft seen: A21N 2/5
+HVN55,VN55,HVN,VVNB,9238,7:38,T4,Boeing 787-9,B789,0.7,4,"OpenSky, flightradar24",2026/12/4,HAN-LHR; Vietnamese passport holders go to staffed desk
+EFW983X,BA2815,EFW,HESH,3866,19:47,S,Airbus A320,A320,0.1,4,"OpenSky, flightradar24",2026/12/4,SSH-LGW; Egyptian passport holders go to staffed desk
+BAW381,BA381,BAW,LATI,1898,16:08,T5,Airbus A320,A320,0.5,4,"OpenSky, flightradar24",2026/12/4,TIA-LHR; Albanian passport holders go to staffed desk
+BAW250,BA250,BAW,SCEL,11653,6:17,T5,Boeing 787-9,B789,0.7,4,"OpenSky, flightradar24",2026/12/4,SCL-LHR; Chilean passport holders go to staffed desk
+SVA111,SV111,SVA,OERK,4941,8:16,T4,Boeing 777-300ER,B77W,0.9,5,"OpenSky, flightradar24",2026/12/4,"RUH-LHR; Saudi passport holders go to staffed desk; aircraft seen: B789 1/5; some days from DMM, JED"
+WUK835,W95748,WUK,LUKK,2159,13:15,S,Airbus A321neo,A21N,0.9,4,"OpenSky, flightradar24",2026/12/4,RMO-LGW; Moldovan passport holders go to staffed desk
+WUK8100,W95770,WUK,HESH,3866,1:43,S,Airbus A321neo,A21N,0.1,4,"OpenSky, flightradar24",2026/12/4,SSH-LGW; Egyptian passport holders go to staffed desk
+EZY85ZF,U28708,EZY,GMMX,2266,22:42,N,Airbus A320neo,A20N,0.1,3,"OpenSky, flightradar24",2026/12/4,"RAK-LGW; Moroccan passport holders go to staffed desk; aircraft seen: A320 1/3, A319 1/3"
+BAW2066,BA2066,BAW,DGAA,5064,4:01,S,Boeing 777-200,B772,0.7,4,"OpenSky, flightradar24",2026/12/4,ACC-LGW; Ghanaian passport holders go to staffed desk
+AHY107,J2107,AHY,UBBB,3985,9:04,N,Airbus A320neo,A20N,0.9,4,"OpenSky, flightradar24",2026/12/4,GYD-LGW; Azerbaijani passport holders go to staffed desk
+CSN689,CZ689,CSN,ZGGG,9499,6:13,S,Boeing 787-9,B789,0.9,5,"OpenSky, flightradar24",2026/12/4,CAN-LGW; Chinese passport holders go to staffed desk
+CCA847,CA847,CCA,ZSPD,9252,6:31,N,Airbus A350-900,A359,0.9,7,"OpenSky, flightradar24",2026/12/4,PVG-LGW; Chinese passport holders go to staffed desk
+RXI401,RX401,RXI,OERK,4941,8:30,T4,Boeing 787-9,B789,0.9,7,"OpenSky, flightradar24",2026/12/4,RUH-LHR; Saudi passport holders go to staffed desk
+ETH700,ET700,ETH,HAAB,5920,6:31,T2,Airbus A350-1000,A35K,0.9,6,"OpenSky, flightradar24",2026/12/4,ADD-LHR; Ethiopian passport holders go to staffed desk; aircraft seen: A359 2/5
+OMA101,WY101,OMA,OOMS,5834,18:20,T4,Boeing 787-9,B789,0.9,7,"OpenSky, flightradar24",2026/12/4,MCT-LHR; Omani passport holders go to staffed desk
+THA910,TG910,THA,VTBS,9578,6:33,T2,Boeing 777-300ER,B77W,0.7,7,"OpenSky, flightradar24",2026/12/4,BKK-LHR; Thai passport holders go to staffed desk
+MSR777,MS777,MSR,HECA,3533,12:37,T2,Airbus A350-900,A359,0.7,7,"OpenSky, flightradar24",2026/12/4,CAI-LHR; Egyptian passport holders go to staffed desk; aircraft seen: B77W 1/7
+CSN303,CZ303,CSN,ZGGG,9496,18:18,T4,Boeing 787-9,B789,0.9,7,"OpenSky, flightradar24",2026/12/4,CAN-LHR; Chinese passport holders go to staffed desk
+ALK503,UL503,ALK,VCBI,8715,19:35,T3,Airbus A330-300,A333,0.9,7,"OpenSky, flightradar24",2026/12/4,CMB-LHR; Sri Lankan passport holders go to staffed desk
+BAW60,BA60,BAW,VRMM,8539,17:58,T5,Boeing 777-300ER,B77W,0.5,7,"OpenSky, flightradar24",2026/12/4,MLE-LHR; Maldivian passport holders go to staffed desk
+CCA855,CA855,CCA,ZBAA,8153,15:31,T2,Boeing 777-300ER,B77W,0.9,7,"OpenSky, flightradar24",2026/12/4,PEK-LHR; Chinese passport holders go to staffed desk
+CCA937,CA937,CCA,ZBAA,8153,17:36,T2,Boeing 777-300ER,B77W,0.9,5,"OpenSky, flightradar24",2026/12/4,PEK-LHR; Chinese passport holders go to staffed desk
+KQA100,KQ100,KQA,HKJK,6841,15:23,T4,Boeing 777-300ER,B77W,0.9,7,"OpenSky, flightradar24",2026/12/4,NBO-LHR; Kenyan passport holders go to staffed desk; aircraft seen: B788 1/7
+ETH718,ET718,ETH,HAAB,5883,5:35,N,Boeing 787-8,B788,0.9,4,"OpenSky, flightradar24",2026/12/4,ADD-LGW; Ethiopian passport holders go to staffed desk
+ETD5W2,EY61,ETD,OMAA,5517,6:32,T4,Airbus A380,A388,0.7,7,"OpenSky, flightradar24",2026/12/4,AUH-LHR; Emirati passport holders go to staffed desk
+ETD1VT,EY67,ETD,OMAA,5517,17:41,T4,Airbus A380,A388,0.7,7,"OpenSky, flightradar24",2026/12/4,AUH-LHR; Emirati passport holders go to staffed desk
+MSR779,MS779,MSR,HECA,3533,21:04,T2,Airbus A320neo,A20N,0.7,7,"OpenSky, flightradar24",2026/12/4,CAI-LHR; Egyptian passport holders go to staffed desk; aircraft seen: A21N 1/7
+ABY258,G9258,ABY,OMSJ,5477,15:23,S,Airbus A321neo,A21N,0.9,7,"OpenSky, flightradar24",2026/12/4,SHJ-LGW; Emirati passport holders go to staffed desk
+MSR783,MS783,MSR,HECA,3533,8:34,T2,Airbus A320neo,A20N,0.7,7,"OpenSky, flightradar24",2026/12/4,CAI-LHR; Egyptian passport holders go to staffed desk
+ELY209,LY209,ELY,LLBG,3589,14:07,T4,Boeing 787-9,B789,0.9,3,"OpenSky, flightradar24",2026/12/4,TLV-LHR; Israeli passport holders go to staffed desk; aircraft seen: B788 1/3
+SEH7WA,GQ700,SHE,LGAV,2397,12:30,S,Airbus A321neo,A21N,0.1,7,"OpenSky, flightradar24",2026/12/4,ATH-LGW; GR is egate country

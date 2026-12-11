@@ -1,0 +1,6 @@
+﻿arrival_airport,origin,desk_share,notes
+*,*,0.5,Fallback for anything not matched below (incl. unknown origin)
+*,EGATE,0.1,Flights from eGate-eligible countries: most passengers use eGates
+*,OTHER,0.7,"Long haul flights of international airlines: from popular transfer hub, many passengers need a staffed desk"
+*,CN,0.9,not eGate-eligible country
+*,GI,0.1,Top travel destination for mostly British/EU passengers

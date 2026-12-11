@@ -1,0 +1,18 @@
+# login: never upload
+.env
+
+# raw OpenSky downloads (non-commercial research data)
+opensky_cache/
+
+# OpenSky aircraft database (large download)
+aircraft_database.csv
+
+# TfL answers cached by tfl_api.py (re-downloaded when needed)
+tfl_cache/
+
+# test samples and editor / Python leftovers
+ground/samples/
+stop_structure_*.xml
+.ipynb_checkpoints/
+__pycache__/
+.vscode/

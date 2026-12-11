@@ -1,0 +1,40 @@
+﻿arrival_country,passport_country,egate_eligible,valid_from,notes,source,checked
+GB,GB,yes,,British citizens,gov.uk eGate eligibility; check current list before use,2026-12-02
+GB,AT,yes,,EU,gov.uk eGate eligibility; check current list before use,2026-12-02
+GB,BE,yes,,EU,gov.uk eGate eligibility; check current list before use,2026-12-02
+GB,BG,yes,,EU,gov.uk eGate eligibility; check current list before use,2026-12-02
+GB,HR,yes,,EU,gov.uk eGate eligibility; check current list before use,2026-12-02
+GB,CY,yes,,EU,gov.uk eGate eligibility; check current list before use,2026-12-02
+GB,CZ,yes,,EU,gov.uk eGate eligibility; check current list before use,2026-12-02
+GB,DK,yes,,EU,gov.uk eGate eligibility; check current list before use,2026-12-02
+GB,EE,yes,,EU,gov.uk eGate eligibility; check current list before use,2026-12-02
+GB,FI,yes,,EU,gov.uk eGate eligibility; check current list before use,2026-12-02
+GB,FR,yes,,EU,gov.uk eGate eligibility; check current list before use,2026-12-02
+GB,DE,yes,,EU,gov.uk eGate eligibility; check current list before use,2026-12-02
+GB,GR,yes,,EU,gov.uk eGate eligibility; check current list before use,2026-12-02
+GB,HU,yes,,EU,gov.uk eGate eligibility; check current list before use,2026-12-02
+GB,IT,yes,,EU,gov.uk eGate eligibility; check current list before use,2026-12-02
+GB,LV,yes,,EU,gov.uk eGate eligibility; check current list before use,2026-12-02
+GB,LT,yes,,EU,gov.uk eGate eligibility; check current list before use,2026-12-02
+GB,LU,yes,,EU,gov.uk eGate eligibility; check current list before use,2026-12-02
+GB,MT,yes,,EU,gov.uk eGate eligibility; check current list before use,2026-12-02
+GB,NL,yes,,EU,gov.uk eGate eligibility; check current list before use,2026-12-02
+GB,PL,yes,,EU,gov.uk eGate eligibility; check current list before use,2026-12-02
+GB,PT,yes,,EU,gov.uk eGate eligibility; check current list before use,2026-12-02
+GB,RO,yes,,EU,gov.uk eGate eligibility; check current list before use,2026-12-02
+GB,SK,yes,,EU,gov.uk eGate eligibility; check current list before use,2026-12-02
+GB,SI,yes,,EU,gov.uk eGate eligibility; check current list before use,2026-12-02
+GB,ES,yes,,EU,gov.uk eGate eligibility; check current list before use,2026-12-02
+GB,SE,yes,,EU,gov.uk eGate eligibility; check current list before use,2026-12-02
+GB,IE,yes,,Ireland,gov.uk eGate eligibility; check current list before use,2026-12-02
+GB,IS,yes,,EEA / Switzerland,gov.uk eGate eligibility; check current list before use,2026-12-02
+GB,LI,yes,,EEA / Switzerland,gov.uk eGate eligibility; check current list before use,2026-12-02
+GB,NO,yes,,EEA / Switzerland,gov.uk eGate eligibility; check current list before use,2026-12-02
+GB,CH,yes,,EEA / Switzerland,gov.uk eGate eligibility; check current list before use,2026-12-02
+GB,US,yes,2019-05-20,Added in the 2019 expansion,gov.uk eGate eligibility; check current list before use,2026-12-02
+GB,CA,yes,2019-05-20,Added in the 2019 expansion,gov.uk eGate eligibility; check current list before use,2026-12-02
+GB,AU,yes,2019-05-20,Added in the 2019 expansion,gov.uk eGate eligibility; check current list before use,2026-12-02
+GB,NZ,yes,2019-05-20,Added in the 2019 expansion,gov.uk eGate eligibility; check current list before use,2026-12-02
+GB,JP,yes,2019-05-20,Added in the 2019 expansion,gov.uk eGate eligibility; check current list before use,2026-12-02
+GB,SG,yes,2019-05-20,Added in the 2019 expansion,gov.uk eGate eligibility; check current list before use,2026-12-02
+GB,KR,yes,2019-05-20,Added in the 2019 expansion,gov.uk eGate eligibility; check current list before use,2026-12-02
