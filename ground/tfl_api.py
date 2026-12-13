@@ -1,24 +1,18 @@
 """
-tfl_api.py: one client for the two TfL APIs the ground-transfer agent uses.
+tfl_api.py: client for the TfL Unified API (api.tfl.gov.uk, JSON) used by the ground-transfer agent.
 
-1. Unified API (api.tfl.gov.uk), JSON
      journey()           Journey Planner: routes, times, fares (live for Tube, Elizabeth line,
                          Overground, National Rail, bus)
      line_status()       delays and planned works, now or for a date
      stop_search()       find a station by name
-     stop_point()        station details, ICS code, entrances with lat/lon
+     stop_point()        station details and ICS code
      stop_disruptions()  station disruptions, e.g. lifts out of service
      arrivals()          live departures (not National Rail)
-
-2. Stop Structure (JP live, /jp_public/api10/XML_STOPSTRUCTURE_REQUEST), XML
-     stop_structure()    station layout: entrances, platforms, ticket halls and the walks
-                         between them (minutes, stairs / lift / escalator); read by station_guide.py
 
 Keys (free "500 Requests per min" product), read from the environment or .env:
   TFL_APP_KEY     primary key
   TFL_APP_KEY_2   secondary key, used only if the primary is rejected (401/403)
-With no key the Unified API still runs on the anonymous tier (50 requests/min),
-but Stop Structure needs a key.
+With no key it still runs on the anonymous tier (50 requests/min).
 
 Every call goes through:
   1. a disk cache (data that rarely changes is not fetched twice)
@@ -36,7 +30,6 @@ from urllib.parse import quote
 import requests
 
 BASE = "https://api.tfl.gov.uk"
-STOP_STRUCTURE_URL = BASE + "/jp_public/api10/XML_STOPSTRUCTURE_REQUEST"
 CACHE_DIR = Path(__file__).with_name("tfl_cache")
 TIMEOUT_S = 20
 
@@ -46,7 +39,6 @@ TTL = {
     "status": 120,               # line status and disruptions
     "arrivals": 30,              # live departures
     "stoppoint": 7 * 86400,      # station names and IDs barely change
-    "structure": 30 * 86400,     # station layouts change very rarely
 }
 
 
@@ -175,31 +167,8 @@ def arrivals(stop_id):
     return get(f"/StopPoint/{quote(stop_id)}/Arrivals", kind="arrivals")
 
 
-def stop_structure(stop_id):
-    """Station layout (entrances, platforms, walks between them) as raw XML text.
-    stop_id: ICS code (e.g. 1000139) or NaPTAN id (e.g. 940GZZLULNB). Needs a key.
-    NaPTAN ids are turned into ICS codes first: for interchange stations such as
-    London Bridge the NaPTAN id returns an empty layout, the ICS code the full one.
-    Step-free filtering is done later, on the footpath types (STAIRS, ELEVATOR, ...)."""
-    if not KEYS:
-        raise TfLError(401, "Stop Structure needs TFL_APP_KEY", "XML_STOPSTRUCTURE_REQUEST")
-    if not str(stop_id).isdigit():
-        stop_id = stop_point(stop_id).get("icsCode") or stop_id
-    params = {"sSStopNr": stop_id, "coordOutputFormat": "WGS84[DD.DDDDD]",
-              "sSInclSL": 1, "sSInclSP": 1}     # include serving lines and platforms
-    cache = _cache_path(STOP_STRUCTURE_URL, params, ".xml")
-    if cache.exists() and time.time() - cache.stat().st_mtime < TTL["structure"]:
-        return cache.read_text()
-    r = _request(STOP_STRUCTURE_URL, params)
-    if r.status_code != 200:
-        raise TfLError(r.status_code, r.text[:300], "XML_STOPSTRUCTURE_REQUEST")
-    CACHE_DIR.mkdir(exist_ok=True)
-    cache.write_text(r.text)
-    return r.text
-
-
 if __name__ == "__main__":
-    # Quick live check, about 4 requests:  python tfl_api.py
+    # Quick live check, about 3 requests:  python tfl_api.py
     print("keys:", len(KEYS), "| limit used:", MAX_PER_MIN, "per min")
     for s in line_status(["piccadilly", "elizabeth"]):
         print(s["name"], "-", s["lineStatuses"][0]["statusSeverityDescription"])
@@ -207,9 +176,3 @@ if __name__ == "__main__":
     best = min(j["journeys"], key=lambda x: x["duration"])
     print("Heathrow T2/3 to SE1 9RA:", best["duration"], "min via",
           " / ".join(l["instruction"]["summary"] for l in best["legs"]))
-    if KEYS:
-        xml = stop_structure("940GZZLULNB")                            # London Bridge
-        print("Stop Structure London Bridge:", xml.count("<stopArea "), "areas,",
-              xml.count("<footpathInfo"), "footpaths")
-        Path("stop_structure_london_bridge.xml").write_text(xml, encoding="utf-8")
-        print("saved stop_structure_london_bridge.xml")

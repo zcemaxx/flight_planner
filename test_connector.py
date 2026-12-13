@@ -18,7 +18,6 @@ CALLS = [
                    "destination": "SE1 9RA", "arrive_by": "10:00", "passport": "Chinese", "checked_bags": True}),
     ("find_flights", {"origin": "Shanghai", "date": "2026-12-17", "destination": "SE1 9RA",
                       "arrive_by": "19:00", "passport": "Chinese"}),
-    ("station_help", {"station": "London Bridge", "from_place": "JubWB", "to_place": "A-DUK"}),
     ("line_status", {"lines": ["Jubilee", "Elizabeth line"]}),
 ]
 
@@ -40,8 +39,8 @@ async def main():
             if name == "plan_trip":
                 print(data["verdict"])
                 for o in data["options"]:
-                    ex = (o.get("exit") or {}).get("exit", "-")
-                    print(f"  {o['option']}: door {o['arrive']}, slack {o['slack_min']} min, exit {ex}")
+                    print(f"  {o['option']}: get off at {o.get('get_off_at')}, door {o['arrive']}, "
+                          f"slack {o['slack_min']} min")
                 print("  latest landing:", data.get("latest_landing"), "| notes:", data.get("line_notes"), "\n")
             elif name == "find_flights":
                 for f in data["flights"]:

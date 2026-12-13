@@ -8,9 +8,8 @@ this server only runs the tools, with our TfL key kept here.
 Tools
   check_passport   eGates or staffed desks for a nationality             air/arrival_check
   flight_info      terminal, usual landing time and days of a flight     air/long_haul_flights.csv
-  plan_trip        landing -> border -> bags -> train -> exit, verdict   ground/ground_plan
+  plan_trip        landing -> border -> bags -> train -> door, verdict   ground/ground_plan
   find_flights     every flight from a city, tested against the goal     air + ground
-  station_help     exits, walk minutes, lifts or stairs in a station     ground/station_guide
   line_status      delays and planned works on lines for a date          ground/tfl_api
 
 Run
@@ -33,7 +32,6 @@ sys.path[:0] = [str(ROOT / "air"), str(ROOT / "ground")]
 
 import arrival_check as ac          # noqa: E402
 import ground_plan as gp            # noqa: E402
-import station_guide as sg          # noqa: E402
 import tfl_api as tfl               # noqa: E402
 from mcp.server.mcpserver import MCPServer                       # noqa: E402
 from mcp.server.mcpserver.exceptions import ToolError           # noqa: E402
@@ -54,16 +52,19 @@ Which tool:
 - "Latest time I can land" -> plan_trip with arrive_by; read latest_landing.
 - "Option B", "the other route" -> use the options from the last plan_trip result in this chat;
   call plan_trip again only if trip details changed.
-- Exits, platforms, lifts, changing inside a station -> station_help.
 - Delays or closures -> line_status.
+- What-ifs ("if the queue is 45 min", "if I land 30 min late") -> call plan_trip again with
+  border_queue_min or a later landing; do not work out new times yourself.
 - Nationality matters for the border queue: ask once if unknown, or plan without it and say so.
 
 How to answer:
 1. Verdict first, one line (make it / tight / late, with minutes to spare).
-2. Then the steps with clock times, the exit to use at the last station, and one backup option.
+2. Then the steps with clock times, the station to get off at (get_off_at), and one backup option.
 3. Keep each number's label: live (TfL), model (border-queue model from OpenSky data),
    estimate (airside walking and bag times). Usual landing times are history, not a schedule.
 4. Never invent platforms, exits, gates or times not in a tool result. If a tool fails, say so.
+   Do not name station exits or entrances: give the station to get off at and the walk time.
+   If destination_matched is set, say which place TfL matched.
 5. If a required detail is missing, ask one short question.
 """
 
@@ -122,7 +123,7 @@ def _compact(plan):
     """Drop internal fields Claude does not need."""
     for o in plan.get("options", []):
         for leg in o["legs"]:
-            for k in ("to_latlon", "to_naptan", "line_id"):
+            for k in ("line_id",):
                 leg.pop(k, None)
     return plan
 
@@ -199,12 +200,15 @@ def flight_info(flight_number: str, date: str = "") -> dict:
 @server.tool()
 @_clear_errors
 def plan_trip(airport: str, terminal: str, landing: str, destination: str, arrive_by: str = "",
-              passport: str = "", checked_bags: bool = False, step_free: bool = False) -> dict:
+              passport: str = "", checked_bags: bool = False, step_free: bool = False,
+              border_queue_min: int | None = None) -> dict:
     """Door-to-door plan from landing to the destination, with a verdict against arrive_by.
     airport: LHR or LGW. terminal: T2-T5 (Heathrow) or N/S (Gatwick).
     landing: 'YYYY-MM-DD HH:MM' London time. destination: UK postcode, address or place name.
     arrive_by: 'HH:MM' on the landing day, or 'YYYY-MM-DD HH:MM'. passport: nationality (sets eGates/desks).
-    Returns airside steps, options A/B/C (legs, fare, exit at the last station, slack),
+    border_queue_min: optional what-if that replaces the queue model, e.g. 45 for "what if the queue is 45 min".
+    A UK postcode is the most reliable destination; for a place name, destination_matched says what TfL used.
+    Returns airside steps, options A/B/C (legs, fare, station to get off at, slack),
     line_notes and latest_landing (latest landing that still reaches arrive_by)."""
     ap = _airport(airport)
     term = _terminal(ap, terminal)
@@ -212,7 +216,8 @@ def plan_trip(airport: str, terminal: str, landing: str, destination: str, arriv
     goal = _when(arrive_by, land.date()) if arrive_by else None
     if goal and goal < land:
         goal += timedelta(days=1)
-    p = gp.plan(ap, term, land, destination, goal, passport or None, checked_bags, step_free)
+    p = gp.plan(ap, term, land, destination, goal, passport or None, checked_bags, step_free,
+                queue_min=border_queue_min)
     p["labels"] = {"live": "TfL journey planner", "model": "border queue model (OpenSky data)",
                    "estimate": "airside walking and bag times", "input": "from the traveller"}
     return _compact(p)
@@ -268,30 +273,6 @@ def find_flights(origin: str, date: str, destination: str, arrive_by: str, passp
             "latest_that_works": max(ok, key=lambda f: f["tested_landing"]) if ok else None,
             "note": "Usual landing times come from OpenSky history, not airline schedules; "
                     "confirm the flight exists on this date before booking."}
-
-
-@server.tool()
-@_clear_errors
-def station_help(station: str, from_place: str = "", to_place: str = "", step_free: bool = False) -> dict:
-    """Inside one station: exits from each platform with walk minutes, or the walk between two places.
-    station: name, e.g. 'London Bridge'. from_place/to_place: TfL area codes from an earlier result
-    (e.g. 'JubWB', 'RPL23', 'A-DUK') or words like 'Jubilee westbound'. step_free avoids stairs/escalators."""
-    res = tfl.stop_search(station, modes=["tube", "elizabeth-line", "national-rail", "overground", "dlr"])
-    matches = res.get("matches", [])
-    if not matches:
-        return {"station": station, "note": "Station not found"}
-    sid = matches[0]["id"]
-    if from_place and to_place:
-        walk = sg.walk_between(sid, from_place, to_place, step_free)
-        return {"station": matches[0]["name"], "walk": walk or "No route found"
-                + (" without stairs or escalators" if step_free else "")}
-    plats = sg.guide(sid, step_free)
-    for p in plats:
-        for e in p["exits"]:
-            e.pop("lat", None), e.pop("lon", None), e.pop("area_gid", None)
-        p["exits"] = p["exits"][:4]
-    return {"station": matches[0]["name"], "platforms": plats,
-            "source": "TfL Stop Structure (station layout); walk times are TfL's figures"}
 
 
 @server.tool()
