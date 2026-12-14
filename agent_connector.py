@@ -23,9 +23,13 @@ import os
 import re
 import sys
 import functools
+import unicodedata
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
 from pathlib import Path
+
+import pandas as pd
 
 ROOT = Path(__file__).resolve().parent
 sys.path[:0] = [str(ROOT / "air"), str(ROOT / "ground")]
@@ -38,7 +42,13 @@ from mcp.server.mcpserver.exceptions import ToolError           # noqa: E402
 from mcp.server.transport_security import TransportSecuritySettings  # noqa: E402
 
 LATE_MARGIN_MIN = 15        # find_flights: assume each flight lands this much after its usual time
-MAX_FLIGHTS_TESTED = 12     # find_flights: cap on TfL work per question
+MAX_FLIGHTS_TESTED = 20     # find_flights: cap on TfL work per question
+# Connections: minutes between the first leg landing at the hub and the London flight leaving it
+CONNECTION_WINDOW = {"normal": (45, 120),          # business travel, staying airside
+                     "long": (240, 1440)}          # long layover: leaving the airport, visiting the city
+MIN_CONNECTION_BY_HUB = {}                         # e.g. {"OMDB": 60} if a hub needs more than 45 min
+TAXI_OUT_MIN = 15                                  # gate to take-off: OpenSky sees take-off, tickets show the gate
+TRUST_FLIGHT_TIME = 0.75                           # use OpenSky flight time only if take-off seen this often
 LONDON_AIRPORTS = {"LHR": "Heathrow", "LGW": "Gatwick"}
 
 INSTRUCTIONS = """\
@@ -49,6 +59,15 @@ Which tool:
 - Landing details known (airport, terminal, landing time, destination) -> plan_trip.
 - Only a flight number -> flight_info first (terminal, usual landing time), then plan_trip.
 - "Which flight should I take / latest flight" -> find_flights (needs origin city and date).
+  If the traveller is open to connecting flights, or direct flights are few or miss the goal,
+  call find_flights with via, e.g. ["Dubai", "Doha", "Abu Dhabi"], or the hubs the traveller names.
+  Connections are paired for 45 min to 2 h at the hub. Set long_layover only if the traveller wants
+  to leave the airport or visit the city. If no_first_leg_data_for lists a hub, say our data has
+  no flight from the origin to that hub.
+- After showing flight options, look up the scheduled departure of each flight you recommend
+  with web search (for a connection, both legs). Give each departure in the origin's local time
+  with its date. A departure between 00:00 and 05:59 belongs to the night before: say which
+  evening to go to the airport. If you cannot search, say that departure times were not checked.
 - "Latest time I can land" -> plan_trip with arrive_by; read latest_landing.
 - "Option B", "the other route" -> use the options from the last plan_trip result in this chat;
   call plan_trip again only if trip details changed.
@@ -144,6 +163,55 @@ def _origin_names(icao):
     return {"icao": icao, "iata": a.get("iata", ""), "city": a.get("city", ""), "name": a.get("name", "")}
 
 
+def _tz(icao):
+    _origin_names(icao)                                  # loads the airport table
+    return _AIRPORTS.get(icao, {}).get("tz")
+
+
+def _plain(text):
+    """Lower case without accents, so 'Male' finds 'Malé' and 'Sao Paulo' finds 'São Paulo'."""
+    return "".join(c for c in unicodedata.normalize("NFKD", str(text)) if not unicodedata.combining(c)).lower()
+
+
+def _matches(icao, place):
+    p = _plain((place or "").strip())
+    return bool(p) and any(p in _plain(v) for v in _origin_names(icao).values())
+
+
+def _hub_departure(r, landing_london):
+    """When a London flight leaves its hub (hub local time): landing minus typical flight time from OpenSky."""
+    if not (r.flight_min == r.flight_min and r.departure_seen_share >= TRUST_FLIGHT_TIME and _tz(r.origin_icao)):
+        return None
+    land_utc = landing_london.replace(tzinfo=ZoneInfo("Europe/London")).astimezone(timezone.utc)
+    return (land_utc - timedelta(minutes=float(r.flight_min) + TAXI_OUT_MIN)).astimezone(ZoneInfo(_tz(r.origin_icao)))
+
+
+def _first_legs(origin, hub_icao):
+    """Flights from origin landing at hub_icao. Rows in long_haul_flights.csv with destination_icao =
+    the hub come first (you checked them); then OpenSky's hub_arrivals.csv for flights not listed there."""
+    legs, seen = [], set()
+    raw = ac._read("long_haul_flights.csv")
+    if "destination_icao" in raw.columns:
+        for r in raw.itertuples():
+            if r.destination_icao.strip().upper() == hub_icao and _matches(r.origin_icao, origin):
+                seen.add((r.callsign or r.flight_number).upper())
+                if any(l["flight"] == (r.flight_number or r.callsign) for l in legs):
+                    continue                                       # one flight, two callsigns: list it once
+                per_week = pd.to_numeric(r.flights_per_week, errors="coerce")
+                daily = per_week != per_week or per_week >= 7          # blank counts as daily
+                legs.append({"flight": r.flight_number or r.callsign, "origin_icao": r.origin_icao,
+                             "arrives": r.typical_arrival_local, "days": set(ac.WEEKDAYS) if daily else None,
+                             "source": "long_haul_flights.csv"})
+                seen.add((r.callsign or r.flight_number).upper())
+    ha = ac._read("hub_arrivals.csv")
+    for r in ha.itertuples() if not ha.empty else []:
+        if (r.hub_icao == hub_icao and r.origin_icao and _matches(r.origin_icao, origin)
+                and r.callsign.upper() not in seen):
+            legs.append({"flight": r.callsign, "origin_icao": r.origin_icao, "arrives": r.typical_arrival_local,
+                         "days": set(r.days_seen.split()), "source": "OpenSky (callsign)"})
+    return [l for l in legs if re.fullmatch(r"\d{1,2}:\d{2}", l["arrives"] or "")]
+
+
 def _flight_row(r, date=None):
     o = _origin_names(r.origin_icao)
     out = {"flight": r.flight_number, "callsign": r.callsign, "from": f"{o['city']} ({o['iata'] or o['icao']})",
@@ -227,52 +295,105 @@ def plan_trip(airport: str, terminal: str, landing: str, destination: str, arriv
 @_clear_errors
 def find_flights(origin: str, date: str, destination: str, arrive_by: str, passport: str = "",
                  checked_bags: bool = False, airport: str = "", step_free: bool = False,
-                 late_margin_min: int = LATE_MARGIN_MIN) -> dict:
-    """Test every long-haul flight from an origin city landing at Heathrow/Gatwick on a date against the goal.
+                 late_margin_min: int = LATE_MARGIN_MIN, via: list[str] | None = None,
+                 long_layover: bool = False) -> dict:
+    """Test flights from an origin city to Heathrow/Gatwick on a date against the goal: direct flights,
+    and with via (hub cities, e.g. ["Dubai", "Doha"]) connections through those hubs.
     origin: city, airport name or code, e.g. 'Shanghai', 'PVG'. date: 'YYYY-MM-DD' landing day in London.
     arrive_by: 'HH:MM' on that day. airport: optional 'LHR' or 'LGW' filter.
-    Each flight is tested as landing late_margin_min after its usual landing time (history, not a schedule).
-    Returns flights sorted by landing time with door time and slack, plus latest_that_works."""
+    Connections pair a first leg landing at the hub with a London flight leaving 45 min to 2 h later;
+    long_layover=True (only if the traveller wants to leave the airport) uses 4 to 24 h instead.
+    Each London flight is tested as landing late_margin_min after its usual time (history, not a schedule).
+    Returns options sorted by London landing with door time and slack, plus latest_that_works."""
     day = datetime.strptime(date, "%Y-%m-%d").date()
     goal = _when(arrive_by, day)
-    q = origin.strip().lower()
+    window = CONNECTION_WINDOW["long" if long_layover else "normal"]
     lh = ac.data()["long_haul"]
     lh = lh[lh.minute.notna() & lh.days.map(lambda d: day.strftime("%a") in d)]
     if airport:
         lh = lh[lh.airport == _airport(airport)]
-    rows = [r for r in lh.itertuples()
-            if any(q and q in str(v).lower() for v in _origin_names(r.origin_icao).values())]
-    if not rows:
-        return {"origin": origin, "flights": [],
-                "note": f"No flight from {origin!r} on {day:%a %d %b} in our long-haul list."}
+
+    # (London flight, connection details or None)
+    items = [(r, None) for r in lh.itertuples() if _matches(r.origin_icao, origin)]
+    no_first_leg, no_hub_time = [], []
+    for hub in via or []:
+        london = [r for r in lh.itertuples() if _matches(r.origin_icao, hub) and not _matches(r.origin_icao, origin)]
+        for hub_icao in sorted({r.origin_icao for r in london}):
+            firsts = _first_legs(origin, hub_icao)
+            if not firsts:
+                no_first_leg.append(_origin_names(hub_icao)["city"] or hub_icao)
+                continue
+            lo = MIN_CONNECTION_BY_HUB.get(hub_icao, window[0]) if not long_layover else window[0]
+            for r in (x for x in london if x.origin_icao == hub_icao):
+                land = datetime.combine(day, datetime.min.time()) + timedelta(minutes=int(r.minute))
+                dep = _hub_departure(r, land)
+                if dep is None:
+                    no_hub_time.append(r.flight_number)
+                    continue
+                for f in firsts:
+                    h, m = (int(x) for x in f["arrives"].split(":"))
+                    for back in (0, 1):
+                        arr = (dep - timedelta(days=back)).replace(hour=h, minute=m, second=0, microsecond=0)
+                        gap = (dep - arr).total_seconds() / 60
+                        if lo <= gap <= window[1] and (f["days"] is None or arr.strftime("%a") in f["days"]):
+                            items.append((r, {"hub": _origin_names(hub_icao)["city"] or hub_icao,
+                                              "first_leg": f["flight"], "first_leg_from": origin,
+                                              "first_leg_lands_hub": f"{arr:%a %d %b %H:%M} (hub time)",
+                                              "first_leg_days": "check the day" if f["days"] is None else "flies that day",
+                                              "first_leg_source": f["source"],
+                                              "london_flight_leaves_hub": f"{dep:%a %d %b %H:%M} (hub time, estimated)",
+                                              "connection_min": round(gap)}))
+    if not items:
+        return {"origin": origin, "via": via or [], "flights": [],
+                "note": f"No flight from {origin!r}" + (f" or connection via {', '.join(via)}" if via else "")
+                        + f" landing on {day:%a %d %b} in our data.",
+                "no_first_leg_data_for": no_first_leg}
+
+    plans = {}                                   # one door-to-door test per London flight
 
     def test(r):
         land = datetime.combine(day, datetime.min.time()) + timedelta(minutes=int(r.minute) + late_margin_min)
-        info = _flight_row(r)
-        info["tested_landing"] = land.strftime("%H:%M")
         if land >= goal:
-            return {**info, "verdict": "Lands after the goal time", "slack_min": None}
+            return {"tested_landing": land.strftime("%H:%M"), "verdict": "Lands after the goal time", "slack_min": None}
         try:
             p = gp.plan(r.airport, r.terminal, land, destination, goal, passport or None, checked_bags,
                         step_free, options=1, extras=False)
         except Exception as e:
-            return {**info, "verdict": f"Could not plan ({type(e).__name__})", "slack_min": None}
+            return {"tested_landing": land.strftime("%H:%M"), "verdict": f"Could not plan ({type(e).__name__})",
+                    "slack_min": None}
         o = (p["options"] or [{}])[0]
-        queue = next((s["minutes"] for s in p["airside"] if s["step"].startswith("Border queue")), None)
-        return {**info, "border_queue_min": queue, "at_station": p.get("ready_at_station"),
-                "door": o.get("arrive"), "slack_min": o.get("slack_min"), "verdict": p["verdict"],
+        return {"tested_landing": land.strftime("%H:%M"),
+                "border_queue_min": next((s["minutes"] for s in p["airside"] if s["step"].startswith("Border queue")), None),
+                "at_station": p.get("ready_at_station"), "door": o.get("arrive"), "slack_min": o.get("slack_min"),
+                "get_off_at": o.get("get_off_at"), "verdict": p["verdict"],
                 "route": " / ".join(l["line"] or l["mode"] for l in o.get("legs", []) if l["mode"] != "walking")}
 
-    rows = sorted(rows, key=lambda r: r.minute)[:MAX_FLIGHTS_TESTED]
+    london = sorted({r.Index: r for r, _ in items}.values(), key=lambda r: r.minute)[:MAX_FLIGHTS_TESTED]
     ac.data(), gp.AIRSIDE                                      # load shared tables before threads start
     with ThreadPoolExecutor(max_workers=4) as pool:
-        results = list(pool.map(test, rows))
+        for r, res in zip(london, pool.map(test, london)):
+            plans[r.Index] = res
+    results = []
+    for r, conn in items:
+        if r.Index not in plans or (conn and plans[r.Index].get("slack_min") is None):
+            continue                                 # connections landing after the goal add only noise
+        row = {**_flight_row(r), **plans[r.Index], "type": "direct" if conn is None else f"connection via {conn['hub']}"}
+        if conn:
+            row["connection"] = conn
+            if long_layover:
+                row["connection"]["note"] = (f"Leaving the airport means passing {conn['hub']} immigration: "
+                                             f"check entry rules for the traveller's passport.")
+        results.append(row)
+    results.sort(key=lambda f: f["tested_landing"])
     ok = [f for f in results if f.get("slack_min") is not None and f["slack_min"] >= 0]
-    return {"origin": origin, "date": f"{day:%a %d %b %Y}", "arrive_by": f"{goal:%H:%M}",
-            "late_margin_min": late_margin_min, "flights": results,
+    return {"origin": origin, "via": via or [], "date": f"{day:%a %d %b %Y}", "arrive_by": f"{goal:%H:%M}",
+            "late_margin_min": late_margin_min, "connection_window_min": list(window), "flights": results,
+            "counts": {"direct": sum(f["type"] == "direct" for f in results),
+                       "connections": sum(f["type"] != "direct" for f in results)},
             "latest_that_works": max(ok, key=lambda f: f["tested_landing"]) if ok else None,
-            "note": "Usual landing times come from OpenSky history, not airline schedules; "
-                    "confirm the flight exists on this date before booking."}
+            "no_first_leg_data_for": no_first_leg,
+            "note": "Usual times come from OpenSky history, not airline schedules; hub departure times are estimated "
+                    "from typical flight times. Confirm both flights exist on these dates before booking."}
 
 
 @server.tool()
