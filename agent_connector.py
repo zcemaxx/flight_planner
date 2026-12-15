@@ -424,17 +424,19 @@ def line_status(lines: list[str], date: str = "") -> dict:
 def http_app():
     """Starlette app for streamable HTTP, with host checks and an optional Bearer key."""
     from starlette.middleware.base import BaseHTTPMiddleware
-    from starlette.responses import JSONResponse
+    from starlette.responses import JSONResponse, PlainTextResponse
 
     # Plain JSON replies, no sessions: works behind proxies that do not pass streaming (SSE),
     # such as Cloudflare quick tunnels. Every tool here answers in one reply, so nothing is lost.
     app = server.streamable_http_app(
         json_response=True, stateless_http=True,
         transport_security=TransportSecuritySettings(allowed_hosts=_hosts(), allowed_origins=["https://claude.ai"]))
+    # For an uptime pinger: a request every 10 min keeps a free Render server from going to sleep
+    app.add_route("/health", lambda request: PlainTextResponse("ok"), methods=["GET", "HEAD"])
     key = os.environ.get("CONNECTOR_KEY") or tfl._read_env("CONNECTOR_KEY")
     if key:
         async def check(request, call_next):
-            if request.headers.get("authorization", "") != f"Bearer {key}":
+            if request.url.path != "/health" and request.headers.get("authorization", "") != f"Bearer {key}":
                 return JSONResponse({"error": "unauthorized"}, status_code=401)
             return await call_next(request)
         app.add_middleware(BaseHTTPMiddleware, dispatch=check)
