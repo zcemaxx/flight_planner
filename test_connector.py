@@ -13,10 +13,10 @@ from mcp import Client
 
 CALLS = [
     ("check_passport", {"nationality": "Chinese"}),
-    ("flight_info", {"flight_number": "MU551", "date": "2026-12-17"}),
+    ("flight_info", {"flight_number": "EY61", "date": "2026-12-20"}),
     ("plan_trip", {"airport": "LHR", "terminal": "T3", "landing": "2026-12-17 07:05",
                    "destination": "SE1 9RA", "arrive_by": "10:00", "passport": "Chinese", "checked_bags": True}),
-    ("find_flights", {"origin": "Shanghai", "date": "2026-12-17", "destination": "SE1 9RA",
+    ("find_flights", {"origin": "MLE", "via": ["Abu Dhabi"], "date": "2026-12-20", "destination": "SE1 9RA",
                       "arrive_by": "19:00", "passport": "Chinese"}),
     ("line_status", {"lines": ["Jubilee", "Elizabeth line"]}),
 ]
@@ -44,11 +44,12 @@ async def main():
                 print("  latest landing:", data.get("latest_landing"), "| notes:", data.get("line_notes"), "\n")
             elif name == "find_flights":
                 for f in data["flights"]:
-                    print(f"  {f['flight']} {f['airport']} {f['terminal']} usual {f['usual_landing']} "
+                    print(f"  {f['flight']} {f['airport']} {f['terminal']} scheduled {f['scheduled_landing']} "
                           f"-> door {f.get('door')}, slack {f.get('slack_min')}")
                 print("  latest that works:", (data.get("latest_that_works") or {}).get("flight"), "\n")
             else:
                 print(json.dumps(data, indent=1)[:600], "\n")
 
 
-asyncio.run(main())
+if __name__ == "__main__":
+    asyncio.run(main())

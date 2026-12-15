@@ -1,0 +1,72 @@
+"""Offline checks for curated tables and generated airport profiles."""
+from pathlib import Path
+import json
+import pandas as pd
+
+ROOT = Path(__file__).resolve().parent
+KEYS = {
+    'arrivals_10min': 'airport terminal weekday slot',
+    'hourly_profile': 'airport terminal weekday hour',
+    'desk_share_by_origin': 'arrival_airport origin',
+    'egate_countries': 'arrival_country passport_country',
+    'flight_days': 'callsign airport',
+    'hub_arrivals': 'callsign hub_icao',
+    'long_haul_flights': 'callsign destination_icao',
+    'seats_by_aircraft': 'typecode',
+    'seats_by_airline': 'airline_icao typecode',
+    'terminals': 'airport airline_icao',
+    'split_routes': 'airport airline_icao origin_icao',
+    'connecting_ratio': 'airport airline_icao origin_country period',
+    'airport_walk_times': 'airport terminal',
+}
+
+
+def require(condition, message):
+    if not condition:
+        raise ValueError(message)
+
+
+def validate():
+    tables = {}
+    for name, key in KEYS.items():
+        directory = 'ground' if name == 'airport_walk_times' else 'air'
+        path = ROOT / directory / (name + '.csv')
+        frame = pd.read_csv(path, encoding='utf-8-sig', dtype=str, keep_default_na=False)
+        require(not frame.duplicated(key.split()).any(), f'Duplicate key in {name}')
+        require(len(frame) or name == 'connecting_ratio', f'Empty {name}')
+        for col in ('desk_share', 'connect_share', 'departure_seen_share'):
+            if col in frame:
+                vals = frame.loc[frame[col] != '', col].astype(float)
+                require(vals.between(0, 1).all(), f'Bad {name}.{col}')
+        if 'seats' in frame:
+            require((frame.loc[frame.seats != '', 'seats'].astype(float) >= 0).all(), name)
+        if 'typical_arrival_local' in frame:
+            require(frame.typical_arrival_local.str.fullmatch(r'(?:[01]?\d|2[0-3]):[0-5]\d').all(),
+                    f'Invalid arrival time in {name}')
+        tables[name] = frame
+    walk = tables['airport_walk_times']
+    valid = {('LHR', 'T'+str(i)) for i in range(2, 6)} | {('LGW', 'N'), ('LGW', 'S')}
+    require(set(zip(walk.airport, walk.terminal)) == valid, 'Invalid terminal coverage')
+    require((walk.deplane_min.astype(float) + walk.walk_to_border_min.astype(float) == 20).all(),
+            'Update the 20-minute model lag when changing walk or deplane minutes')
+    flights = tables['long_haul_flights']
+    for row in flights.itertuples():
+        airport = {'EGLL':'LHR', 'EGKK':'LGW'}.get(row.destination_icao)
+        if airport:
+            require((airport, row.terminal) in valid, 'Wrong terminal for ' + row.callsign)
+    for name, col, slots in [('hourly_profile','hour',range(24)), ('arrivals_10min','slot',range(0,1440,10))]:
+        df = tables[name]
+        require(set(zip(df.airport,df.terminal)) == valid, f'Invalid terminal in {name}')
+        require(set(df.weekday) == set('Mon Tue Wed Thu Fri Sat Sun'.split()), name)
+        require(df[col].astype(int).isin(slots).all() and len(df) == len(valid)*7*len(slots),
+                f'Incomplete {name}')
+        for queue in ('egate_pax','desk_pax'):
+            require(df[queue].astype(float).between(0, 1e6).all(), f'Invalid {queue}')
+    meta = json.loads((ROOT/'air/hourly_profile_meta.json').read_text())
+    require(len(meta['days']) == 2, 'Expected a profile date range')
+    from air import timetable
+    return {**{k:len(v) for k,v in tables.items()}, "scheduled_flights":len(timetable.schedules())}
+
+
+if __name__ == '__main__':
+    print(validate())
