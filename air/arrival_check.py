@@ -74,6 +74,10 @@ def data():
     if "long_haul" in _DATA:
         return _DATA
     lh = _read("long_haul_flights.csv")
+    # Only flights landing in London feed the queue model. First legs to a hub (destination_icao
+    # such as OMDB) are used by agent_connector.py for connections; a blank destination means London.
+    if "destination_icao" in lh.columns:
+        lh = lh[lh.destination_icao.str.strip().str.upper().isin(["", "EGLL", "EGKK"])].copy()
     sa, sc, term, eg = _read("seats_by_airline.csv"), _read("seats_by_aircraft.csv"), _read("terminals.csv"), \
         _read("egate_countries.csv")
     airline_seats = {(r.airline_icao.upper(), r.typecode.upper()): float(r.seats)
@@ -91,6 +95,12 @@ def data():
     lh["days"] = [set(WEEKDAYS) if pw >= 7 or not seen.get((cs.upper(), ap)) else seen[(cs.upper(), ap)]
                   for cs, ap, pw in zip(lh.callsign, lh.terminal.map(lambda t: "LGW" if t in ("N", "S") else "LHR"),
                                         lh.per_week)]
+    # Typical flight time from OpenSky (flight_days.csv): used to work out when a flight leaves a hub
+    times = {(r.callsign.upper(), r.airport): (getattr(r, "median_flight_min", ""), getattr(r, "departure_seen_share", ""))
+             for r in fd.itertuples()} if not fd.empty else {}
+    keys = list(zip(lh.callsign.str.upper(), lh.airport))
+    lh["flight_min"] = pd.to_numeric([times.get(k, ("", ""))[0] for k in keys], errors="coerce")
+    lh["departure_seen_share"] = pd.to_numeric([times.get(k, ("", ""))[1] for k in keys], errors="coerce")
     lh["desk"] = pd.to_numeric(lh.desk_share, errors="coerce").fillna(0.3)
     lh["key"] = lh.flight_number.map(_flight_key)
     _DATA.update(long_haul=lh, terminals=term, egate=eg)

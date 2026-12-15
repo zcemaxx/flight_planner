@@ -12,6 +12,7 @@ OpenSky data is for non-commercial research and education. Raw downloads stay in
 opensky_cache/, which .gitignore keeps off GitHub.
 """
 import json
+import statistics
 import os
 import time
 from datetime import datetime, timedelta, timezone
@@ -46,10 +47,14 @@ TOKEN_URL = "https://auth.opensky-network.org/auth/realms/opensky-network/protoc
 API_URL = "https://opensky-network.org/api"
 
 AIRPORTS = {"LHR": "EGLL", "LGW": "EGKK"}   # our code -> ICAO code used by OpenSky
+# Connecting hubs: downloaded only to list first legs (flights landing there), never used for the queue profile
+HUBS = {"OMDB": "Asia/Dubai", "OTHH": "Asia/Qatar", "OMAA": "Asia/Dubai"}   # Dubai, Doha, Abu Dhabi
+HUB_MIN_LANDINGS = 2                          # ignore one-off flights seen once in the week
 N_DAYS = 7                                    # last N full days, ending yesterday
 LONDON = ZoneInfo("Europe/London")
 CACHE_DIR = os.path.join(BASE_DIR, "opensky_cache")
 FLIGHT_DAYS_CSV = os.path.join(BASE_DIR, "flight_days.csv")   # weekdays each long-haul flight landed (output)
+HUB_ARRIVALS_CSV = os.path.join(BASE_DIR, "hub_arrivals.csv")  # flights landing at the hubs (output)
 
 # Origins whose passengers do not pass UK border control: UK (EG) and Ireland (EI, Common Travel Area)
 NO_BORDER_ORIGIN_PREFIXES = ("EG", "EI")
@@ -117,6 +122,14 @@ def fetch_arrivals(airport_icao, day):
     with open(path, "w") as f:
         json.dump(flights, f)
     return flights
+
+
+def cache_files(icaos):
+    """Cached download files for the given airports only (the cache also holds hub downloads)."""
+    if not os.path.isdir(CACHE_DIR):
+        return []
+    return [os.path.join(CACHE_DIR, f) for f in sorted(os.listdir(CACHE_DIR))
+            if f.startswith("arrivals_") and f.split("_")[1] in icaos]
 
 
 def download_days(n_days=N_DAYS):
@@ -187,6 +200,16 @@ def make_share_lookup():
     return lookup
 
 
+def iata_code(icao):
+    """'DXB' from 'OMDB' (the airport column of terminals.csv uses these codes)."""
+    return (AIRPORT_DB.get(icao) or {}).get("iata") or icao
+
+
+def route_label(origin_icao, arrival_icao):
+    """'PVG-DXB' from ICAO codes, for the start of notes ('?' when the origin is unknown)."""
+    return f"{iata_code(origin_icao) or '?'}-{iata_code(arrival_icao)}"
+
+
 # ---------------------------------------------------------------- passengers per flight
 def distance_km(origin_icao, arrival_icao):
     """Great-circle distance between two airports, or None if either is unknown."""
@@ -249,8 +272,8 @@ def make_flight_lookup():
     out = {}
     for r in t.itertuples():
         cs = r.callsign.replace(" ", "").upper()
-        if not cs:
-            continue
+        if not cs or getattr(r, "destination_icao", "").strip().upper() not in ("", "EGLL", "EGKK"):
+            continue                                   # hub rows (first legs) are not London flights
         num = lambda v: float(v) if v != "" else None
         out[cs] = {"desk_share": num(getattr(r, "desk_share", "")),
                    "terminal": getattr(r, "terminal", "") or None, "typecode": (getattr(r, "typecode", "") or "").upper(),
@@ -303,7 +326,7 @@ def process_flights(raw, airport, assign_terminal, share_lookup,
     # (distance_km is kept for information only; it does not set seats.)
     aircraft_types, aircraft_seats = aircraft_types or {}, aircraft_seats or {}
     airline_seats = airline_seats or {}
-    db_type = df.get("icao24", pd.Series("", index=df.index)).fillna("").str.lower().map(aircraft_types).fillna("")
+    db_type = df.get("icao24", pd.Series("", index=df.index)).fillna("").astype(str).str.lower().map(lambda k: aircraft_types.get(k, ""))
     row_type = rows.map(lambda r: r["typecode"] if isinstance(r, dict) else "").fillna("")
     df["typecode"] = db_type.where(db_type != "", row_type)
     df["type_source"] = "unknown"
@@ -407,7 +430,7 @@ def write_airline_starter(top=40):
             flights_by_pair.setdefault((cs[:3], r["typecode"]), set()).add(cs)
 
     # ... plus every type the aircraft database shows on those flights; and 2. counts for the most common pairs
-    files = [os.path.join(CACHE_DIR, f) for f in os.listdir(CACHE_DIR)] if os.path.isdir(CACHE_DIR) else []
+    files = cache_files(set(AIRPORTS.values()))
     pairs = []
     for path in files:
         with open(path) as f:
@@ -459,8 +482,12 @@ def write_airline_starter(top=40):
 
 
 # ---------------------------------------------------------------- starter list for long_haul_flights.csv
-def write_flight_starter(min_per_week=3, min_km=0):
+def write_flight_starter(min_per_week=3, min_km=0, hubs=False, save=True):
     """Add regular international flights from the cached days to long_haul_flights.csv, longest first.
+
+    hubs=False: flights landing in London (the queue model). hubs=True: flights landing at the HUBS
+    (Dubai, Doha, Abu Dhabi), saved with destination_icao = the hub and landing times in hub local time,
+    ready for a future model of travellers who leave the hub airport. The queue model ignores those rows.
 
     A flight is 'regular' if its callsign lands at least min_per_week times a week. min_km (optional, your choice)
     leaves out flights from closer than that. For each it fills callsign, a guessed flight number, airline, origin,
@@ -470,9 +497,10 @@ def write_flight_starter(min_per_week=3, min_km=0):
     first, because min_km cannot be checked for them.
     The aircraft type is
     that flew it most often (the mix is in notes). Empty typecodes on existing rows are filled the same way.
-    Existing rows are kept. Uses only opensky_cache/ (no OpenSky credits).
+    Existing rows are kept. Uses only opensky_cache/ (no OpenSky credits). save=False changes nothing on disk.
     """
-    files = [os.path.join(CACHE_DIR, f) for f in os.listdir(CACHE_DIR)] if os.path.isdir(CACHE_DIR) else []
+    targets = {icao: ZoneInfo(tz) for icao, tz in HUBS.items()} if hubs else {icao: LONDON for icao in AIRPORTS.values()}
+    files = cache_files(set(targets))
     if not files:
         raise SystemExit("No cached flights yet: run  py opensky_profile.py  first.")
     assign = make_terminal_lookup(*load_terminal_tables())
@@ -490,7 +518,7 @@ def write_flight_starter(min_per_week=3, min_km=0):
                 origin, cs = fl.get("estDepartureAirport") or "", (fl.get("callsign") or "").replace(" ", "").upper()
                 if not cs:
                     continue
-                t = datetime.fromtimestamp(fl["lastSeen"], timezone.utc).astimezone(LONDON)
+                t = datetime.fromtimestamp(fl["lastSeen"], timezone.utc).astimezone(targets[icao])
                 # every landing is kept, whatever origin OpenSky estimated (it is often missing or wrong)
                 recs.append({"airport": ap, "callsign": cs, "origin": origin, "arrival_icao": icao,
                              "valid": origin in AIRPORT_DB, "minutes": t.hour * 60 + t.minute,
@@ -498,7 +526,8 @@ def write_flight_starter(min_per_week=3, min_km=0):
     df = pd.DataFrame(recs)
     if df.empty:
         raise SystemExit("No matching arrivals in the cache.")
-    weeks = max(len(files) / len(AIRPORTS) / 7, 1e-9)
+    n_days = len({os.path.basename(f).split("_")[2][:10] for f in files})    # distinct days downloaded
+    weeks = max(n_days / 7, 1e-9)
     iata = {}
     if os.path.exists(TERMINALS_CSV):
         t = read_table(TERMINALS_CSV)
@@ -511,8 +540,10 @@ def write_flight_starter(min_per_week=3, min_km=0):
             continue
         valid = g[g.valid]
         origin = valid.origin.mode().iloc[0] if len(valid) else ""
-        if origin.startswith(NO_BORDER_ORIGIN_PREFIXES):
+        if not hubs and origin.startswith(NO_BORDER_ORIGIN_PREFIXES):
             continue                                   # mostly a UK/Irish flight: no border control
+        if hubs and (origin == ap or origin[:2] == ap[:2]):
+            continue                                   # same-country flight (e.g. Abu Dhabi to Dubai)
         km = distance_km(origin, g.arrival_icao.iloc[0]) if origin else None
         if km is not None and km < min_km:
             continue
@@ -526,62 +557,124 @@ def write_flight_starter(min_per_week=3, min_km=0):
         mix = ", ".join(f"{t} {n}/{len(g)}" for t, n in types.items()) if len(types) else ""
         rows.append({"callsign": cs, "flight_number": flight_number, "airline_icao": airline, "origin_icao": origin,
                      "distance_km": round(km) if km is not None else "",
-                     "typical_arrival_local": f"{m // 60:02d}:{m % 60:02d}", "terminal": assign(ap, airline, origin),
+                     "typical_arrival_local": f"{m // 60:02d}:{m % 60:02d}",
+                     "terminal": assign(iata_code(ap), airline, origin).replace("unknown", "") if hubs
+                     else assign(ap, airline, origin),
+                     "destination_icao": ap if hubs else "",
                      "aircraft": type_names.get(typecode, ""), "typecode": typecode, "desk_share": "",
                      "flights_per_week": round(per_week), "source": "", "accessed": "",
                      "notes": "; ".join(x for x in [
-                         ap,
+                         route_label(origin, ap) if hubs else ap,
                          "flight number guessed from callsign, check it" if flight_number
                          else "callsign differs from flight number, look it up",
                          f"aircraft seen: {mix}" if mix else "aircraft type unknown: fill typecode",
                          f"OpenSky origins: {origins_seen}" if len(g.origin.unique()) > 1 or not origin else "",
                          "origin unknown: fill origin_icao" if not origin else ""] if x)})
-    new = pd.DataFrame(rows, columns=LONG_HAUL_COLUMNS)
-    # one row per callsign: if a callsign shows up at both airports, keep the airport where it lands most
+    new = pd.DataFrame(rows, columns=LONG_HAUL_COLUMNS + ["destination_icao"])
+    # one row per callsign: if a callsign shows up at two airports, keep the airport where it lands most
     new = new.sort_values("flights_per_week", ascending=False).drop_duplicates("callsign")
     new["_km"] = pd.to_numeric(new.distance_km, errors="coerce")
     new = new.sort_values(["_km", "flights_per_week"], ascending=False, na_position="first").drop(columns="_km")
     old = read_table(LONG_HAUL_CSV) if os.path.exists(LONG_HAUL_CSV) else new.iloc[0:0]
     if "distance_km" not in old.columns:
         old["distance_km"] = ""
+    if "destination_icao" not in old.columns:
+        old["destination_icao"] = ""                  # blank = London
     seen = df[df.type != ""].groupby("callsign").type.agg(lambda x: x.value_counts().index[0]).to_dict()
+    is_london = old.destination_icao.str.strip().isin(["", "EGLL", "EGKK"])
+    fill_here = ~is_london if hubs else is_london     # hub downloads fill hub rows only, London fills London
     if "typecode" in old.columns:
         for i, r in old.iterrows():                   # fill typecode for existing rows that lack it
-            if r.typecode == "" and r.callsign in seen:
+            if r.typecode == "" and r.callsign in seen and fill_here[i]:
                 old.at[i, "typecode"] = seen[r.callsign]
                 if "aircraft" in old.columns and r.get("aircraft", "") == "":
                     old.at[i, "aircraft"] = type_names.get(seen[r.callsign], "")
     for i, r in old.iterrows():                       # fill distance for existing rows that lack it
-        if r.distance_km == "" and r.get("origin_icao", ""):
+        if r.distance_km == "" and r.get("origin_icao", "") and is_london[i] and not hubs:
             ap_icao = AIRPORTS.get(str(r.get("notes", ""))[:3], "EGLL")
             km = distance_km(r.origin_icao, ap_icao)
             old.at[i, "distance_km"] = str(round(km)) if km is not None else ""
-    merged = pd.concat([old, new[~new.callsign.isin(set(old.callsign))]], ignore_index=True)
+    have = set(zip(old.callsign, old.destination_icao.str.strip()))
+    merged = pd.concat([old, new[[(c, d) not in have for c, d in zip(new.callsign, new.destination_icao)]]],
+                       ignore_index=True)
     merged = merged[LONG_HAUL_COLUMNS + [c for c in merged.columns if c not in LONG_HAUL_COLUMNS]].fillna("")
-    merged.to_csv(LONG_HAUL_CSV, index=False, encoding="utf-8-sig")
+    if save:
+        merged.to_csv(LONG_HAUL_CSV, index=False, encoding="utf-8-sig")
     return merged, len(merged) - len(old)
 
 
 # ---------------------------------------------------------------- main
 def write_flight_days(days, fetch=fetch_arrivals):
-    """For every callsign in long_haul_flights.csv: on which weekdays it landed in the cached days.
-    Weekday is the London date of landing. Saved to flight_days.csv for arrival_check.py."""
-    callsigns = set(make_flight_lookup())
-    seen = {}
+    """For every callsign in long_haul_flights.csv: on which weekdays it landed in the cached days,
+    and its typical flight time. Weekday is the London date of landing. Saved to flight_days.csv.
+      median_flight_min     median of lastSeen - firstSeen (minutes), take-off to landing
+      departure_seen_share  share of landings where OpenSky saw the take-off at the flight's origin;
+                            below about 0.8 the take-off was missed and the flight time is too short"""
+    lookup = make_flight_lookup()
+    seen, minutes, dep_seen = {}, {}, {}
     for ap, icao in AIRPORTS.items():
         for d in days:
             for x in fetch(icao, d):
                 cs = (x.get("callsign") or "").replace(" ", "").upper()
-                if cs in callsigns and x.get("lastSeen"):
-                    wd = datetime.fromtimestamp(x["lastSeen"], LONDON).strftime("%a")
-                    seen.setdefault((cs, ap), []).append(wd)
+                if cs in lookup and x.get("lastSeen"):
+                    key = (cs, ap)
+                    seen.setdefault(key, []).append(datetime.fromtimestamp(x["lastSeen"], LONDON).strftime("%a"))
+                    if x.get("firstSeen"):
+                        minutes.setdefault(key, []).append((x["lastSeen"] - x["firstSeen"]) / 60)
+                        dep_seen.setdefault(key, []).append(
+                            (x.get("estDepartureAirport") or "").upper() == lookup[cs]["origin_icao"])
     order = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
     rows = [{"callsign": cs, "airport": ap, "landings": len(wds),
-             "days_seen": " ".join(w for w in order if w in set(wds))}
+             "days_seen": " ".join(w for w in order if w in set(wds)),
+             "median_flight_min": round(statistics.median(minutes[(cs, ap)])) if (cs, ap) in minutes else "",
+             "departure_seen_share": round(sum(dep_seen[(cs, ap)]) / len(dep_seen[(cs, ap)]), 2)
+             if (cs, ap) in dep_seen else ""}
             for (cs, ap), wds in sorted(seen.items())]
-    table = pd.DataFrame(rows, columns=["callsign", "airport", "landings", "days_seen"])
+    table = pd.DataFrame(rows, columns=["callsign", "airport", "landings", "days_seen",
+                                        "median_flight_min", "departure_seen_share"])
     table.to_csv(FLIGHT_DAYS_CSV, index=False)
-    return table, len(callsigns - {r["callsign"] for r in rows})
+    return table, len(set(lookup) - {r["callsign"] for r in rows})
+
+
+def _usual_minute(minutes):
+    """Median clock time in minutes after midnight, safe for times either side of midnight."""
+    if max(minutes) - min(minutes) > 720:
+        minutes = [m + 1440 if m < 720 else m for m in minutes]
+    return round(statistics.median(minutes)) % 1440
+
+
+def write_hub_arrivals(days, fetch=fetch_arrivals):
+    """Every flight landing at the HUBS in the cached days: usual landing time (hub local time),
+    weekdays (hub local date) and origin airport when OpenSky saw the take-off on most days.
+    Origins OpenSky cannot place (mainland China, mostly) stay blank: add those first legs
+    to long_haul_flights.csv by hand. Saved to hub_arrivals.csv for agent_connector.py."""
+    order = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+    seen = {}
+    for hub, tz_name in HUBS.items():
+        tz = ZoneInfo(tz_name)
+        for d in days:
+            for x in fetch(hub, d):
+                cs = (x.get("callsign") or "").replace(" ", "").upper()
+                if not cs or not x.get("lastSeen"):
+                    continue
+                t = datetime.fromtimestamp(x["lastSeen"], tz)
+                seen.setdefault((cs, hub), []).append((t.strftime("%a"), t.hour * 60 + t.minute,
+                                                       (x.get("estDepartureAirport") or "").upper()))
+    rows = []
+    for (cs, hub), obs in sorted(seen.items()):
+        if len(obs) < HUB_MIN_LANDINGS:
+            continue
+        origins = [o for _, _, o in obs if o and o != hub]
+        top = max(set(origins), key=origins.count) if origins else ""
+        origin = top if top and origins.count(top) >= len(obs) / 2 else ""
+        m = _usual_minute([mi for _, mi, _ in obs])
+        rows.append({"callsign": cs, "hub_icao": hub, "origin_icao": origin, "landings": len(obs),
+                     "days_seen": " ".join(w for w in order if w in {wd for wd, _, _ in obs}),
+                     "typical_arrival_local": f"{m // 60:02d}:{m % 60:02d}"})
+    table = pd.DataFrame(rows, columns=["callsign", "hub_icao", "origin_icao", "landings", "days_seen",
+                                        "typical_arrival_local"])
+    table.to_csv(HUB_ARRIVALS_CSV, index=False)
+    return table
 
 
 def build_profile(n_days=N_DAYS, fetch=fetch_arrivals):
@@ -598,6 +691,7 @@ def build_profile(n_days=N_DAYS, fetch=fetch_arrivals):
     profile.to_csv(PROFILE_CSV)
     slot_profile(flights).to_csv(SLOT_CSV)
     flight_days, not_seen = write_flight_days(days, fetch)
+    hub_arrivals = write_hub_arrivals(days, fetch)
     meta = {"generated_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
             "days": [days[0].isoformat(), days[-1].isoformat()],
             "passengers_per_flight": "aircraft type from the OpenSky aircraft database, else long_haul_flights.csv; "
@@ -610,6 +704,8 @@ def build_profile(n_days=N_DAYS, fetch=fetch_arrivals):
             "connecting_ratio": "not applied: all passengers assumed to enter the UK",
             "source": "OpenSky Network (opensky-network.org), aggregated hourly counts",
             "flight_days": {"flights_seen": len(flight_days), "long_haul_flights_not_seen": not_seen},
+            "hub_arrivals": {"hubs": list(HUBS), "flights": len(hub_arrivals),
+                             "with_origin": int((hub_arrivals.origin_icao != "").sum())},
             "coverage": coverage(flights)}
     with open(META_JSON, "w") as f:
         json.dump(meta, f, indent=2)
@@ -632,10 +728,23 @@ if __name__ == "__main__":
     check_files()
     if "--starter-flights" in sys.argv:
         min_km = float(sys.argv[sys.argv.index("--min-km") + 1]) if "--min-km" in sys.argv else 0
-        table, added = write_flight_starter(min_km=min_km)
-        print(f"long_haul_flights.csv: {added} new flights added ({len(table)} in total). "
-              "Check the typecodes (filled from the aircraft database where known), add desk_share if known, "
-              "then run  py opensky_profile.py")
+        hubs = "--hubs" in sys.argv
+        per_week = float(sys.argv[sys.argv.index("--min-per-week") + 1]) if "--min-per-week" in sys.argv else 3
+        dry = "--dry-run" in sys.argv
+        table, added = write_flight_starter(min_per_week=per_week, min_km=min_km, hubs=hubs, save=not dry)
+        where = f"landing at {', '.join(HUBS)} (destination_icao)" if hubs else "landing in London"
+        if dry:
+            new = table.tail(added) if added else table.iloc[0:0]
+            print(f"Dry run, nothing saved: {added} flights {where} would be added "
+                  f"(seen at least {per_week:g} days a week, {min_km:g} km or more).")
+            for dest, g in new.groupby("destination_icao"):
+                print(f"   {dest or 'London'}: {len(g)} ({(g.origin_icao != '').sum()} with origin known)")
+            print(new[["callsign", "flight_number", "origin_icao", "destination_icao", "flights_per_week",
+                       "typical_arrival_local"]].to_string(index=False) if added else "")
+            raise SystemExit
+        print(f"long_haul_flights.csv: {added} new flights {where} added ({len(table)} rows in total). "
+              "Check the typecodes (filled from the aircraft database where known)"
+              + ("" if hubs else ", add desk_share if known, then run  py opensky_profile.py"))
         raise SystemExit
     if "--starter-airlines" in sys.argv:
         table, added, from_long_haul = write_airline_starter()
@@ -648,6 +757,9 @@ if __name__ == "__main__":
     fd = meta["flight_days"]
     print(f"Saved {os.path.basename(FLIGHT_DAYS_CSV)}: landing weekdays for {fd['flights_seen']} long-haul flights "
           f"({fd['long_haul_flights_not_seen']} in long_haul_flights.csv not seen in these days: treated as daily)")
+    ha = meta["hub_arrivals"]
+    print(f"Saved {os.path.basename(HUB_ARRIVALS_CSV)}: {ha['flights']} flights landing at {', '.join(ha['hubs'])}, "
+          f"origin known for {ha['with_origin']} (add the others you need to long_haul_flights.csv by hand)")
     for ap, c in meta["coverage"].items():
         print(f"{ap}: {c['international']} international arrivals, {c['unknown_share']:.0%} unknown terminal, "
               f"{c['desk_share_of_entering']:.0%} of entering passengers sent to staffed desks, "

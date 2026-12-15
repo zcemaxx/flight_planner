@@ -1,288 +1,288 @@
-callsign,airport,landings,days_seen
-AAL100,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-AAL104,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-AAL108,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-AAL134,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-AAL136,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-AAL142,LHR,6,Mon Tue Wed Thu Fri Sun
-AAL174,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-AAL20,LHR,6,Mon Tue Thu Fri Sat Sun
-AAL50,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-AAL56,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-AAL728,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-AAL730,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-AAL732,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-AAL734,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-AAL78,LHR,6,Mon Tue Wed Thu Fri Sun
-AAL80,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-AAL86,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-AAL90,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-AAR521,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-ABY258,LGW,6,Tue Wed Thu Fri Sat Sun
-ABY265,LGW,7,Mon Tue Wed Thu Fri Sat Sun
-ACA850,LHR,2,Mon Tue
-ACA854,LHR,5,Mon Wed Thu Fri Sat
-ACA856,LHR,6,Mon Tue Wed Thu Fri Sun
-ACA858,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-ACA860,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-ACA864,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-AHY107,LGW,4,Mon Wed Fri Sun
-AIC13V,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-AIC27J,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-AIC47X,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-AIC57E,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-AIC63H,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-AIC95H,LGW,4,Mon Tue Thu Sat
-AIC97K,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-AIC98V,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-ALK503,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-AMX007,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-ANA211,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-APO7574,LGW,1,Thu
-APO7576,LHR,3,Fri Sat Sun
-APO7578,LGW,7,Mon Tue Wed Thu Fri Sat Sun
-ASA100,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-AVA120,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-BAW104,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-BAW116,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-BAW118,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-BAW11J,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-BAW12,LHR,6,Mon Tue Wed Thu Fri Sun
-BAW120,LHR,4,Mon Wed Thu Sat
-BAW126,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-BAW12TB,LHR,5,Mon Tue Thu Fri Sun
-BAW130,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-BAW134,LHR,6,Mon Wed Thu Fri Sat Sun
-BAW136,LHR,6,Mon Tue Wed Thu Fri Sun
-BAW138,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-BAW142,LHR,6,Mon Tue Wed Thu Fri Sat
-BAW14K,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-BAW154,LHR,2,Sat Sun
-BAW16,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-BAW172,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-BAW176A,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-BAW178,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-BAW18B,LHR,5,Mon Tue Thu Fri Sat
-BAW196E,LHR,5,Tue Wed Fri Sat Sun
-BAW198,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-BAW19W,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-BAW2066,LGW,4,Tue Thu Fri Sun
-BAW20R,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-BAW212,LHR,6,Mon Tue Wed Thu Fri Sun
-BAW2152,LGW,7,Mon Tue Wed Thu Fri Sat Sun
-BAW2156,LGW,7,Mon Tue Wed Thu Fri Sat Sun
-BAW216,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-BAW21ML,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-BAW2202,LGW,7,Mon Tue Wed Thu Fri Sat Sun
-BAW2230,LGW,5,Tue Wed Thu Sat Sun
-BAW224U,LHR,4,Tue Wed Fri Sun
-BAW22E,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-BAW232,LHR,5,Mon Wed Thu Sat Sun
-BAW23T,LHR,6,Mon Tue Wed Fri Sat Sun
-BAW242,LHR,5,Mon Tue Thu Sat Sun
-BAW246,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-BAW248,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-BAW250,LHR,4,Mon Wed Fri Sat
-BAW256,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-BAW26V,LHR,4,Mon Tue Thu Sat
-BAW276,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-BAW28F,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-BAW29C,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-BAW29G,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-BAW2LJ,LHR,6,Mon Tue Wed Thu Sat Sun
-BAW2X,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-BAW32,LHR,6,Mon Tue Wed Fri Sat Sun
-BAW34,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-BAW34N,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-BAW36,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-BAW381,LHR,4,Mon Wed Sat Sun
-BAW397,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-BAW399,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-BAW3GB,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-BAW401,LHR,4,Tue Thu Fri Sun
-BAW405,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-BAW407,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-BAW40F,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-BAW42,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-BAW48Q,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-BAW49N,LHR,6,Mon Tue Wed Thu Fri Sun
-BAW4E,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-BAW4LV,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-BAW51B,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-BAW54,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-BAW56,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-BAW58L,LHR,5,Mon Thu Fri Sat Sun
-BAW5CA,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-BAW5KW,LGW,6,Mon Tue Wed Thu Fri Sun
-BAW6,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-BAW60,LHR,6,Mon Tue Wed Thu Sat Sun
-BAW63H,LGW,7,Mon Tue Wed Thu Fri Sat Sun
-BAW64M,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-BAW669,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-BAW6AC,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-BAW6B,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-BAW6R,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-BAW70Q,LHR,4,Tue Thu Sat Sun
-BAW74X,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-BAW78,LHR,6,Mon Tue Thu Fri Sat Sun
-BAW8,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-BAW81V,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-BAW82,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-BAW88C,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-BAW8DS,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-BAW8K,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-BAW98T,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-BAW9E,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-BAW9EW,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-BAW9HL,LHR,5,Tue Wed Fri Sat Sun
-CAL081,LHR,5,Mon Tue Wed Fri Sat
-CCA847,LGW,5,Tue Thu Fri Sat Sun
-CCA855,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-CCA937,LHR,4,Mon Thu Fri Sat
-CES201,LGW,6,Mon Tue Wed Fri Sat Sun
-CES213,LGW,4,Mon Fri Sat Sun
-CES551,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-CPA239,LHR,5,Tue Wed Thu Fri Sat
-CPA251,LHR,6,Mon Tue Wed Fri Sat Sun
-CPA253,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-CPA255,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-CPA257,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-CSN303,LHR,6,Mon Tue Wed Thu Fri Sun
-CSN673,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-CSN689,LGW,4,Wed Thu Fri Sat
-CSZ887,LHR,6,Mon Tue Thu Fri Sat Sun
-DAL1,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-DAL10,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-DAL16,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-DAL20,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-DAL3,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-DAL30,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-DAL32,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-DAL36,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-DAL58,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-EFW8AK,LGW,7,Mon Tue Wed Thu Fri Sat Sun
-EFW8ZT,LGW,4,Mon Wed Thu Sat
-EFW983X,LGW,3,Mon Fri Sun
-ELY209,LHR,3,Mon Tue Thu
-ELY315,LHR,6,Mon Tue Wed Thu Fri Sun
-ELY317,LHR,5,Mon Tue Wed Thu Sun
-ETD1VT,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-ETD5W2,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-ETD69W,LHR,6,Tue Wed Thu Fri Sat Sun
-ETD75F,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-ETH700,LHR,2,Tue Thu
-ETH718,LGW,4,Mon Tue Thu Sun
-EVA067,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-EZY29UB,LGW,4,Mon Thu Fri Sun
-EZY32FE,LGW,5,Tue Wed Fri Sat Sun
-EZY34ZJ,LGW,5,Mon Tue Wed Sat Sun
-EZY37XH,LGW,4,Mon Wed Fri Sat
-EZY46UH,LGW,5,Mon Wed Thu Fri Sun
-EZY56PE,LGW,6,Mon Tue Wed Thu Fri Sat
-EZY64FX,LGW,6,Mon Tue Thu Fri Sat Sun
-EZY79RK,LGW,5,Mon Tue Wed Thu Sat
-EZY85ZF,LGW,1,Wed
-EZY86KJ,LGW,7,Mon Tue Wed Thu Fri Sat Sun
-GFA003,LHR,6,Mon Wed Thu Fri Sat Sun
-GFA007,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-HVN55,LHR,4,Mon Wed Fri Sun
-JAL41,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-JAL43,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-JBU1107,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-JBU1620,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-JBU7,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-KAC101,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-KAL907,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-KQA100,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-MAS2,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-MAS4,LHR,6,Mon Wed Thu Fri Sat Sun
-MAU42,LGW,5,Mon Wed Fri Sat Sun
-MSR777,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-MSR779,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-MSR783,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-OMA101,LHR,6,Mon Tue Wed Thu Fri Sat
-QFA1,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-QFA219,LHR,6,Mon Tue Wed Thu Fri Sun
-QTR1A,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-QTR31Q,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-QTR34T,LHR,4,Mon Tue Thu Sat
-QTR39J,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-QTR49V,LHR,6,Mon Tue Wed Thu Fri Sun
-QTR56H,LHR,5,Mon Tue Thu Sat Sun
-QTR78R,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-QTR79U,LGW,7,Mon Tue Wed Thu Fri Sat Sun
-QTR85M,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-RJA111,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-ROU2080,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-RWD710,LHR,4,Mon Tue Thu Sat
-RXI401,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-SEH7WA,LGW,7,Mon Tue Wed Thu Fri Sat Sun
-SIA306,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-SIA308,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-SIA312,LGW,7,Mon Tue Wed Thu Fri Sat Sun
-SIA314,LGW,7,Mon Tue Wed Thu Fri Sat Sun
-SIA318,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-SIA322,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-SVA111,LHR,6,Tue Wed Thu Fri Sat Sun
-SVA117,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-SVA119,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-SVA121,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-TAM8084,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-THA910,LHR,5,Mon Tue Wed Thu Fri
-THA916,LHR,5,Mon Tue Thu Fri Sun
-TSC122,LGW,6,Mon Wed Thu Fri Sat Sun
-UAE1,LHR,6,Mon Tue Wed Thu Fri Sat
-UAE4CK,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-UAE4PY,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-UAE62T,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-UAE69,LGW,7,Mon Tue Wed Thu Fri Sat Sun
-UAE7,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-UAE70M,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-UAE72V,LGW,7,Mon Tue Wed Thu Fri Sat Sun
-UAE7TR,LGW,7,Mon Tue Wed Thu Fri Sat Sun
-UAE9W,LGW,7,Mon Tue Wed Thu Fri Sat Sun
-UAL122,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-UAL14,LHR,6,Mon Tue Wed Thu Fri Sat
-UAL16,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-UAL27,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-UAL5,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-UAL880,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-UAL901,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-UAL904,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-UAL918,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-UAL920,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-UAL923,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-UAL924,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-UAL929,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-UAL930,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-UAL934,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-UAL938,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-UAL940,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-VIR104L,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-VIR10H,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-VIR118,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-VIR12E,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-VIR130C,LHR,4,Tue Wed Fri Sun
-VIR156T,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-VIR209,LHR,6,Mon Tue Thu Fri Sat Sun
-VIR20V,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-VIR22Q,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-VIR24M,LHR,6,Mon Tue Wed Thu Sat Sun
-VIR26Q,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-VIR301,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-VIR303,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-VIR317,LHR,6,Mon Tue Wed Thu Fri Sat
-VIR355,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-VIR359,LHR,6,Mon Tue Wed Thu Fri Sat
-VIR412W,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-VIR450,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-VIR46K,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-VIR479F,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-VIR4C,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-VIR6J,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-VIR8Y,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-VIR92MC,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-WJA2,LHR,7,Mon Tue Wed Thu Fri Sat Sun
-WUK8100,LGW,4,Wed Fri Sat Sun
-WUK835,LGW,3,Tue Sat Sun
-WUK8859,LGW,6,Mon Tue Wed Thu Fri Sun
+callsign,airport,landings,days_seen,median_flight_min,departure_seen_share
+AAL100,LHR,7,Mon Tue Wed Thu Fri Sat Sun,376,1.0
+AAL104,LHR,6,Mon Tue Wed Thu Sat Sun,376,1.0
+AAL108,LHR,7,Mon Tue Wed Thu Fri Sat Sun,356,1.0
+AAL134,LHR,7,Mon Tue Wed Thu Fri Sat Sun,602,1.0
+AAL136,LHR,7,Mon Tue Wed Thu Fri Sat Sun,592,1.0
+AAL142,LHR,6,Mon Tue Wed Thu Fri Sun,361,1.0
+AAL174,LHR,7,Mon Tue Wed Thu Fri Sat Sun,419,1.0
+AAL20,LHR,7,Mon Tue Wed Thu Fri Sat Sun,529,0.86
+AAL50,LHR,7,Mon Tue Wed Thu Fri Sat Sun,514,1.0
+AAL56,LHR,7,Mon Tue Wed Thu Fri Sat Sun,466,1.0
+AAL728,LHR,7,Mon Tue Wed Thu Fri Sat Sun,380,1.0
+AAL730,LHR,7,Mon Tue Wed Thu Fri Sat Sun,424,1.0
+AAL732,LHR,7,Mon Tue Wed Thu Fri Sat Sun,434,1.0
+AAL734,LHR,7,Mon Tue Wed Thu Fri Sat Sun,421,1.0
+AAL78,LHR,7,Mon Tue Wed Thu Fri Sat Sun,515,1.0
+AAL80,LHR,7,Mon Tue Wed Thu Fri Sat Sun,507,1.0
+AAL86,LHR,7,Mon Tue Wed Thu Fri Sat Sun,427,1.0
+AAL90,LHR,7,Mon Tue Wed Thu Fri Sat Sun,431,1.0
+AAR521,LHR,7,Mon Tue Wed Thu Fri Sat Sun,852,1.0
+ABY258,LGW,7,Mon Tue Wed Thu Fri Sat Sun,472,0.43
+ABY265,LGW,7,Mon Tue Wed Thu Fri Sat Sun,480,0.43
+ACA854,LHR,5,Mon Wed Thu Fri Sat,413,1.0
+ACA856,LHR,7,Mon Tue Wed Thu Fri Sat Sun,402,1.0
+ACA858,LHR,7,Mon Tue Wed Thu Fri Sat Sun,397,1.0
+ACA860,LHR,7,Mon Tue Wed Thu Fri Sat Sun,522,1.0
+ACA864,LHR,7,Mon Tue Wed Thu Fri Sat Sun,365,1.0
+AHY107,LGW,4,Mon Wed Fri Sun,347,0.0
+AIC13V,LHR,6,Mon Tue Wed Fri Sat Sun,599,1.0
+AIC27J,LHR,7,Mon Tue Wed Thu Fri Sat Sun,641,1.0
+AIC47X,LHR,7,Mon Tue Wed Thu Fri Sat Sun,652,1.0
+AIC57E,LHR,6,Mon Tue Thu Fri Sat Sun,640,1.0
+AIC63H,LHR,6,Tue Wed Thu Fri Sat Sun,598,0.5
+AIC95H,LGW,4,Mon Tue Thu Sat,580,1.0
+AIC97K,LHR,7,Mon Tue Wed Thu Fri Sat Sun,648,1.0
+AIC98V,LHR,6,Mon Tue Wed Fri Sat Sun,647,1.0
+ALK503,LHR,7,Mon Tue Wed Thu Fri Sat Sun,663,0.0
+AMX007,LHR,7,Mon Tue Wed Thu Fri Sat Sun,571,0.86
+ANA211,LHR,7,Mon Tue Wed Thu Fri Sat Sun,820,1.0
+APO7574,LGW,3,Tue Wed Thu,144,0.0
+APO7576,LHR,3,Fri Sat Sun,150,0.0
+APO7578,LGW,7,Mon Tue Wed Thu Fri Sat Sun,143,0.0
+ASA100,LHR,7,Mon Tue Wed Thu Fri Sat Sun,527,1.0
+AVA120,LHR,7,Mon Tue Wed Thu Fri Sat Sun,568,1.0
+BAW104,LHR,7,Mon Tue Wed Thu Fri Sat Sun,491,0.43
+BAW116,LHR,7,Mon Tue Wed Thu Fri Sat Sun,365,1.0
+BAW118,LHR,7,Mon Tue Wed Thu Fri Sat Sun,667,1.0
+BAW11J,LHR,7,Mon Tue Wed Thu Fri Sat Sun,366,1.0
+BAW12,LHR,7,Mon Tue Wed Thu Fri Sat Sun,844,1.0
+BAW120,LHR,3,Mon Wed Thu,432,1.0
+BAW126,LHR,7,Mon Tue Wed Thu Fri Sat Sun,493,0.86
+BAW12TB,LHR,5,Mon Tue Thu Fri Sun,462,1.0
+BAW130,LHR,7,Mon Tue Wed Thu Fri Sat Sun,668,1.0
+BAW134,LHR,6,Mon Tue Thu Fri Sat Sun,610,0.67
+BAW136,LHR,6,Mon Tue Thu Fri Sat Sun,573,1.0
+BAW138,LHR,7,Mon Tue Wed Thu Fri Sat Sun,605,0.71
+BAW142,LHR,7,Mon Tue Wed Thu Fri Sat Sun,572,1.0
+BAW14K,LHR,7,Mon Tue Wed Thu Fri Sat Sun,372,1.0
+BAW154,LHR,6,Mon Tue Thu Fri Sat Sun,87,0.0
+BAW16,LHR,7,Mon Tue Wed Thu Fri Sat Sun,853,1.0
+BAW172,LHR,7,Mon Tue Wed Thu Fri Sat Sun,374,1.0
+BAW176A,LHR,7,Mon Tue Wed Thu Fri Sat Sun,366,1.0
+BAW178,LHR,7,Mon Tue Wed Thu Fri Sat Sun,371,1.0
+BAW18B,LHR,4,Mon Tue Fri Sat,382,1.0
+BAW196E,LHR,5,Tue Wed Fri Sat Sun,490,1.0
+BAW198,LHR,7,Mon Tue Wed Thu Fri Sat Sun,617,0.71
+BAW19W,LHR,7,Mon Tue Wed Thu Fri Sat Sun,503,1.0
+BAW2066,LGW,4,Tue Thu Fri Sun,141,0.0
+BAW20R,LHR,6,Tue Wed Thu Fri Sat Sun,425,1.0
+BAW212,LHR,7,Mon Tue Wed Thu Fri Sat Sun,361,1.0
+BAW2152,LGW,4,Mon Thu Sat Sun,82,0.25
+BAW2156,LGW,7,Mon Tue Wed Thu Fri Sat Sun,73,0.0
+BAW216,LHR,7,Mon Tue Wed Thu Fri Sat Sun,396,1.0
+BAW21ML,LHR,7,Mon Tue Wed Thu Fri Sat Sun,506,1.0
+BAW2202,LGW,5,Mon Wed Thu Sat Sun,509,1.0
+BAW2230,LGW,5,Mon Tue Wed Thu Sat,782,1.0
+BAW224U,LHR,4,Tue Wed Fri Sun,478,1.0
+BAW22E,LHR,7,Mon Tue Wed Thu Fri Sat Sun,452,1.0
+BAW232,LHR,5,Mon Wed Thu Sat Sun,576,0.8
+BAW23T,LHR,6,Tue Wed Thu Fri Sat Sun,437,1.0
+BAW242,LHR,5,Mon Tue Thu Sat Sun,555,1.0
+BAW246,LHR,7,Mon Tue Wed Thu Fri Sat Sun,639,1.0
+BAW248,LHR,6,Mon Tue Wed Thu Fri Sat,645,1.0
+BAW250,LHR,4,Mon Wed Fri Sat,441,0.5
+BAW256,LHR,7,Mon Tue Wed Thu Fri Sat Sun,572,1.0
+BAW26V,LHR,4,Mon Tue Thu Sat,545,1.0
+BAW276,LHR,7,Mon Tue Wed Thu Fri Sat Sun,555,0.0
+BAW28F,LHR,4,Mon Fri Sat Sun,581,1.0
+BAW29C,LHR,7,Mon Tue Wed Thu Fri Sat Sun,393,1.0
+BAW29G,LHR,7,Mon Tue Wed Thu Fri Sat Sun,348,1.0
+BAW2LJ,LHR,7,Mon Tue Wed Thu Fri Sat Sun,384,1.0
+BAW2X,LHR,7,Mon Tue Wed Thu Fri Sat Sun,587,1.0
+BAW32,LHR,6,Mon Tue Wed Thu Fri Sat,847,1.0
+BAW34,LHR,6,Mon Tue Wed Thu Sat Sun,828,1.0
+BAW34N,LHR,7,Mon Tue Wed Thu Fri Sat Sun,457,1.0
+BAW36,LHR,7,Mon Tue Wed Thu Fri Sat Sun,679,1.0
+BAW381,LHR,4,Mon Wed Sat Sun,165,0.0
+BAW397,LHR,7,Mon Tue Wed Thu Fri Sat Sun,281,0.0
+BAW399,LHR,7,Mon Tue Wed Thu Fri Sat Sun,289,0.0
+BAW3GB,LHR,7,Mon Tue Wed Thu Fri Sat Sun,557,1.0
+BAW401,LHR,3,Thu Fri Sun,328,1.0
+BAW405,LHR,7,Mon Tue Wed Thu Fri Sat Sun,321,1.0
+BAW407,LHR,7,Mon Tue Wed Thu Fri Sat Sun,279,0.0
+BAW40F,LHR,7,Mon Tue Wed Thu Fri Sat Sun,380,1.0
+BAW42,LHR,7,Mon Tue Wed Thu Fri Sat Sun,687,1.0
+BAW48Q,LHR,7,Mon Tue Wed Thu Fri Sat Sun,525,1.0
+BAW49N,LHR,7,Mon Tue Wed Thu Fri Sat Sun,374,1.0
+BAW4E,LHR,7,Mon Tue Wed Thu Fri Sat Sun,596,1.0
+BAW4LV,LHR,7,Mon Tue Wed Thu Fri Sat Sun,558,1.0
+BAW51B,LHR,7,Mon Tue Wed Thu Fri Sat Sun,356,1.0
+BAW54,LHR,7,Mon Tue Wed Thu Fri Sat Sun,651,1.0
+BAW56,LHR,7,Mon Tue Wed Thu Fri Sat Sun,645,1.0
+BAW58L,LHR,7,Mon Tue Wed Thu Fri Sat Sun,696,1.0
+BAW5CA,LHR,7,Mon Tue Wed Thu Fri Sat Sun,405,1.0
+BAW5KW,LGW,4,Mon Wed Thu Sun,468,0.75
+BAW6,LHR,7,Mon Tue Wed Thu Fri Sat Sun,850,1.0
+BAW60,LHR,6,Mon Tue Wed Thu Sat Sun,480,0.0
+BAW63H,LGW,5,Tue Thu Fri Sat Sun,441,1.0
+BAW64M,LHR,7,Mon Tue Wed Thu Fri Sat Sun,532,0.0
+BAW669,LHR,7,Mon Tue Wed Thu Fri Sat Sun,174,0.0
+BAW6AC,LHR,7,Mon Tue Wed Thu Fri Sat Sun,419,1.0
+BAW6B,LHR,6,Mon Tue Thu Fri Sat Sun,591,1.0
+BAW6R,LHR,7,Mon Tue Wed Thu Fri Sat Sun,452,1.0
+BAW70Q,LHR,4,Tue Thu Sat Sun,414,1.0
+BAW74X,LHR,7,Mon Tue Wed Thu Fri Sat Sun,147,0.0
+BAW78,LHR,7,Mon Tue Wed Thu Fri Sat Sun,145,0.0
+BAW8,LHR,7,Mon Tue Wed Thu Fri Sat Sun,811,1.0
+BAW81V,LHR,7,Mon Tue Wed Thu Fri Sat Sun,489,1.0
+BAW82,LHR,7,Mon Tue Wed Thu Fri Sat Sun,146,0.0
+BAW88C,LHR,7,Mon Tue Wed Thu Fri Sat Sun,513,1.0
+BAW8DS,LHR,7,Mon Tue Wed Thu Fri Sat Sun,595,1.0
+BAW8K,LHR,7,Mon Tue Wed Thu Fri Sat Sun,479,1.0
+BAW98T,LHR,7,Mon Tue Wed Thu Fri Sat Sun,398,1.0
+BAW9E,LHR,7,Mon Tue Wed Thu Fri Sat Sun,370,1.0
+BAW9EW,LHR,7,Mon Tue Wed Thu Fri Sat Sun,363,1.0
+BAW9HL,LHR,7,Mon Tue Wed Thu Fri Sat Sun,375,1.0
+CAL081,LHR,4,Mon Wed Fri Sat,801,1.0
+CCA847,LGW,6,Tue Wed Thu Fri Sat Sun,626,0.0
+CCA855,LHR,5,Mon Tue Wed Fri Sat,613,1.0
+CCA937,LHR,6,Tue Wed Thu Fri Sat Sun,613,1.0
+CES201,LGW,7,Mon Tue Wed Thu Fri Sat Sun,637,0.0
+CES213,LGW,5,Mon Wed Fri Sat Sun,620,0.0
+CES551,LHR,7,Mon Tue Wed Thu Fri Sat Sun,621,0.0
+CPA239,LHR,5,Tue Wed Thu Fri Sat,841,1.0
+CPA251,LHR,7,Mon Tue Wed Thu Fri Sat Sun,837,0.86
+CPA253,LHR,7,Mon Tue Wed Thu Fri Sat Sun,837,1.0
+CPA255,LHR,7,Mon Tue Wed Thu Fri Sat Sun,862,1.0
+CPA257,LHR,7,Mon Tue Wed Thu Fri Sat Sun,842,1.0
+CSN303,LHR,7,Mon Tue Wed Thu Fri Sat Sun,426,0.14
+CSN673,LHR,7,Mon Tue Wed Thu Fri Sat Sun,602,0.0
+CSN689,LGW,3,Wed Thu Sat,1021,0.33
+CSZ887,LHR,6,Mon Tue Wed Thu Fri Sun,741,0.83
+DAL1,LHR,7,Mon Tue Wed Thu Fri Sat Sun,376,1.0
+DAL10,LHR,7,Mon Tue Wed Thu Fri Sat Sun,446,1.0
+DAL16,LHR,7,Mon Tue Wed Thu Fri Sat Sun,415,1.0
+DAL20,LHR,7,Mon Tue Wed Thu Fri Sat Sun,549,1.0
+DAL3,LHR,7,Mon Tue Wed Thu Fri Sat Sun,381,1.0
+DAL30,LHR,7,Mon Tue Wed Thu Fri Sat Sun,452,1.0
+DAL32,LHR,7,Mon Tue Wed Thu Fri Sat Sun,453,1.0
+DAL36,LHR,7,Mon Tue Wed Thu Fri Sat Sun,448,1.0
+DAL58,LHR,6,Mon Wed Thu Fri Sat Sun,359,1.0
+EFW8AK,LGW,5,Mon Tue Wed Fri Sat,169,0.0
+EFW8ZT,LGW,6,Mon Tue Wed Thu Fri Sun,211,0.0
+EFW983X,LGW,2,Wed Fri,492,0.0
+ELY209,LHR,3,Mon Tue Thu,281,0.67
+ELY315,LHR,6,Mon Tue Wed Thu Fri Sun,285,0.83
+ELY317,LHR,5,Mon Tue Wed Thu Sun,290,0.8
+ETD1VT,LHR,7,Mon Tue Wed Thu Fri Sat Sun,443,0.14
+ETD5W2,LHR,7,Mon Tue Wed Thu Fri Sat Sun,454,0.29
+ETD69W,LHR,6,Mon Tue Wed Thu Fri Sun,433,0.33
+ETD75F,LHR,7,Mon Tue Wed Thu Fri Sat Sun,445,0.29
+ETH700,LHR,6,Tue Wed Thu Fri Sat Sun,238,0.0
+ETH718,LGW,4,Mon Tue Thu Sun,1153,0.0
+EVA067,LHR,6,Mon Tue Wed Thu Fri Sun,780,1.0
+EZY29UB,LGW,4,Mon Thu Fri Sun,170,0.0
+EZY32FE,LGW,4,Tue Wed Fri Sun,217,0.0
+EZY34ZJ,LGW,6,Mon Tue Wed Thu Sat Sun,234,0.0
+EZY37XH,LGW,5,Mon Wed Thu Fri Sat,170,0.0
+EZY46UH,LGW,7,Mon Tue Wed Thu Fri Sat Sun,173,0.0
+EZY56PE,LGW,6,Mon Tue Wed Thu Fri Sat,223,0.0
+EZY64FX,LGW,6,Mon Tue Thu Fri Sat Sun,178,0.0
+EZY79RK,LGW,5,Mon Tue Wed Thu Sat,273,0.0
+EZY85ZF,LGW,1,Wed,179,0.0
+EZY86KJ,LGW,6,Mon Tue Wed Thu Fri Sat,166,0.0
+GFA003,LHR,6,Mon Tue Wed Thu Sat Sun,412,1.0
+GFA007,LHR,7,Mon Tue Wed Thu Fri Sat Sun,410,1.0
+HVN55,LHR,4,Mon Wed Fri Sun,788,0.0
+JAL41,LHR,7,Mon Tue Wed Thu Fri Sat Sun,799,1.0
+JAL43,LHR,7,Mon Tue Wed Thu Fri Sat Sun,787,1.0
+JBU1107,LHR,7,Mon Tue Wed Thu Fri Sat Sun,376,1.0
+JBU1620,LHR,7,Mon Tue Wed Thu Fri Sat Sun,368,1.0
+JBU7,LHR,7,Mon Tue Wed Thu Fri Sat Sun,387,1.0
+KAC101,LHR,7,Mon Tue Wed Thu Fri Sat Sun,307,0.0
+KAL907,LHR,6,Mon Tue Wed Fri Sat Sun,857,1.0
+KQA100,LHR,7,Mon Tue Wed Thu Fri Sat Sun,531,0.0
+MAS2,LHR,6,Mon Tue Wed Thu Fri Sat,830,1.0
+MAS4,LHR,7,Mon Tue Wed Thu Fri Sat Sun,834,1.0
+MAU42,LGW,4,Wed Fri Sat Sun,1152,0.0
+MSR777,LHR,7,Mon Tue Wed Thu Fri Sat Sun,267,0.0
+MSR779,LHR,7,Mon Tue Wed Thu Fri Sat Sun,277,0.0
+MSR783,LHR,7,Mon Tue Wed Thu Fri Sat Sun,296,0.0
+OMA101,LGW,1,Sun,450,0.0
+OMA101,LHR,3,Mon Tue Fri,459,0.0
+QFA1,LHR,7,Mon Tue Wed Thu Fri Sat Sun,874,1.0
+QFA219,LHR,7,Mon Tue Wed Thu Fri Sat Sun,866,1.0
+QTR1A,LHR,7,Mon Tue Wed Thu Fri Sat Sun,418,1.0
+QTR31Q,LHR,7,Mon Tue Wed Thu Fri Sat Sun,438,1.0
+QTR34T,LHR,4,Mon Tue Thu Sat,432,0.75
+QTR39J,LHR,7,Mon Tue Wed Thu Fri Sat Sun,423,1.0
+QTR49V,LHR,7,Mon Tue Wed Thu Fri Sat Sun,424,0.86
+QTR56H,LHR,3,Mon Tue Wed,429,0.67
+QTR78R,LHR,6,Mon Tue Wed Thu Fri Sat,421,1.0
+QTR79U,LGW,6,Tue Wed Thu Fri Sat Sun,417,1.0
+QTR85M,LHR,7,Mon Tue Wed Thu Fri Sat Sun,418,1.0
+RJA111,LHR,7,Mon Tue Wed Thu Fri Sat Sun,303,1.0
+ROU2080,LHR,7,Mon Tue Wed Thu Fri Sat Sun,318,1.0
+RWD710,LHR,5,Tue Thu Fri Sat Sun,158,0.0
+RXI401,LHR,7,Mon Tue Wed Thu Fri Sat Sun,317,0.0
+SEH7WA,LGW,7,Mon Tue Wed Thu Fri Sat Sun,221,1.0
+SIA306,LHR,7,Mon Tue Wed Thu Fri Sat Sun,869,1.0
+SIA308,LHR,7,Mon Tue Wed Thu Fri Sat Sun,862,1.0
+SIA312,LGW,7,Mon Tue Wed Thu Fri Sat Sun,871,1.0
+SIA314,LGW,7,Mon Tue Wed Thu Fri Sat Sun,851,1.0
+SIA318,LHR,7,Mon Tue Wed Thu Fri Sat Sun,857,1.0
+SIA322,LHR,7,Mon Tue Wed Thu Fri Sat Sun,865,1.0
+SVA111,LHR,7,Mon Tue Wed Thu Fri Sat Sun,312,0.0
+SVA117,LHR,6,Mon Tue Thu Fri Sat Sun,256,0.0
+SVA119,LHR,7,Mon Tue Wed Thu Fri Sat Sun,232,0.0
+SVA121,LHR,7,Mon Tue Wed Thu Fri Sat Sun,307,0.0
+TAM8084,LHR,7,Mon Tue Wed Thu Fri Sat Sun,632,1.0
+THA910,LHR,4,Mon Tue Wed Fri,769,1.0
+THA916,LHR,5,Tue Wed Thu Fri Sat,790,1.0
+TSC122,LGW,6,Mon Wed Thu Fri Sat Sun,410,1.0
+UAE1,LHR,7,Mon Tue Wed Thu Fri Sat Sun,449,1.0
+UAE4CK,LHR,7,Mon Tue Wed Thu Fri Sat Sun,443,1.0
+UAE4PY,LHR,7,Mon Tue Wed Thu Fri Sat Sun,454,1.0
+UAE62T,LHR,7,Mon Tue Wed Thu Fri Sat Sun,443,1.0
+UAE69,LGW,7,Mon Tue Wed Thu Fri Sat Sun,451,0.57
+UAE7,LHR,7,Mon Tue Wed Thu Fri Sat Sun,454,1.0
+UAE70M,LHR,7,Mon Tue Wed Thu Fri Sat Sun,452,1.0
+UAE72V,LGW,7,Mon Tue Wed Thu Fri Sat Sun,447,1.0
+UAE7TR,LGW,7,Mon Tue Wed Thu Fri Sat Sun,456,1.0
+UAE9W,LGW,7,Mon Tue Wed Thu Fri Sat Sun,452,1.0
+UAL122,LHR,6,Mon Wed Thu Fri Sat Sun,364,1.0
+UAL14,LHR,5,Mon Wed Thu Fri Sat,384,1.0
+UAL16,LHR,7,Mon Tue Wed Thu Fri Sat Sun,383,1.0
+UAL27,LHR,7,Mon Tue Wed Thu Fri Sat Sun,517,1.0
+UAL5,LHR,7,Mon Tue Wed Thu Fri Sat Sun,520,1.0
+UAL880,LHR,7,Mon Tue Wed Thu Fri Sat Sun,505,1.0
+UAL901,LHR,7,Mon Tue Wed Thu Fri Sat Sun,591,1.0
+UAL904,LHR,7,Mon Tue Wed Thu Fri Sat Sun,385,1.0
+UAL918,LHR,7,Mon Tue Wed Thu Fri Sat Sun,393,1.0
+UAL920,LHR,7,Mon Tue Wed Thu Fri Sat Sun,451,1.0
+UAL923,LHR,7,Mon Tue Wed Thu Fri Sat Sun,593,1.0
+UAL924,LHR,7,Mon Tue Wed Thu Fri Sat Sun,411,1.0
+UAL929,LHR,6,Mon Tue Wed Thu Sat Sun,447,1.0
+UAL930,LHR,7,Mon Tue Wed Thu Fri Sat Sun,595,1.0
+UAL934,LHR,7,Mon Tue Wed Thu Fri Sat Sun,382,1.0
+UAL938,LHR,7,Mon Tue Wed Thu Fri Sat Sun,445,1.0
+UAL940,LHR,7,Mon Tue Wed Thu Fri Sat Sun,398,1.0
+VIR104L,LHR,7,Mon Tue Wed Thu Fri Sat Sun,438,1.0
+VIR10H,LHR,7,Mon Tue Wed Thu Fri Sat Sun,374,1.0
+VIR118,LHR,7,Mon Tue Wed Thu Fri Sat Sun,443,1.0
+VIR12E,LHR,7,Mon Tue Wed Thu Fri Sat Sun,353,1.0
+VIR130C,LHR,4,Tue Wed Fri Sun,459,1.0
+VIR156T,LHR,6,Mon Tue Wed Thu Fri Sat,560,1.0
+VIR209,LHR,4,Mon Tue Thu Sat,835,1.0
+VIR20V,LHR,7,Mon Tue Wed Thu Fri Sat Sun,587,1.0
+VIR22Q,LHR,7,Mon Tue Wed Thu Fri Sat Sun,394,1.0
+VIR24M,LHR,6,Mon Tue Thu Fri Sat Sun,585,1.0
+VIR26Q,LHR,7,Mon Tue Wed Thu Fri Sat Sun,372,1.0
+VIR301,LHR,6,Mon Tue Wed Thu Fri Sat,566,1.0
+VIR303,LHR,6,Mon Wed Thu Fri Sat Sun,585,1.0
+VIR317,LHR,6,Mon Tue Wed Fri Sat Sun,660,1.0
+VIR355,LHR,7,Mon Tue Wed Thu Fri Sat Sun,607,0.86
+VIR359,LHR,7,Mon Tue Wed Thu Fri Sat Sun,610,0.71
+VIR412W,LHR,7,Mon Tue Wed Thu Fri Sat Sun,155,0.0
+VIR450,LHR,7,Mon Tue Wed Thu Fri Sat Sun,649,1.0
+VIR46K,LHR,7,Mon Tue Wed Thu Fri Sat Sun,366,1.0
+VIR479F,LHR,7,Mon Tue Wed Thu Fri Sat Sun,681,1.0
+VIR4C,LHR,7,Mon Tue Wed Thu Fri Sat Sun,362,1.0
+VIR6J,LHR,7,Mon Tue Wed Thu Fri Sat Sun,456,1.0
+VIR8Y,LHR,7,Mon Tue Wed Thu Fri Sat Sun,581,1.0
+VIR92MC,LHR,7,Mon Tue Wed Thu Fri Sat Sun,449,1.0
+WJA2,LHR,7,Mon Tue Wed Thu Fri Sat Sun,480,1.0
+WUK8100,LGW,5,Tue Wed Fri Sat Sun,289,0.0
+WUK835,LGW,3,Thu Sat Sun,161,0.0
+WUK8859,LGW,6,Mon Tue Wed Thu Fri Sun,305,1.0

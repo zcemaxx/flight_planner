@@ -44,7 +44,7 @@ from mcp.server.transport_security import TransportSecuritySettings  # noqa: E40
 LATE_MARGIN_MIN = 15        # find_flights: assume each flight lands this much after its usual time
 MAX_FLIGHTS_TESTED = 20     # find_flights: cap on TfL work per question
 # Connections: minutes between the first leg landing at the hub and the London flight leaving it
-CONNECTION_WINDOW = {"normal": (45, 120),          # business travel, staying airside
+CONNECTION_WINDOW = {"normal": (45, 240),          # business travel, staying airside
                      "long": (240, 1440)}          # long layover: leaving the airport, visiting the city
 MIN_CONNECTION_BY_HUB = {}                         # e.g. {"OMDB": 60} if a hub needs more than 45 min
 TAXI_OUT_MIN = 15                                  # gate to take-off: OpenSky sees take-off, tickets show the gate
@@ -61,7 +61,7 @@ Which tool:
 - "Which flight should I take / latest flight" -> find_flights (needs origin city and date).
   If the traveller is open to connecting flights, or direct flights are few or miss the goal,
   call find_flights with via, e.g. ["Dubai", "Doha", "Abu Dhabi"], or the hubs the traveller names.
-  Connections are paired for 45 min to 2 h at the hub. Set long_layover only if the traveller wants
+  Connections are paired for 45 min to 4 h at the hub. Set long_layover only if the traveller wants
   to leave the airport or visit the city. If no_first_leg_data_for lists a hub, say our data has
   no flight from the origin to that hub.
 - After showing flight options, look up the scheduled departure of each flight you recommend
@@ -301,7 +301,7 @@ def find_flights(origin: str, date: str, destination: str, arrive_by: str, passp
     and with via (hub cities, e.g. ["Dubai", "Doha"]) connections through those hubs.
     origin: city, airport name or code, e.g. 'Shanghai', 'PVG'. date: 'YYYY-MM-DD' landing day in London.
     arrive_by: 'HH:MM' on that day. airport: optional 'LHR' or 'LGW' filter.
-    Connections pair a first leg landing at the hub with a London flight leaving 45 min to 2 h later;
+    Connections pair a first leg landing at the hub with a London flight leaving 45 min to 4 h later;
     long_layover=True (only if the traveller wants to leave the airport) uses 4 to 24 h instead.
     Each London flight is tested as landing late_margin_min after its usual time (history, not a schedule).
     Returns options sorted by London landing with door time and slack, plus latest_that_works."""

@@ -113,7 +113,12 @@ def journey_resolved(origin, destination, **kw):
     opts = dis.get("disambiguationOptions") or []
     if dis.get("matchStatus") != "list" or not opts:
         return res, destination, None
-    best = max(opts, key=lambda o: o.get("matchQuality", 0))
+    # TfL searches all of Britain, so "King's Cross" can match a bus stop in Buckinghamshire:
+    # prefer places inside Greater London, then the best match.
+    def in_london(o):
+        p = o.get("place") or {}
+        return 51.28 <= (p.get("lat") or 0) <= 51.70 and -0.52 <= (p.get("lon") or 0) <= 0.34
+    best = max(opts, key=lambda o: (in_london(o), o.get("matchQuality", 0)))
     place = best.get("place") or {}
     new = best.get("parameterValue") or (f"{place['lat']},{place['lon']}" if place.get("lat") else None)
     if not new:
