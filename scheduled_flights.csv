@@ -1,0 +1,7 @@
+flight,origin,destination,departure_local,arrival_local,terminal,source,callsign
+EY377,MLE,AUH,2026-12-19 19:30,2026-12-19 22:35,A,Trip.com snapshot 2026-12-15,ETD68V
+EY61,AUH,LHR,2026-12-20 02:45,2026-12-20 06:40,T4,Trip.com snapshot 2026-12-15,ETD5W2
+QR675,MLE,DOH,2026-12-19 21:05,2026-12-19 23:55,,Trip.com snapshot 2026-12-15,QTR675
+QR11,DOH,LHR,2026-12-20 02:00,2026-12-20 06:25,T4,Trip.com snapshot 2026-12-15,QTR39J
+EK653,MLE,DXB,2026-12-19 23:00,2026-12-20 02:00,T3,Trip.com snapshot 2026-12-15,UAE3P
+EK7,DXB,LHR,2026-12-20 03:10,2026-12-20 07:10,T3,Trip.com snapshot 2026-12-15,UAE7

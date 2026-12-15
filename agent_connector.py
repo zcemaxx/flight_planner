@@ -1,15 +1,15 @@
 """
 agent_connector.py: the door-to-door arrival agent as a connector (remote MCP server).
 
-Anyone's Claude can add it as a custom connector and call these tools during a chat.
-The traveller's own Claude does the talking (their plan, no model cost to us);
-this server only runs the tools, with our TfL key kept here.
+ChatGPT or Claude orchestrates tools. The connector keeps provider credentials server-side.
 
 Tools
   check_passport   eGates or staffed desks for a nationality             air/arrival_check
-  flight_info      terminal, usual landing time and days of a flight     air/long_haul_flights.csv
+  flight_info      dated airline schedule lookup                        air/scheduled_flights.csv
   plan_trip        landing -> border -> bags -> train -> door, verdict   ground/ground_plan
-  find_flights     every flight from a city, tested against the goal     air + ground
+  find_flights     scheduled flights tested against the deadline     air + ground
+  compare_itineraries  compare supplied schedules and fares against a deadline
+  predict_pickup   pre-exit and optional meeting-point estimates
   line_status      delays and planned works on lines for a date          ground/tfl_api
 
 Run
@@ -23,13 +23,12 @@ import os
 import re
 import sys
 import functools
-import unicodedata
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
-from zoneinfo import ZoneInfo
 from pathlib import Path
 
-import pandas as pd
+from air import timetable as tt
+from pydantic import BaseModel, Field, ConfigDict
 
 ROOT = Path(__file__).resolve().parent
 sys.path[:0] = [str(ROOT / "air"), str(ROOT / "ground")]
@@ -41,14 +40,8 @@ from mcp.server.mcpserver import MCPServer                       # noqa: E402
 from mcp.server.mcpserver.exceptions import ToolError           # noqa: E402
 from mcp.server.transport_security import TransportSecuritySettings  # noqa: E402
 
-LATE_MARGIN_MIN = 15        # find_flights: assume each flight lands this much after its usual time
-MAX_FLIGHTS_TESTED = 20     # find_flights: cap on TfL work per question
-# Connections: minutes between the first leg landing at the hub and the London flight leaving it
-CONNECTION_WINDOW = {"normal": (45, 240),          # business travel, staying airside
-                     "long": (240, 1440)}          # long layover: leaving the airport, visiting the city
-MIN_CONNECTION_BY_HUB = {}                         # e.g. {"OMDB": 60} if a hub needs more than 45 min
-TAXI_OUT_MIN = 15                                  # gate to take-off: OpenSky sees take-off, tickets show the gate
-TRUST_FLIGHT_TIME = 0.75                           # use OpenSky flight time only if take-off seen this often
+LATE_MARGIN_MIN = 15
+MAX_FLIGHTS_TESTED = 20
 LONDON_AIRPORTS = {"LHR": "Heathrow", "LGW": "Gatwick"}
 
 INSTRUCTIONS = """\
@@ -56,18 +49,19 @@ You help travellers landing at London Heathrow (LHR) or Gatwick (LGW) reach a go
 (a meeting, hotel, station). Always use these tools for times; never estimate times yourself.
 
 Which tool:
+- With a supplied schedule or travel-search results, use compare_itineraries for prices,
+  checked connections and deadline ranking. Never infer live availability from OpenSky.
+- For chauffeur or arrivals-hall timing use predict_pickup. Ask for the walk to the meeting point.
+- This is a planning estimate. Never claim a visa, connection or on-time probability is verified.
+- Check the trip date, local departure limit, nationality, luggage, and any overnight date change.
 - Landing details known (airport, terminal, landing time, destination) -> plan_trip.
-- Only a flight number -> flight_info first (terminal, usual landing time), then plan_trip.
-- "Which flight should I take / latest flight" -> find_flights (needs origin city and date).
-  If the traveller is open to connecting flights, or direct flights are few or miss the goal,
-  call find_flights with via, e.g. ["Dubai", "Doha", "Abu Dhabi"], or the hubs the traveller names.
-  Connections are paired for 45 min to 4 h at the hub. Set long_layover only if the traveller wants
-  to leave the airport or visit the city. If no_first_leg_data_for lists a hub, say our data has
-  no flight from the origin to that hub.
-- After showing flight options, look up the scheduled departure of each flight you recommend
-  with web search (for a connection, both legs). Give each departure in the origin's local time
-  with its date. A departure between 00:00 and 05:59 belongs to the night before: say which
-  evening to go to the airport. If you cannot search, say that departure times were not checked.
+- Only a flight number -> flight_info with arrival date. If missing, ask for the ticket.
+- For flight searches, first obtain dated airline or travel-search schedules. Pass all
+  scheduled legs to find_flights and name the via hubs. The local snapshot is limited.
+  Never invent schedules or infer them from tracking. Report missing data clearly.
+- Normal search includes 35–250 min and long search 230–1450 min. Check short transfers,
+  actual minimum connection rules and permission to leave the airport separately.
+- Use the origin local departure date and London arrival date even across midnight.
 - "Latest time I can land" -> plan_trip with arrive_by; read latest_landing.
 - "Option B", "the other route" -> use the options from the last plan_trip result in this chat;
   call plan_trip again only if trip details changed.
@@ -80,10 +74,10 @@ How to answer:
 1. Verdict first, one line (make it / tight / late, with minutes to spare).
 2. Then the steps with clock times, the station to get off at (get_off_at), and one backup option.
 3. Keep each number's label: live (TfL), model (border-queue model from OpenSky data),
-   estimate (airside walking and bag times). Usual landing times are history, not a schedule.
+   estimate (airside walking and bag times). Label schedule sources and distinguish assumed margins from historical delays.
 4. Never invent platforms, exits, gates or times not in a tool result. If a tool fails, say so.
    Do not name station exits or entrances: give the station to get off at and the walk time.
-   If destination_matched is set, say which place TfL matched.
+   If destination_matched is set, show the match and clarify ambiguous alternatives before relying on it.
 5. If a required detail is missing, ask one short question.
 """
 
@@ -117,7 +111,7 @@ def _airport(text):
 def _terminal(airport, text):
     t = str(text or "").strip().upper().replace("TERMINAL", "").strip()
     if airport == "LGW":
-        t = {"NORTH": "N", "SOUTH": "S"}.get(t, t[:1])
+        t = {"NORTH": "N", "SOUTH": "S"}.get(t, t)
     else:
         t = t if t.startswith("T") else f"T{t}"
     if (airport, t) not in gp.AIRSIDE.index:
@@ -147,81 +141,6 @@ def _compact(plan):
     return plan
 
 
-_AIRPORTS = None
-
-
-def _origin_names(icao):
-    """City, IATA and airport name for an origin ICAO code (airportsdata package)."""
-    global _AIRPORTS
-    if _AIRPORTS is None:
-        try:
-            import airportsdata
-            _AIRPORTS = airportsdata.load()
-        except ImportError:
-            _AIRPORTS = {}
-    a = _AIRPORTS.get(icao, {})
-    return {"icao": icao, "iata": a.get("iata", ""), "city": a.get("city", ""), "name": a.get("name", "")}
-
-
-def _tz(icao):
-    _origin_names(icao)                                  # loads the airport table
-    return _AIRPORTS.get(icao, {}).get("tz")
-
-
-def _plain(text):
-    """Lower case without accents, so 'Male' finds 'Malé' and 'Sao Paulo' finds 'São Paulo'."""
-    return "".join(c for c in unicodedata.normalize("NFKD", str(text)) if not unicodedata.combining(c)).lower()
-
-
-def _matches(icao, place):
-    p = _plain((place or "").strip())
-    return bool(p) and any(p in _plain(v) for v in _origin_names(icao).values())
-
-
-def _hub_departure(r, landing_london):
-    """When a London flight leaves its hub (hub local time): landing minus typical flight time from OpenSky."""
-    if not (r.flight_min == r.flight_min and r.departure_seen_share >= TRUST_FLIGHT_TIME and _tz(r.origin_icao)):
-        return None
-    land_utc = landing_london.replace(tzinfo=ZoneInfo("Europe/London")).astimezone(timezone.utc)
-    return (land_utc - timedelta(minutes=float(r.flight_min) + TAXI_OUT_MIN)).astimezone(ZoneInfo(_tz(r.origin_icao)))
-
-
-def _first_legs(origin, hub_icao):
-    """Flights from origin landing at hub_icao. Rows in long_haul_flights.csv with destination_icao =
-    the hub come first (you checked them); then OpenSky's hub_arrivals.csv for flights not listed there."""
-    legs, seen = [], set()
-    raw = ac._read("long_haul_flights.csv")
-    if "destination_icao" in raw.columns:
-        for r in raw.itertuples():
-            if r.destination_icao.strip().upper() == hub_icao and _matches(r.origin_icao, origin):
-                seen.add((r.callsign or r.flight_number).upper())
-                if any(l["flight"] == (r.flight_number or r.callsign) for l in legs):
-                    continue                                       # one flight, two callsigns: list it once
-                per_week = pd.to_numeric(r.flights_per_week, errors="coerce")
-                daily = per_week != per_week or per_week >= 7          # blank counts as daily
-                legs.append({"flight": r.flight_number or r.callsign, "origin_icao": r.origin_icao,
-                             "arrives": r.typical_arrival_local, "days": set(ac.WEEKDAYS) if daily else None,
-                             "source": "long_haul_flights.csv"})
-                seen.add((r.callsign or r.flight_number).upper())
-    ha = ac._read("hub_arrivals.csv")
-    for r in ha.itertuples() if not ha.empty else []:
-        if (r.hub_icao == hub_icao and r.origin_icao and _matches(r.origin_icao, origin)
-                and r.callsign.upper() not in seen):
-            legs.append({"flight": r.callsign, "origin_icao": r.origin_icao, "arrives": r.typical_arrival_local,
-                         "days": set(r.days_seen.split()), "source": "OpenSky (callsign)"})
-    return [l for l in legs if re.fullmatch(r"\d{1,2}:\d{2}", l["arrives"] or "")]
-
-
-def _flight_row(r, date=None):
-    o = _origin_names(r.origin_icao)
-    out = {"flight": r.flight_number, "callsign": r.callsign, "from": f"{o['city']} ({o['iata'] or o['icao']})",
-           "airport": r.airport, "terminal": r.terminal, "usual_landing": r.typical_arrival_local,
-           "aircraft": r.aircraft, "days": [d for d in ac.WEEKDAYS if d in r.days]}
-    if date:
-        out["flies_that_day"] = date.strftime("%a") in r.days
-    return out
-
-
 def _clear_errors(fn):
     """Turn input and TfL errors into ToolError, so Claude sees the reason (other errors stay generic)."""
     @functools.wraps(fn)
@@ -248,44 +167,42 @@ def check_passport(nationality: str) -> dict:
 
 @server.tool()
 @_clear_errors
-def flight_info(flight_number: str, date: str = "") -> dict:
-    """Terminal, usual landing time (from OpenSky history, not a schedule), origin and the weekdays
-    a long-haul flight lands at Heathrow or Gatwick. date 'YYYY-MM-DD' (optional) checks it flies that day."""
-    d = datetime.strptime(date, "%Y-%m-%d").date() if date else None
-    lh = ac.data()["long_haul"]
-    rows = lh[lh.key == ac._flight_key(flight_number)]
-    if rows.empty:
-        for ap in LONDON_AIRPORTS:
-            t = ac.find_terminal(flight_number, ap)
-            if t:
-                return {"flight": flight_number, "airport": ap, "terminal": t, "usual_landing": None,
-                        "note": "Not in our long-haul list: terminal from the airline's usual terminal; "
-                                "ask the traveller for the landing time."}
-        return {"flight": flight_number, "note": "Not found. Ask the traveller for airport, terminal and landing time."}
-    return {"matches": [_flight_row(r, d) for r in rows.itertuples()]}
+def flight_info(flight_number: str, date: str = "", scheduled_legs: list[tt.Leg] | None = None) -> dict:
+    """Look up a dated timetable entry. Date is local arrival day. No historical substitution."""
+    day = datetime.strptime(date, "%Y-%m-%d").date() if date else None
+    if not flight_number.strip():
+        raise ValueError("Supply a flight number")
+    rows = [leg.model_dump() for leg in tt.schedules(scheduled_legs)
+            if tt.key(leg.flight) == tt.key(flight_number) and (not day or leg.arrival.date() == day)]
+    return {"matches":rows, "note":"Verify current availability." if rows else
+            "No dated schedule here. Supply the ticket or airline schedule."}
 
 
 @server.tool()
 @_clear_errors
 def plan_trip(airport: str, terminal: str, landing: str, destination: str, arrive_by: str = "",
               passport: str = "", checked_bags: bool = False, step_free: bool = False,
-              border_queue_min: int | None = None) -> dict:
+              border_queue_min: int | None = None, buffer_min: int = 15) -> dict:
     """Door-to-door plan from landing to the destination, with a verdict against arrive_by.
     airport: LHR or LGW. terminal: T2-T5 (Heathrow) or N/S (Gatwick).
     landing: 'YYYY-MM-DD HH:MM' London time. destination: UK postcode, address or place name.
     arrive_by: 'HH:MM' on the landing day, or 'YYYY-MM-DD HH:MM'. passport: nationality (sets eGates/desks).
     border_queue_min: optional what-if that replaces the queue model, e.g. 45 for "what if the queue is 45 min".
     A UK postcode is the most reliable destination; for a place name, destination_matched says what TfL used.
+    buffer_min reserves time before the deadline, including for latest_landing.
     Returns airside steps, options A/B/C (legs, fare, station to get off at, slack),
     line_notes and latest_landing (latest landing that still reaches arrive_by)."""
     ap = _airport(airport)
     term = _terminal(ap, terminal)
     land = _when(landing)
     goal = _when(arrive_by, land.date()) if arrive_by else None
-    if goal and goal < land:
-        goal += timedelta(days=1)
+    # HH:MM is explicitly same day. An already missed deadline must stay missed.
+    if not destination.strip():
+        raise ValueError("Destination is required")
     p = gp.plan(ap, term, land, destination, goal, passport or None, checked_bags, step_free,
-                queue_min=border_queue_min)
+                queue_min=border_queue_min, buffer_min=buffer_min)
+    p.update(profile_dates=ac.profile_period(), buffer_min=buffer_min,
+             passport_assumption=None if passport else "Staffed desk assumed")
     p["labels"] = {"live": "TfL journey planner", "model": "border queue model (OpenSky data)",
                    "estimate": "airside walking and bag times", "input": "from the traveller"}
     return _compact(p)
@@ -296,104 +213,228 @@ def plan_trip(airport: str, terminal: str, landing: str, destination: str, arriv
 def find_flights(origin: str, date: str, destination: str, arrive_by: str, passport: str = "",
                  checked_bags: bool = False, airport: str = "", step_free: bool = False,
                  late_margin_min: int = LATE_MARGIN_MIN, via: list[str] | None = None,
-                 long_layover: bool = False) -> dict:
-    """Test flights from an origin city to Heathrow/Gatwick on a date against the goal: direct flights,
-    and with via (hub cities, e.g. ["Dubai", "Doha"]) connections through those hubs.
-    origin: city, airport name or code, e.g. 'Shanghai', 'PVG'. date: 'YYYY-MM-DD' landing day in London.
-    arrive_by: 'HH:MM' on that day. airport: optional 'LHR' or 'LGW' filter.
-    Connections pair a first leg landing at the hub with a London flight leaving 45 min to 4 h later;
-    long_layover=True (only if the traveller wants to leave the airport) uses 4 to 24 h instead.
-    Each London flight is tested as landing late_margin_min after its usual time (history, not a schedule).
-    Returns options sorted by London landing with door time and slack, plus latest_that_works."""
+                 long_layover: bool = False, buffer_min: int = 15,
+                 scheduled_legs: list[tt.Leg] | None = None,
+                 depart_after_local: str = "") -> dict:
+    """Search dated schedules for a London arrival date and destination deadline.
+    Supply scheduled_legs from an airline or OTA, replacing the local CSV for this call.
+    Each leg needs flight, origin and destination IATA codes, departure_local and arrival_local
+    (YYYY-MM-DD HH:MM at each airport), source and London arrival terminal. Use via for hubs.
+    Normal connections 35–250 min. Long 230–1450 min. Both endpoints inclusive.
+    depart_after_local is an optional earliest scheduled takeoff at origin. Flight history
+    can affect the delay scenario only after schedule pairing. Verify all connections."""
+    if not origin.strip() or not destination.strip() or min(buffer_min, late_margin_min) < 0:
+        raise ValueError("Supply origin, destination and nonnegative margins")
+    if passport:
+        ac.egate_check(passport)
     day = datetime.strptime(date, "%Y-%m-%d").date()
     goal = _when(arrive_by, day)
-    window = CONNECTION_WINDOW["long" if long_layover else "normal"]
-    lh = ac.data()["long_haul"]
-    lh = lh[lh.minute.notna() & lh.days.map(lambda d: day.strftime("%a") in d)]
-    if airport:
-        lh = lh[lh.airport == _airport(airport)]
+    legs = tt.schedules(scheduled_legs)
+    hubs = via or []
+    pairs = list(tt.pair(legs, origin, day, hubs, _airport(airport) if airport else "", long_layover))
+    if depart_after_local:
+        pairs = [(a,b,d) for a,b,d in pairs if (a or b).departure.astimezone(timezone.utc)
+                 >= tt.local(depart_after_local,(a or b).origin).astimezone(timezone.utc)]
+    meta = {"origin": origin, "via": hubs, "date": date, "arrive_by": arrive_by,
+            "schedule_source": "request" if scheduled_legs is not None else "scheduled_flights.csv",
+            "connection_window_min": list(tt.window(long_layover)),
+            "tolerance_min": tt.CONNECTION_TOLERANCE_MIN, "buffer_min": buffer_min,
+            "late_margin_min": late_margin_min, "profile_dates": ac.profile_period(),
+            "passport_assumption": None if passport else "Staffed desk assumed",
+            "no_first_leg_data_for": [hub for hub in hubs if not any(
+                tt.matches(l.origin, origin) and tt.matches(l.destination, hub) for l in legs)]}
+    if not pairs:
+        return dict(meta, flights=[], latest_that_works=None, truncated=False,
+                    counts={"direct":0, "connections":0},
+                    note="No matching dated schedules in these inputs. Obtain airline or OTA legs with dates and retry.")
+    history = tt.load_delays()
+    unique = sorted({last for _, last, _ in pairs}, key=lambda l:l.arrival.astimezone(timezone.utc))
 
-    # (London flight, connection details or None)
-    items = [(r, None) for r in lh.itertuples() if _matches(r.origin_icao, origin)]
-    no_first_leg, no_hub_time = [], []
-    for hub in via or []:
-        london = [r for r in lh.itertuples() if _matches(r.origin_icao, hub) and not _matches(r.origin_icao, origin)]
-        for hub_icao in sorted({r.origin_icao for r in london}):
-            firsts = _first_legs(origin, hub_icao)
-            if not firsts:
-                no_first_leg.append(_origin_names(hub_icao)["city"] or hub_icao)
-                continue
-            lo = MIN_CONNECTION_BY_HUB.get(hub_icao, window[0]) if not long_layover else window[0]
-            for r in (x for x in london if x.origin_icao == hub_icao):
-                land = datetime.combine(day, datetime.min.time()) + timedelta(minutes=int(r.minute))
-                dep = _hub_departure(r, land)
-                if dep is None:
-                    no_hub_time.append(r.flight_number)
-                    continue
-                for f in firsts:
-                    h, m = (int(x) for x in f["arrives"].split(":"))
-                    for back in (0, 1):
-                        arr = (dep - timedelta(days=back)).replace(hour=h, minute=m, second=0, microsecond=0)
-                        gap = (dep - arr).total_seconds() / 60
-                        if lo <= gap <= window[1] and (f["days"] is None or arr.strftime("%a") in f["days"]):
-                            items.append((r, {"hub": _origin_names(hub_icao)["city"] or hub_icao,
-                                              "first_leg": f["flight"], "first_leg_from": origin,
-                                              "first_leg_lands_hub": f"{arr:%a %d %b %H:%M} (hub time)",
-                                              "first_leg_days": "check the day" if f["days"] is None else "flies that day",
-                                              "first_leg_source": f["source"],
-                                              "london_flight_leaves_hub": f"{dep:%a %d %b %H:%M} (hub time, estimated)",
-                                              "connection_min": round(gap)}))
-    if not items:
-        return {"origin": origin, "via": via or [], "flights": [],
-                "note": f"No flight from {origin!r}" + (f" or connection via {', '.join(via)}" if via else "")
-                        + f" landing on {day:%a %d %b} in our data.",
-                "no_first_leg_data_for": no_first_leg}
-
-    plans = {}                                   # one door-to-door test per London flight
-
-    def test(r):
-        land = datetime.combine(day, datetime.min.time()) + timedelta(minutes=int(r.minute) + late_margin_min)
+    def evaluate(last):
+        delay = tt.delay(last, history)
+        allowance = max(late_margin_min, delay["delay_min"] or 0)
+        land = (last.arrival.astimezone(timezone.utc) + timedelta(minutes=allowance)).astimezone(
+            last.arrival.tzinfo).replace(tzinfo=None)
+        row = {"flight":last.flight, "from":last.origin, "airport":last.destination,
+               "terminal":last.terminal, "scheduled_departure":last.departure_local,
+               "scheduled_landing":last.arrival_local, "source":last.source,
+               "arrival_history":delay, "delay_allowance_min":allowance,
+               "tested_landing":land.strftime("%H:%M"), "tested_date":land.date().isoformat(),
+               "slack_min":None}
         if land >= goal:
-            return {"tested_landing": land.strftime("%H:%M"), "verdict": "Lands after the goal time", "slack_min": None}
+            return dict(row, verdict="Landing too late")
         try:
-            p = gp.plan(r.airport, r.terminal, land, destination, goal, passport or None, checked_bags,
-                        step_free, options=1, extras=False)
-        except Exception as e:
-            return {"tested_landing": land.strftime("%H:%M"), "verdict": f"Could not plan ({type(e).__name__})",
-                    "slack_min": None}
-        o = (p["options"] or [{}])[0]
-        return {"tested_landing": land.strftime("%H:%M"),
-                "border_queue_min": next((s["minutes"] for s in p["airside"] if s["step"].startswith("Border queue")), None),
-                "at_station": p.get("ready_at_station"), "door": o.get("arrive"), "slack_min": o.get("slack_min"),
-                "get_off_at": o.get("get_off_at"), "verdict": p["verdict"],
-                "route": " / ".join(l["line"] or l["mode"] for l in o.get("legs", []) if l["mode"] != "walking")}
+            plan = gp.plan(last.destination, last.terminal, land, destination, goal, passport or None,
+                           checked_bags, step_free, options=1, extras=False, buffer_min=buffer_min)
+        except ac.QueueUnavailable as exc:
+            return dict(row, verdict=str(exc), queue_status="unavailable")
+        except tfl.TfLError:
+            return dict(row, verdict="TfL unavailable")
+        opt = (plan["options"] or [{}])[0]
+        return dict(row, verdict=plan["verdict"], queue_status="uncalibrated",
+                    border_queue_min=next((s["minutes"] for s in plan["airside"]
+                                           if s["step"].startswith("Border queue")), None),
+                    at_station=plan.get("ready_at_station"), door=opt.get("arrive"),
+                    door_date=opt.get("arrive_date"), slack_min=opt.get("slack_min"),
+                    destination_matched=plan.get("destination_matched"),
+                    get_off_at=opt.get("get_off_at"),
+                    route=" / ".join(l["line"] or l["mode"] for l in opt.get("legs",[]) if l["mode"]!="walking"))
 
-    london = sorted({r.Index: r for r, _ in items}.values(), key=lambda r: r.minute)[:MAX_FLIGHTS_TESTED]
-    ac.data(), gp.AIRSIDE                                      # load shared tables before threads start
+    tested = unique[:MAX_FLIGHTS_TESTED]
     with ThreadPoolExecutor(max_workers=4) as pool:
-        for r, res in zip(london, pool.map(test, london)):
-            plans[r.Index] = res
+        plans = dict(zip(tested, pool.map(evaluate, tested)))
     results = []
-    for r, conn in items:
-        if r.Index not in plans or (conn and plans[r.Index].get("slack_min") is None):
-            continue                                 # connections landing after the goal add only noise
-        row = {**_flight_row(r), **plans[r.Index], "type": "direct" if conn is None else f"connection via {conn['hub']}"}
-        if conn:
-            row["connection"] = conn
-            if long_layover:
-                row["connection"]["note"] = (f"Leaving the airport means passing {conn['hub']} immigration: "
-                                             f"check entry rules for the traveller's passport.")
+    for first, last, details in pairs:
+        if last not in plans:
+            continue
+        row = dict(plans[last], type="direct", requires_connection_review=False)
+        if first:
+            delay = tt.delay(first, history)
+            remaining = details["connection_min"] - (delay["delay_min"] or 0)
+            row.update(type=f"connection via {last.origin}", requires_connection_review=True,
+                       connection=dict(details, hub=last.origin, first_leg=first.flight,
+                                       first_leg_from=first.origin, first_leg_source=first.source,
+                                       first_leg_departure=first.departure_local,
+                                       first_leg_lands_hub=first.arrival_local,
+                                       london_flight_leaves_hub=last.departure_local,
+                                       inbound_history=delay, tight=remaining < 45,
+                                       projected_gap_min=remaining if delay["delay_min"] is not None else None))
         results.append(row)
-    results.sort(key=lambda f: f["tested_landing"])
-    ok = [f for f in results if f.get("slack_min") is not None and f["slack_min"] >= 0]
-    return {"origin": origin, "via": via or [], "date": f"{day:%a %d %b %Y}", "arrive_by": f"{goal:%H:%M}",
-            "late_margin_min": late_margin_min, "connection_window_min": list(window), "flights": results,
-            "counts": {"direct": sum(f["type"] == "direct" for f in results),
-                       "connections": sum(f["type"] != "direct" for f in results)},
-            "latest_that_works": max(ok, key=lambda f: f["tested_landing"]) if ok else None,
-            "no_first_leg_data_for": no_first_leg,
-            "note": "Usual times come from OpenSky history, not airline schedules; hub departure times are estimated "
-                    "from typical flight times. Confirm both flights exist on these dates before booking."}
+    ok = [r for r in results if r["slack_min"] is not None and r["slack_min"] >= buffer_min
+          and not r.get("connection",{}).get("tight")]
+    return dict(meta, flights=results, truncated=len(tested)<len(unique),
+                counts={"direct":sum(a is None for a,_,_ in pairs),
+                        "connections":sum(a is not None for a,_,_ in pairs)},
+                latest_that_works=max(ok,key=lambda r:(r["tested_date"],r["tested_landing"]),default=None),
+                note="Timing shortlist only. Verify the ticket, minimum connection, transfers and entry rules. "
+                     "Tight transfers remain visible but are excluded from latest_that_works. "
+                     "Delay scenario uses the greater of late_margin_min and matched median lateness.")
+
+
+class Schedule(BaseModel):
+    """One through itinerary. Departure is local to the common origin, landing local to London."""
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+    flights: str = Field(min_length=1, max_length=120)
+    airport: str
+    terminal: str
+    departure_local: str
+    landing_london: str
+    fare: float = Field(ge=0)
+    hub: str | None = None
+    hub_arrival_local: str | None = None
+    hub_departure_local: str | None = None
+    connection_min: int | None = Field(default=None, ge=0)
+    minimum_connection_min: int | None = Field(default=None, ge=0)
+    separate_tickets: bool = False
+
+
+@server.tool()
+@_clear_errors
+def compare_itineraries(itineraries: list[Schedule], destination: str, arrive_by: str,
+                        passport: str, checked_bags: bool, currency: str,
+                        depart_after_local: str = "", buffer_min: int = 15,
+                        late_margin_min: int = 15, step_free: bool = False, long_layover: bool = False) -> dict:
+    """Rank supplied fares from ONE origin, all in one currency. Times are YYYY-MM-DD HH:MM.
+    Use scheduled London landing, London deadline, and optional earliest local departure.
+    Include total fare with bags. For connections supply hub IATA, scheduled hub_arrival_local and hub_departure_local.
+    A duration alone requires review. Give the verified
+    minimum for a connection or it will be flagged for review. Separate tickets require review.
+    Check availability, transfers and travel documents independently."""
+    if not 1 <= len(itineraries) <= MAX_FLIGHTS_TESTED or min(buffer_min, late_margin_min) < 0:
+        raise ValueError("Provide 1–20 itineraries and nonnegative margins")
+    if not destination.strip():
+        raise ValueError("Destination is required")
+    if not re.fullmatch("[A-Za-z]{3}", currency):
+        raise ValueError("Supply one three-letter currency code")
+    ac.egate_check(passport)
+    goal = _when(arrive_by)
+    earliest = _when(depart_after_local) if depart_after_local else None
+
+    def evaluate(item):
+        row = item.model_dump()
+        ap = _airport(item.airport)
+        terminal = _terminal(ap, item.terminal)
+        dep = _when(item.departure_local)
+        land = _when(item.landing_london) + timedelta(minutes=late_margin_min)
+        row["tested_landing"] = land.isoformat(timespec="minutes")
+        if earliest and dep < earliest:
+            return dict(row, status="excluded", reason="Before earliest departure")
+        if land >= goal:
+            return dict(row, status="excluded", reason="Landing too late")
+        gap, minimum = item.connection_min, item.minimum_connection_min
+        times = (item.hub, item.hub_arrival_local, item.hub_departure_local)
+        if any(times):
+            if not all(times):
+                return dict(row, status="review", reason="Incomplete scheduled hub times")
+            hub = item.hub.upper()
+            incoming = tt.local(item.hub_arrival_local, hub)
+            outgoing = tt.local(item.hub_departure_local, hub)
+            scheduled_gap = tt.minutes(incoming, outgoing)
+            if gap is not None and scheduled_gap != gap:
+                return dict(row, status="review", reason="Duration disagrees with schedule")
+            if outgoing.astimezone(timezone.utc) >= tt.local(item.landing_london, ap).astimezone(timezone.utc):
+                return dict(row, status="excluded", reason="Check the London arrival date")
+            gap = scheduled_gap
+            row.update(tt.connection(gap,long_layover))
+            if not row["matches_window"]:
+                return dict(row, status="excluded", reason="Outside scheduled search window")
+        elif gap is not None:
+            return dict(row, status="review", reason="Supply hub and both scheduled hub timestamps")
+        elif long_layover:
+            return dict(row, status="excluded", reason="No transfer")
+        if minimum is not None and (gap is None or gap < minimum):
+            return dict(row, status="excluded", reason="Missing or insufficient connection")
+        try:
+            plan = gp.plan(ap, terminal, land, destination, goal, passport, checked_bags,
+                           step_free, options=1, extras=False, buffer_min=buffer_min)
+        except (tfl.TfLError, ac.QueueUnavailable) as exc:
+            return dict(row, status="unavailable", reason=str(exc) if isinstance(exc, ac.QueueUnavailable)
+                        else "TfL unavailable")
+        if not plan["options"]:
+            return dict(row, status="unavailable", reason=plan["verdict"])
+        best = plan["options"][0]
+        row.update(route=best, airside=plan["airside"], destination_matched=plan["destination_matched"],
+                   slack_min=best["slack_min"], alternative_places=plan["alternative_places"])
+        if not best["meets_buffer"]:
+            return dict(row, status="excluded", reason="Insufficient arrival margin")
+        if item.separate_tickets or (gap is not None and (minimum is None or gap < 45)):
+            return dict(row, status="review", reason="Verify connection or separate tickets")
+        return dict(row, status="eligible")
+
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        results = list(pool.map(evaluate, itineraries))
+    priority = ["eligible", "review", "excluded", "unavailable"]
+    results.sort(key=lambda r: (priority.index(r["status"]), r["fare"], r.get("slack_min", 0)))
+    return {"currency": currency.upper(), "buffer_min": buffer_min, "late_margin_min": late_margin_min,
+            "profile_dates": ac.profile_period(), "results": results,
+            "recommended": results[0]["flights"] if results[0]["status"] == "eligible" else None,
+            "note": "Supplied schedules and prices. Equal fares favour less waiting within the buffer. "
+                    "Check disruptions with plan_trip and verify the ticket and travel documents."}
+
+
+@server.tool()
+@_clear_errors
+def predict_pickup(airport: str, terminal: str, landing: str, passport: str,
+                   checked_bags: bool, exit_walk_min: int | None = None,
+                   border_queue_min: int | None = None) -> dict:
+    """Estimate readiness at the arrivals meeting point, London YYYY-MM-DD HH:MM.
+    Supply minutes for customs, exit and the walk to the agreed meeting point.
+    Omit to get only the pre-exit estimate. Never dispatches a driver."""
+    ap = _airport(airport)
+    term = _terminal(ap, terminal)
+    if exit_walk_min is not None and exit_walk_min < 0:
+        raise ValueError("Exit time cannot be negative")
+    ac.egate_check(passport)
+    _, steps, _ = gp.airside(ap, term, _when(landing), passport, checked_bags, border_queue_min)
+    station_walk = steps.pop()
+    before_exit = _when(station_walk["date"] + " " + station_walk["time"])
+    ready = None
+    if exit_walk_min is not None:
+        steps.append(dict(station_walk, step="Customs and walk to pickup", minutes=exit_walk_min, source="input"))
+        ready = (before_exit + timedelta(minutes=exit_walk_min)).isoformat(timespec="minutes")
+    return {"airport": ap, "terminal": term, "pre_exit_london": before_exit.isoformat(timespec="minutes"),
+            "pickup_london": ready, "steps": steps, "profile_dates": ac.profile_period(),
+            "note": "Estimate only. Confirm with passenger." if ready else "Supply exit_walk_min for pickup time."}
 
 
 @server.tool()
@@ -430,7 +471,7 @@ def http_app():
     # such as Cloudflare quick tunnels. Every tool here answers in one reply, so nothing is lost.
     app = server.streamable_http_app(
         json_response=True, stateless_http=True,
-        transport_security=TransportSecuritySettings(allowed_hosts=_hosts(), allowed_origins=["https://claude.ai"]))
+        transport_security=TransportSecuritySettings(allowed_hosts=_hosts(), allowed_origins=["https://claude.ai", "https://chatgpt.com"]))
     # For an uptime pinger: a request every 10 min keeps a free Render server from going to sleep
     app.add_route("/health", lambda request: PlainTextResponse("ok"), methods=["GET", "HEAD"])
     key = os.environ.get("CONNECTOR_KEY") or tfl._read_env("CONNECTOR_KEY")

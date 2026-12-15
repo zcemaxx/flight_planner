@@ -1,0 +1,116 @@
+{
+  "generated_utc": "2026-12-14T08:57:57+00:00",
+  "days": [
+    "2026-12-07",
+    "2026-12-13"
+  ],
+  "passengers_per_flight": "aircraft type from the OpenSky aircraft database, else long_haul_flights.csv; seats from seats_by_airline.csv (airline + type), else seats_by_aircraft.csv, else default seats",
+  "default_seats": 150,
+  "load_factor": 0.9,
+  "assumptions": [
+    "desk_share_by_origin.csv",
+    "egate_countries.csv",
+    "seats_by_aircraft.csv",
+    "seats_by_airline.csv",
+    "long_haul_flights.csv"
+  ],
+  "connecting_ratio": "not applied: all passengers assumed to enter the UK",
+  "source": "OpenSky Network (opensky-network.org), aggregated hourly counts",
+  "flight_days": {
+    "flights_seen": 287,
+    "long_haul_flights_not_seen": 3
+  },
+  "hub_arrivals": {
+    "hubs": [
+      "OMDB",
+      "OTHH",
+      "OMAA"
+    ],
+    "flights": 1168,
+    "with_origin": 761
+  },
+  "coverage": {
+    "LGW": {
+      "arrivals": 2292,
+      "no_border_dropped": 386,
+      "unknown_origin": 196,
+      "origin_sources": {
+        "OpenSky estimate": 0.781,
+        "flight row": 0.123,
+        "unknown": 0.096
+      },
+      "avg_pax_per_flight": 169.6,
+      "seats_from_aircraft_type": 0.0,
+      "seat_sources": {
+        "airline's own layout": 0.728,
+        "typical for type": 0.163,
+        "default": 0.109
+      },
+      "type_sources": {
+        "aircraft database": 0.882,
+        "unknown": 0.105,
+        "flight row": 0.013
+      },
+      "types_to_add": {
+        "C525": 2,
+        "A346": 2,
+        "DA62": 1,
+        "LJ60": 1,
+        "G2CA": 1
+      },
+      "desk_share_of_entering": 0.245,
+      "international": 1906,
+      "unknown_terminal": 13,
+      "unknown_share": 0.007,
+      "airlines_to_add": {
+        "XMS": 4,
+        "MAC": 3,
+        "USY": 2,
+        "TFL": 1,
+        "IFA": 1,
+        "O77": 1,
+        "CFE": 1
+      }
+    },
+    "LHR": {
+      "arrivals": 4347,
+      "no_border_dropped": 565,
+      "unknown_origin": 105,
+      "origin_sources": {
+        "OpenSky estimate": 0.557,
+        "flight row": 0.416,
+        "unknown": 0.027
+      },
+      "avg_pax_per_flight": 203.6,
+      "seats_from_aircraft_type": 0.0,
+      "seat_sources": {
+        "airline's own layout": 0.843,
+        "typical for type": 0.093,
+        "default": 0.065
+      },
+      "type_sources": {
+        "aircraft database": 0.906,
+        "unknown": 0.064,
+        "flight row": 0.03
+      },
+      "types_to_add": {
+        "E75L": 1,
+        "B407": 1
+      },
+      "desk_share_of_entering": 0.3,
+      "international": 3782,
+      "unknown_terminal": 17,
+      "unknown_share": 0.004,
+      "airlines_to_add": {
+        "BCS": 12,
+        "XMS": 2,
+        "LDX": 1,
+        "V8O": 1,
+        "V8B": 1
+      }
+    }
+  },
+  "profile_corrections": [
+    "Removed invalid LGW/T4 series from planning tables. One Sunday arrival at 18:30 had no supported terminal (230.8 desk and 25.6 eGate passengers). Retained original source coverage statistics."
+  ]
+}

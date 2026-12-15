@@ -1,7 +1,9 @@
-pandas
-requests
-python-dotenv
+pandas>=2.2,<3
+requests>=2.32,<3
+python-dotenv>=1,<2
 airportsdata
 pycountry
-mcp>=2
+mcp==2.3.0
+pydantic>=2,<3
 uvicorn
+tzdata
