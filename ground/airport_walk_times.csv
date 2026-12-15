@@ -1,7 +1,7 @@
 airport,terminal,deplane_min,walk_to_border_min,bags_ready_after_landing_min,to_station_min,station_name,station_lat,station_lon,notes
-LHR,T2,10,10,35,8,Heathrow Terminals 2 & 3,51.4713,-0.4524,Estimate. Heathrow Express / Elizabeth line / Piccadilly
-LHR,T3,10,12,35,10,Heathrow Terminals 2 & 3,51.4713,-0.4524,Estimate. Same station as T2
-LHR,T4,10,10,35,6,Heathrow Terminal 4,51.4583,-0.4455,Estimate
-LHR,T5,10,15,35,6,Heathrow Terminal 5,51.4723,-0.4878,Estimate. Station under the terminal
+LHR,T2,10,10,30,8,Heathrow Terminals 2 & 3,51.4713,-0.4524,Estimate. Heathrow Express / Elizabeth line / Piccadilly
+LHR,T3,10,10,30,10,Heathrow Terminals 2 & 3,51.4713,-0.4524,Estimate. Same station as T2
+LHR,T4,10,10,30,6,Heathrow Terminal 4,51.4583,-0.4455,Estimate
+LHR,T5,10,10,30,6,Heathrow Terminal 5,51.4723,-0.4878,Estimate. Station under the terminal
 LGW,N,10,10,30,12,Gatwick Airport,51.1564,-0.1611,Estimate. Includes the shuttle to the South Terminal station
-LGW,S,10,8,30,5,Gatwick Airport,51.1564,-0.1611,Estimate. Station next to the South Terminal
+LGW,S,10,10,30,5,Gatwick Airport,51.1564,-0.1611,Estimate. Station next to the South Terminal
