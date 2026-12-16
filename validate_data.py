@@ -64,8 +64,7 @@ def validate():
             require(df[queue].astype(float).between(0, 1e6).all(), f'Invalid {queue}')
     meta = json.loads((ROOT/'air/hourly_profile_meta.json').read_text())
     require(len(meta['days']) == 2, 'Expected a profile date range')
-    from air import timetable
-    return {**{k:len(v) for k,v in tables.items()}, "scheduled_flights":len(timetable.schedules())}
+    return {k:len(v) for k,v in tables.items()}
 
 
 if __name__ == '__main__':
