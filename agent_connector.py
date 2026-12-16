@@ -5,7 +5,7 @@ ChatGPT or Claude orchestrates tools. The connector keeps provider credentials s
 
 Tools
   check_passport   eGates or staffed desks for a nationality             air/arrival_check
-  flight_info      dated airline schedule lookup                        air/scheduled_flights.csv
+  flight_info      FR24 observed landings or supplied scheduled legs
   plan_trip        landing -> border -> bags -> train -> door, verdict   ground/ground_plan
   find_flights     scheduled flights tested against the deadline     air + ground
   compare_itineraries  compare supplied schedules and fares against a deadline
@@ -57,7 +57,7 @@ Which tool:
 - Landing details known (airport, terminal, landing time, destination) -> plan_trip.
 - Only a flight number -> flight_info with arrival date. If missing, ask for the ticket.
 - For flight searches, first obtain dated airline or travel-search schedules. Pass all
-  scheduled legs to find_flights and name the via hubs. The local snapshot is limited.
+  scheduled legs to find_flights and name the via hubs. Use FR24 observations only for past landings.
   Never invent schedules or infer them from tracking. Report missing data clearly.
 - Normal search includes 35–250 min and long search 230–1450 min. Check short transfers,
   actual minimum connection rules and permission to leave the airport separately.
@@ -168,10 +168,12 @@ def check_passport(nationality: str) -> dict:
 @server.tool()
 @_clear_errors
 def flight_info(flight_number: str, date: str = "", scheduled_legs: list[tt.Leg] | None = None) -> dict:
-    """Look up a dated timetable entry. Date is local arrival day. No historical substitution."""
+    """Look up FR24 landings or supplied schedules by local arrival date. Sandbox is test only."""
     day = datetime.strptime(date, "%Y-%m-%d").date() if date else None
     if not flight_number.strip():
         raise ValueError("Supply a flight number")
+    if scheduled_legs is None:
+        return tt.observations(flight_number, day)
     rows = [leg.model_dump() for leg in tt.schedules(scheduled_legs)
             if tt.key(leg.flight) == tt.key(flight_number) and (not day or leg.arrival.date() == day)]
     return {"matches":rows, "note":"Verify current availability." if rows else
@@ -217,7 +219,7 @@ def find_flights(origin: str, date: str, destination: str, arrive_by: str, passp
                  scheduled_legs: list[tt.Leg] | None = None,
                  depart_after_local: str = "") -> dict:
     """Search dated schedules for a London arrival date and destination deadline.
-    Supply scheduled_legs from an airline or OTA, replacing the local CSV for this call.
+    Supply scheduled_legs from an airline or OTA.
     Each leg needs flight, origin and destination IATA codes, departure_local and arrival_local
     (YYYY-MM-DD HH:MM at each airport), source and London arrival terminal. Use via for hubs.
     Normal connections 35–250 min. Long 230–1450 min. Both endpoints inclusive.
@@ -236,7 +238,7 @@ def find_flights(origin: str, date: str, destination: str, arrive_by: str, passp
         pairs = [(a,b,d) for a,b,d in pairs if (a or b).departure.astimezone(timezone.utc)
                  >= tt.local(depart_after_local,(a or b).origin).astimezone(timezone.utc)]
     meta = {"origin": origin, "via": hubs, "date": date, "arrive_by": arrive_by,
-            "schedule_source": "request" if scheduled_legs is not None else "scheduled_flights.csv",
+            "schedule_source": "request" if scheduled_legs is not None else "none",
             "connection_window_min": list(tt.window(long_layover)),
             "tolerance_min": tt.CONNECTION_TOLERANCE_MIN, "buffer_min": buffer_min,
             "late_margin_min": late_margin_min, "profile_dates": ac.profile_period(),
