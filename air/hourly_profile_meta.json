@@ -1,8 +1,8 @@
 {
-  "generated_utc": "2026-12-14T08:57:57+00:00",
+  "generated_utc": "2026-12-16T08:01:04+00:00",
   "days": [
-    "2026-12-07",
-    "2026-12-13"
+    "2026-12-09",
+    "2026-12-15"
   ],
   "passengers_per_flight": "aircraft type from the OpenSky aircraft database, else long_haul_flights.csv; seats from seats_by_airline.csv (airline + type), else seats_by_aircraft.csv, else default seats",
   "default_seats": 150,
@@ -17,7 +17,7 @@
   "connecting_ratio": "not applied: all passengers assumed to enter the UK",
   "source": "OpenSky Network (opensky-network.org), aggregated hourly counts",
   "flight_days": {
-    "flights_seen": 287,
+    "flights_seen": 286,
     "long_haul_flights_not_seen": 3
   },
   "hub_arrivals": {
@@ -26,91 +26,77 @@
       "OTHH",
       "OMAA"
     ],
-    "flights": 1168,
-    "with_origin": 761
+    "flights": 1224,
+    "with_origin": 734
   },
   "coverage": {
     "LGW": {
-      "arrivals": 2292,
-      "no_border_dropped": 386,
-      "unknown_origin": 196,
+      "arrivals": 2314,
+      "no_border_dropped": 389,
+      "unknown_origin": 208,
       "origin_sources": {
-        "OpenSky estimate": 0.781,
-        "flight row": 0.123,
-        "unknown": 0.096
+        "OpenSky estimate": 0.776,
+        "flight row": 0.122,
+        "unknown": 0.102
       },
-      "avg_pax_per_flight": 169.6,
-      "seats_from_aircraft_type": 0.0,
+      "avg_pax_per_flight": 147.5,
+      "seats_from_aircraft_type": 0.004,
       "seat_sources": {
-        "airline's own layout": 0.728,
-        "typical for type": 0.163,
-        "default": 0.109
+        "default": 0.878,
+        "airline's own layout": 0.118,
+        "typical for type": 0.004
       },
       "type_sources": {
-        "aircraft database": 0.882,
-        "unknown": 0.105,
-        "flight row": 0.013
+        "unknown": 0.878,
+        "flight row": 0.122
       },
-      "types_to_add": {
-        "C525": 2,
-        "A346": 2,
-        "DA62": 1,
-        "LJ60": 1,
-        "G2CA": 1
-      },
-      "desk_share_of_entering": 0.245,
-      "international": 1906,
-      "unknown_terminal": 13,
+      "types_to_add": {},
+      "desk_share_of_entering": 0.244,
+      "international": 1925,
+      "unknown_terminal": 14,
       "unknown_share": 0.007,
       "airlines_to_add": {
-        "XMS": 4,
         "MAC": 3,
+        "XMS": 3,
         "USY": 2,
         "TFL": 1,
         "IFA": 1,
         "O77": 1,
-        "CFE": 1
+        "CFE": 1,
+        "OMA": 1,
+        "MAM": 1
       }
     },
     "LHR": {
-      "arrivals": 4347,
-      "no_border_dropped": 565,
-      "unknown_origin": 105,
+      "arrivals": 4333,
+      "no_border_dropped": 574,
+      "unknown_origin": 104,
       "origin_sources": {
-        "OpenSky estimate": 0.557,
-        "flight row": 0.416,
+        "OpenSky estimate": 0.566,
+        "flight row": 0.407,
         "unknown": 0.027
       },
-      "avg_pax_per_flight": 203.6,
+      "avg_pax_per_flight": 185.9,
       "seats_from_aircraft_type": 0.0,
       "seat_sources": {
-        "airline's own layout": 0.843,
-        "typical for type": 0.093,
-        "default": 0.065
+        "default": 0.593,
+        "airline's own layout": 0.407
       },
       "type_sources": {
-        "aircraft database": 0.906,
-        "unknown": 0.064,
-        "flight row": 0.03
+        "unknown": 0.593,
+        "flight row": 0.407
       },
-      "types_to_add": {
-        "E75L": 1,
-        "B407": 1
-      },
-      "desk_share_of_entering": 0.3,
-      "international": 3782,
-      "unknown_terminal": 17,
+      "types_to_add": {},
+      "desk_share_of_entering": 0.302,
+      "international": 3759,
+      "unknown_terminal": 16,
       "unknown_share": 0.004,
       "airlines_to_add": {
         "BCS": 12,
         "XMS": 2,
-        "LDX": 1,
         "V8O": 1,
         "V8B": 1
       }
     }
-  },
-  "profile_corrections": [
-    "Removed invalid LGW/T4 series from planning tables. One Sunday arrival at 18:30 had no supported terminal (230.8 desk and 25.6 eGate passengers). Retained original source coverage statistics."
-  ]
+  }
 }
