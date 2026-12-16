@@ -1,0 +1,61 @@
+name: FR24 sandbox download
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 3 * * *'
+
+permissions: {}
+
+jobs:
+  sample:
+    if: github.repository == 'zcemaxx/flight_planner'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Download and validate Flight Summary Full
+        env:
+          FR24_API_TOKEN: ${{ secrets.FR24_API_TOKEN }}
+        shell: python
+        run: |
+          import json, os, pathlib, urllib.request, urllib.error
+          from datetime import datetime, timedelta, timezone
+          from urllib.parse import urlencode
+
+          token = os.environ.get("FR24_API_TOKEN", "").strip()
+          if not token:
+              raise SystemExit("Missing Actions secret FR24_API_TOKEN")
+          # The key selects sandbox mode. Sandbox ignores query filters.
+          end = datetime.now(timezone.utc) - timedelta(minutes=5)
+          params = urlencode({
+              "flight_datetime_from": (end - timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M:%S"),
+              "flight_datetime_to": end.strftime("%Y-%m-%dT%H:%M:%S"),
+              "airports": "inbound:SIN", "limit": 5
+          })
+          url = "https://fr24api.flightradar24.com/api/flight-summary/full?" + params
+          req = urllib.request.Request(url, headers={
+              "Authorization": "Bearer " + token, "Accept-Version": "v1",
+              "Accept": "application/json"
+          })
+          try:
+              with urllib.request.urlopen(req, timeout=45) as response:
+                  rows = json.load(response)["data"]
+          except urllib.error.HTTPError as error:
+              raise SystemExit(f"FR24 returned HTTP {error.code}") from None
+          if not isinstance(rows, list) or not rows or not all(
+              isinstance(row, dict) and row.get("fr24_id") for row in rows
+          ):
+              raise SystemExit("Expected nonempty FR24 flight summaries")
+          fields = ("fr24_id", "flight", "orig_iata", "dest_iata", "dest_iata_actual",
+                    "datetime_takeoff", "datetime_landed", "type", "category")
+          sample = [{key: row.get(key) for key in fields} for row in rows]
+          pathlib.Path("fr24-sandbox.json").write_text(
+              json.dumps({"sample_only": True, "data": sample}, indent=2), encoding="utf-8")
+          print(f"Validated {len(sample)} sample flights")
+      - name: Save sample for seven days
+        uses: actions/upload-artifact@v4
+        with:
+          name: fr24-sandbox
+          path: fr24-sandbox.json
+          if-no-files-found: error
+          retention-days: 7
