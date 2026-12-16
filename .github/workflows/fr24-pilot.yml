@@ -1,0 +1,113 @@
+name: FR24 six airport pilot
+on: workflow_dispatch
+permissions: {}
+concurrency: fr24-pilot
+jobs:
+  sample:
+    if: github.repository == 'zcemaxx/flight_planner' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Collect passenger routes and check offline coverage
+        env:
+          FR24_API_TOKEN: ${{ secrets.FR24_API_TOKEN }}
+        shell: python
+        run: |
+          import csv, io, itertools, json, os, re, subprocess, time
+          from collections import defaultdict
+          from datetime import datetime, timedelta, timezone
+          from urllib.parse import urlencode
+          from urllib.request import Request, urlopen
+          from zoneinfo import ZoneInfo
+
+          token = os.environ['FR24_API_TOKEN'].strip()
+          if not token:
+              raise SystemExit('Missing FR24_API_TOKEN')
+          codes = dict(zip('VHHH LFPG WSSS OMDB OTHH EGLL'.split(), 'HKG CDG SIN DXB DOH LHR'.split()))
+          zones = dict(zip(codes.values(), map(ZoneInfo, 'Asia/Hong_Kong Europe/Paris Asia/Singapore Asia/Dubai Asia/Qatar Europe/London'.split())))
+          day = datetime.now(timezone.utc).date() - timedelta(days=3)
+          pairs = list(itertools.combinations(zones, 2))
+          groups = defaultdict(list)
+          seen = set()
+          count = calls = 0
+          partial = []
+          def parse(s):
+              dt = datetime.fromisoformat(s.replace('Z','+00:00'))
+              return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
+          def airport(row, *keys):
+              for key in keys:
+                  if row.get(key):
+                      return codes.get(row[key], row[key])
+          def collect(a, b, start, end):
+              global count, calls
+              limit = min(20, 300-count)
+              if limit <= 0 or calls >= 40:
+                  partial.append(a+b)
+                  return
+              params = dict(routes=f'{a}-{b},{b}-{a}', categories='P', limit=limit,
+                            flight_datetime_from=f'{day}T{start:02}:00:00',
+                            flight_datetime_to=f'{day}T{end-1:02}:59:59')
+              req = Request('https://fr24api.flightradar24.com/api/flight-summary/light?'+urlencode(params), headers={
+                  'Authorization':'Bearer '+token, 'Accept-Version':'v1', 'Accept':'application/json', 'User-Agent':'flight-planner/1.0 (GitHub Actions)'})
+              if calls:
+                  time.sleep(6.3)
+              calls += 1
+              with urlopen(req, timeout=25) as response:
+                  rows = json.load(response)['data']
+              count += len(rows)
+              print(a,b,start,end,len(rows),flush=True)
+              for row in rows:
+                  x = airport(row,'orig_icao','origin_icao','orig_iata','origin_iata')
+                  y = airport(row,'dest_icao','destination_icao','dest_iata','destination_iata')
+                  actual = airport(row,'dest_icao_actual','destination_icao_actual','dest_iata_actual')
+                  if {x,y} != {a,b} or actual and actual != y:
+                      continue
+                  number = (row.get('flight') or '').strip().upper()
+                  if not re.fullmatch(r'[A-Z0-9]{2,3}[0-9]{1,4}[A-Z]?',number):
+                      continue
+                  try:
+                      dep = parse(row['datetime_takeoff']).astimezone(zones[x])
+                      arr = parse(row['datetime_landed']).astimezone(zones[y])
+                  except (KeyError,AttributeError,ValueError):
+                      continue
+                  key = row.get('fr24_id') or (number,x,y,dep)
+                  if key not in seen and timedelta(0)<arr-dep<timedelta(hours=24):
+                      seen.add(key)
+                      groups[x,y,number].append((dep,arr))
+              if rows and not groups:
+                  print('Fields',sorted(rows[0]))
+              if len(rows) >= limit:
+                  if end-start>1:
+                      mid = (start+end)//2
+                      collect(a,b,start,mid)
+                      collect(a,b,mid,end)
+                  else:
+                      partial.append(a+b)
+          for a,b in pairs:
+              if {a,b} == {'HKG','SIN'}:
+                  collect(a,b,0,12)
+                  collect(a,b,12,24)
+              else:
+                  collect(a,b,0,24)
+          if not groups:
+              raise SystemExit('No usable FR24 observations')
+          buf = io.StringIO()
+          writer = csv.writer(buf)
+          writer.writerow('origin destination flight_number takeoff_local landing_local arrival_day samples observed_dates source'.split())
+          def minute(t): return t.hour*60+t.minute
+          def distance(a,b): return abs((minute(a)-minute(b)+720)%1440-720)
+          for (x,y,n), samples in sorted(groups.items()):
+              dep,arr = min(sorted(samples),key=lambda s:sum(distance(s[0],d)+distance(s[1],r) for d,r in samples))
+              writer.writerow([x,y,n,dep.strftime('%H:%M'),arr.strftime('%H:%M'),(arr.date()-dep.date()).days,len(samples),'|'.join(sorted({str(d.date()) for d,r in samples})),'FR24_light_observed'])
+          directions = {(x,y) for x,y,n in groups}
+          hubs = [h for h in zones if ('HKG',h) in directions and (h,'CDG') in directions]
+          direct = sum((x,y)==('HKG','CDG') for x,y,n in groups)
+          with open(os.environ['GITHUB_STEP_SUMMARY'],'a') as report:
+              print(f'FR24 first seen {day} UTC. {calls} requests, {count} records, estimated {2*count} record credits.\n\n{len(seen)} usable observations, {len(groups)} distinct services, {len(directions)}/30 directions. Unresolved limits {sorted(set(partial))}.\n\nHong Kong to Paris has {direct} observed direct services and possible hubs {hubs}. Confirm schedules and transfers separately.',file=report)
+          subprocess.run(['openssl','enc','-aes-256-cbc','-salt','-pbkdf2','-iter','200000','-pass','env:DOWNLOAD_PASS','-out','global_flights.csv.enc'],input=buf.getvalue().encode(),env={'DOWNLOAD_PASS':token,'PATH':os.environ['PATH']},check=True)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fr24-pilot
+          path: global_flights.csv.enc
+          retention-days: 7
+          if-no-files-found: error
