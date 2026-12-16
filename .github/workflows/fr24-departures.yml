@@ -1,0 +1,137 @@
+name: FR24 all destinations
+on:
+  workflow_dispatch:
+    inputs:
+      day:
+        description: UTC first-seen date (YYYY-MM-DD), default three days ago
+        required: false
+        type: string
+permissions: {}
+concurrency: fr24-pilot
+jobs:
+  collect:
+    if: github.repository == 'zcemaxx/flight_planner' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 80
+    steps:
+      - name: Prepare airport names and time zones only
+        run: |
+          python -m venv /tmp/airportlookup
+          /tmp/airportlookup/bin/pip install --quiet --no-deps airportsdata
+          /tmp/airportlookup/bin/python -c 'import airportsdata,json;json.dump(airportsdata.load(),open("codes.json","w"))'
+      - name: Download outbound passenger services
+        env:
+          FR24_API_TOKEN: ${{ secrets.FR24_API_TOKEN }}
+          DAY: ${{ inputs.day }}
+        shell: python
+        run: |
+          import csv, io, json, os, re, subprocess, time
+          from collections import Counter
+          from datetime import date, datetime, timedelta, timezone
+          from urllib.parse import urlencode
+          from urllib.request import Request, urlopen
+          from urllib.error import HTTPError, URLError
+          from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+          token = os.environ.pop('FR24_API_TOKEN').strip()
+          today = datetime.now(timezone.utc).date()
+          day = date.fromisoformat(os.environ['DAY']) if os.environ['DAY'] else today-timedelta(days=3)
+          if not token or not 2 <= (today-day).days <= 28:
+              raise SystemExit('Check token or date (2 to 28 days ago)')
+          hubs = 'HKG SIN DXB DOH LHR CDG'.split()
+          airports = json.load(open('codes.json'))
+          airports.update({v['iata']:v for v in list(airports.values()) if v.get('iata')})
+          assert all(h in airports for h in hubs)
+          def lookup(r,*fields):
+              code = next((r[k] for k in fields if r.get(k)), '')
+              return airports.get(code,{}).get('iata') or code
+          def local(value,code):
+              if not value: return None
+              try:
+                  t = datetime.fromisoformat(value.replace('Z','+00:00'))
+                  if not t.tzinfo: t = t.replace(tzinfo=timezone.utc)
+                  return t.astimezone(ZoneInfo(airports[code]['tz']))
+              except (KeyError, ValueError, TypeError, ZoneInfoNotFoundError):
+                  return None
+          def stamp(second):
+              return (datetime.combine(day,datetime.min.time())+timedelta(seconds=second)).isoformat()
+          calls = total = covered = 0
+          last = 0
+          flights = {}
+          missing = []
+          def fetch(lo,hi):
+              global calls, total, last, covered
+              params = dict(airports=','.join('outbound:'+h for h in hubs), categories='P',limit=20,
+                            flight_datetime_from=stamp(lo),flight_datetime_to=stamp(hi-1))
+              req = Request('https://fr24api.flightradar24.com/api/flight-summary/light?'+urlencode(params), headers={
+                  'Authorization':'Bearer '+token,'Accept-Version':'v1','Accept':'application/json','User-Agent':'flight-planner/1.0 (GitHub Actions)'})
+              for attempt in range(3):
+                  if total+20>5000 or calls>=600: raise RuntimeError('Run limit')
+                  time.sleep(max(0,last+6.25-time.monotonic()))
+                  last = time.monotonic()
+                  calls += 1
+                  try:
+                      with urlopen(req,timeout=25) as reply:
+                          rows = json.load(reply)['data']
+                      break
+                  except (URLError,TimeoutError) as exc:
+                      if isinstance(exc,HTTPError) and exc.code not in (429,500,502,503,504): raise
+                      if attempt == 2: raise
+                      time.sleep(15*(attempt+1))
+              if not isinstance(rows,list) or len(rows)>20: raise RuntimeError('Invalid result limit')
+              total += len(rows)
+              for r in rows:
+                  x = lookup(r,'orig_iata','origin_iata','orig_icao','origin_icao')
+                  y = lookup(r,'dest_iata','destination_iata','dest_icao','destination_icao')
+                  if x not in hubs: raise RuntimeError('Unexpected outbound filter')
+                  if not y or x==y: continue
+                  actual = lookup(r,'dest_iata_actual','destination_iata_actual','dest_icao_actual','destination_icao_actual')
+                  n = (r.get('flight') or '').strip().upper()
+                  if not re.fullmatch(r'[A-Z0-9]{2,3}[0-9]{1,4}[A-Z]?',n): n = ''
+                  d = local(r.get('datetime_takeoff'),x)
+                  a = local(r.get('datetime_landed'),y)
+                  status = 'diverted' if actual and actual!=y else 'complete' if n and d and a and d<a else 'incomplete'
+                  key = r.get('fr24_id') or (x,y,n,r.get('first_seen'),str(d))
+                  flights[key] = (x,y,n,d,a,status)
+              if len(rows)==20:
+                  if hi-lo<=1:
+                      missing.append(lo)
+                      return
+                  mid = (lo+hi)//2
+                  fetch(lo,mid)
+                  fetch(mid,hi)
+              else:
+                  covered += hi-lo
+              if calls%10==0 or calls<=3:
+                  print(stamp(hi-1),calls,total,len(flights),dict(Counter(v[0] for v in flights.values())),flush=True)
+          error = None
+          try:
+              for start in range(0,86400,300): fetch(start,start+300)
+          except Exception as exc:
+              error = exc
+          buf = io.StringIO()
+          w = csv.writer(buf)
+          w.writerow('origin destination flight_number takeoff_local landing_local arrival_day samples observed_dates source city country destination_name status takeoff_utc landing_utc'.split())
+          def utc(t): return t.astimezone(timezone.utc).isoformat() if t else ''
+          for x,y,n,d,a,status in flights.values():
+              meta = airports.get(y,{})
+              w.writerow([x,y,n,d.strftime('%H:%M') if d else '',a.strftime('%H:%M') if a else '',(a.date()-d.date()).days if a and d else '',1,d.date() if d else '','FR24_light_observed',meta.get('city'),meta.get('country'),meta.get('name'),status,utc(d),utc(a)])
+          complete = [v for v in flights.values() if v[5]=='complete']
+          with open(os.environ['GITHUB_STEP_SUMMARY'],'a') as report:
+              print(f'UTC first seen {day} · {covered}/86400 seconds checked · {calls} calls · {total} returned · {total*2} estimated record credits',file=report)
+              print(f'\n{len(flights)} unique observations including {len(complete)} complete, {len(set(v[:3] for v in complete))} distinct services, {len(set(v[:2] for v in complete))} directed routes, {len(set(v[1] for v in complete))} destinations, {len(set(v[1] for v in complete)|set(hubs))} airports including hubs.',file=report)
+              print('\n|Hub|Observations|Complete|Destinations|\n|---|---:|---:|---:|',file=report)
+              for h in hubs:
+                  good = [v for v in complete if v[0]==h]
+                  print(f'|{h}|{sum(v[0]==h for v in flights.values())}|{len(good)}|{len(set(v[1] for v in good))}|',file=report)
+          if flights:
+              subprocess.run(['openssl','enc','-aes-256-cbc','-salt','-pbkdf2','-iter','200000','-pass','env:DOWNLOAD_PASS','-out','global_flights.csv.enc'],input=buf.getvalue().encode(),env={'DOWNLOAD_PASS':token,'PATH':os.environ['PATH']},check=True)
+          if error: raise error
+          if missing or covered!=86400 or {v[0] for v in complete}!=set(hubs): raise SystemExit('Incomplete coverage')
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: fr24-departures
+          path: global_flights.csv.enc
+          retention-days: 7
+          if-no-files-found: warn
