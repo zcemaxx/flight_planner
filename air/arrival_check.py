@@ -11,7 +11,10 @@ long_haul_flights.csv,
 seats_by_airline.csv, seats_by_aircraft.csv, terminals.csv, egate_countries.csv.
 """
 import os, re
-from datetime import datetime
+from datetime import datetime, timedelta
+from math import isfinite
+from functools import lru_cache
+import json
 import pandas as pd
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -25,26 +28,28 @@ DEFAULT_SEATS = 150
 # ---------------------------------------------------------------- queue model settings (placeholders, calibrate later)
 # Staffed desks
 PER_DESK_PER_HOUR = 30   # passengers one officer processes per hour
-DESKS = {("LHR", "T2"): 20, ("LHR", "T3"): 30, ("LHR", "T4"): 25, ("LHR", "T5"): 15,   # desks open at full staffing
-         ("LGW", "N"): 30, ("LGW", "S"): 15}
-DEFAULT_DESKS = 15
-# Peak hours per terminal: all DESKS open. Other hours: DESK_SHARE_OTHER_HOURS of DESKS.
-# An hour h means h:00 to h:59, London time. Set from the busiest hours in hourly_profile.csv (Dec 2026).
-# Heathrow Border Force early shift 6-16:00, late shift 14-24:00. Gatwick Border Force early shift 6-13:00, late shift 19-02:00.(https://homeofficejobs-sscl.co.uk/bf-role-overview.html)
-DESK_PEAK_HOURS = {("LGW", "N"): (7,), ("LGW", "S"): (16,),
-                   ("LHR", "T2"): (7, 10, 15, 19), ("LHR", "T3"): (7, 14, 15, 19),
-                   ("LHR", "T4"): (13, 14, 17), ("LHR", "T5"): (14,)}
-DESK_SHARE_OTHER_HOURS = 0.7
+# Effective desk equivalents at full throughput. Heathrow values target 95% of
+# staffed passengers waiting <=90 minutes on the 7-13 Dec 2026 profile.
+# Physical desk counts remain unverified. Gatwick assumptions are unchanged.
+DESKS = {
+    ("LHR", "T2"): 19,
+    ("LHR", "T3"): 23,
+    ("LHR", "T4"): 27,
+    ("LHR", "T5"): 24,
+    ("LGW", "N"): 30,
+    ("LGW", "S"): 15,
+}
+# Provisional effective throughput fractions, London local time.
+NORMAL, ENHANCED, FULL = 0.70, 0.85, 1.0
+EARLIEST_FULL_HOUR = 7
+RESET_HOUR = 4
 
 # eGates: capacity = gates installed x share open x passengers per gate per minute x 60
 EGATES = {("LHR", "T2"): 15, ("LHR", "T3"): 15, ("LHR", "T4"): 10, ("LHR", "T5"): 24,    # ICIBI inspection, Feb 2021
           ("LGW", "N"): 25, ("LGW", "S"): 25}
 #https://assets.publishing.service.gov.uk/government/uploads/system/uploads/attachment_data/file/1045688/An_inspection_of_ePassport_gates_June_2020_to_January_2021.pdf
-DEFAULT_EGATES = 10
-EGATE_OPEN_SHARE = 0.7   # share of installed gates open (Border Force opens gates "demand led")
 EGATE_PER_MIN = 3        # passengers one gate clears per minute (about 20 s each)
 
-OWN_FLIGHT_SHARE = {"desk": 0.3, "egate": 0.7}   # share of your own flight in your queue, if it is not in long_haul_flights.csv
 SLOT_MIN = 10
 
 TERMINAL_NAME = {("LGW", "N"): "Gatwick North", ("LGW", "S"): "Gatwick South",
@@ -89,18 +94,12 @@ def data():
     lh["airport"] = lh.terminal.map(lambda t: "LGW" if t in ("N", "S") else "LHR")
     lh["per_week"] = pd.to_numeric(lh.flights_per_week, errors="coerce").fillna(7).clip(upper=7)
     # Weekdays each flight landed in the profile week (flight_days.csv, written by opensky_profile.py).
-    # Daily flights, and flights not seen that week, are assumed to land every day.
+    # Unseen flights are candidates with unconfirmed days, never confirmed departures.
     fd = _read("flight_days.csv")
     seen = {(r.callsign.upper(), r.airport): set(r.days_seen.split()) for r in fd.itertuples()} if not fd.empty else {}
-    lh["days"] = [set(WEEKDAYS) if pw >= 7 or not seen.get((cs.upper(), ap)) else seen[(cs.upper(), ap)]
-                  for cs, ap, pw in zip(lh.callsign, lh.terminal.map(lambda t: "LGW" if t in ("N", "S") else "LHR"),
-                                        lh.per_week)]
-    # Typical flight time from OpenSky (flight_days.csv): used to work out when a flight leaves a hub
-    times = {(r.callsign.upper(), r.airport): (getattr(r, "median_flight_min", ""), getattr(r, "departure_seen_share", ""))
-             for r in fd.itertuples()} if not fd.empty else {}
-    keys = list(zip(lh.callsign.str.upper(), lh.airport))
-    lh["flight_min"] = pd.to_numeric([times.get(k, ("", ""))[0] for k in keys], errors="coerce")
-    lh["departure_seen_share"] = pd.to_numeric([times.get(k, ("", ""))[1] for k in keys], errors="coerce")
+    history = [seen.get((cs.upper(), ap)) for cs, ap in zip(lh.callsign, lh.airport)]
+    lh["days"] = [days or set(WEEKDAYS) for days in history]
+    lh["observed"] = [bool(days) for days in history]
     lh["desk"] = pd.to_numeric(lh.desk_share, errors="coerce").fillna(0.3)
     lh["key"] = lh.flight_number.map(_flight_key)
     _DATA.update(long_haul=lh, terminals=term, egate=eg)
@@ -172,6 +171,8 @@ def to_country_code(text):
     import pycountry
     q = re.sub(r"\s+", " ", str(text)).strip().lower().replace("citizen", "").replace("passport", "").strip()
     q = re.sub(r"^(a|an|the) ", "", q)
+    if not q:
+        raise ValueError("Please supply a passport country.")
     code = None
     if len(q) == 2 and pycountry.countries.get(alpha_2=q.upper()):
         code = q.upper()
@@ -227,49 +228,162 @@ def _arrivals(airport, terminal, weekday, column):
     if key in _DATA:
         return _DATA[key]
     if "slot_table" not in _DATA:
-        _DATA["slot_table"] = (pd.read_csv(P("arrivals_10min.csv")).set_index(["airport", "terminal", "weekday", "slot"])
-                               if os.path.exists(P("arrivals_10min.csv")) else None)
-    t = _DATA["slot_table"]
-    if t is not None:
-        vals = [float(t.loc[(airport, terminal, weekday, m), column]) if (airport, terminal, weekday, m) in t.index
-                else 0.0 for m in range(0, 1440, SLOT_MIN)]
+        path = P("arrivals_10min.csv")
+        slots = None
+        if os.path.exists(path):
+            slots = pd.read_csv(path).set_index(["airport", "terminal", "weekday", "slot"],
+                                               verify_integrity=True).sort_index()
+        _DATA["slot_table"] = slots
+    slots = _DATA["slot_table"]
+    if slots is not None:
+        day = slots.loc[(airport, terminal, weekday), column]
+        vals = day.reindex(range(0, 1440, SLOT_MIN)).astype(float).tolist()
     else:
-        prof = profile()
-        per_slot = SLOT_MIN / 60
-        vals = [float(prof.loc[(airport, terminal, weekday, m // 60), column]) * per_slot
-                if (airport, terminal, weekday, m // 60) in prof.index else 0.0 for m in range(0, 1440, SLOT_MIN)]
+        day = profile().loc[(airport, terminal, weekday), column]
+        vals = [float(day.get(m // 60, float("nan"))) * SLOT_MIN / 60
+                for m in range(0, 1440, SLOT_MIN)]
     _DATA[key] = vals
     return vals
 
 
+
+DAYS = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
+# Measured fraction bypassing the UK border, by (airport, terminal, queue column).
+# Only apply to profiles of landed passengers, before any upstream transfer adjustment.
+AIRSIDE_BYPASS = {}
+BORDER_LAG_MIN = 20  # match deplaning + walk in ground/airport_walk_times.csv
+
+
+class QueueUnavailable(ValueError):
+    """Insufficient information for a defensible delay estimate."""
+
+
+def simulate_week(landings, rates, lag, bypass, *, reset_hour=None, residuals=None):
+    """Periodic fluid queue. Rates in people/min, demand in people per slot."""
+    if not 0 <= bypass <= 1 or not isinstance(lag, int) or lag < 0:
+        raise ValueError("Invalid border lag or bypass fraction")
+    if (not landings or len(landings) != len(rates)
+            or any(not isfinite(x) or x < 0 for x in landings)
+            or any(not isfinite(x) or x <= 0 for x in rates)):
+        raise QueueUnavailable("Incomplete arrivals or invalid capacity")
+    shift, remainder = divmod(lag, SLOT_MIN)
+    frac = remainder / SLOT_MIN
+    n = len(landings)
+    joins = [(1 - bypass) * ((1 - frac) * landings[(i - shift) % n]
+                             + frac * landings[(i - shift - 1) % n]) for i in range(n)]
+    load = sum(joins) / (sum(rates) * SLOT_MIN)
+    if load >= 1:
+        raise QueueUnavailable(f"Weekly demand is {load:.1%} of assumed capacity. "
+                               "Verify staffing and airside transfers or supply a what-if queue.")
+    net = [x - r * SLOT_MIN for x, r in zip(joins, rates)]
+    if reset_hour is not None:
+        day = 1440 // SLOT_MIN
+        if not 0 <= reset_hour < 24 or n % day:
+            raise ValueError("Reset requires whole days and a valid hour")
+        starts = [0.0] * n
+        offset = reset_hour * 60 // SLOT_MIN
+        for start in range(offset, n, day):
+            backlog = 0.0
+            for step in range(day):
+                i = (start + step) % n
+                starts[i] = backlog
+                backlog = max(0.0, backlog + net[i])
+            if residuals is not None:
+                residuals.append(backlog)
+        return starts, net, load
+    # With negative net weekly demand one warm-up cycle gives the periodic initial state.
+    backlog = 0.0
+    for delta in net:
+        backlog = max(0.0, backlog + delta)
+    starts = []
+    for delta in net:
+        starts.append(backlog)
+        backlog = max(0.0, backlog + delta)
+    return starts, net, load
+
+
+def staffing_share(hour, utilisation):
+    """Select the smallest operating tier covering typical hourly arrivals."""
+    if not 0 <= hour < 24:
+        raise ValueError("Expected local hour 0 to 23")
+    if utilisation <= NORMAL:
+        return NORMAL
+    if hour < EARLIEST_FULL_HOUR or utilisation <= ENHANCED:
+        return ENHANCED
+    return FULL
+
+
+@lru_cache(maxsize=64)
+def schedule(airport, terminal, eligible, lag=BORDER_LAG_MIN, bypass=0.0):
+    """Use each queue's mean hourly border arrivals across the profile week."""
+    key = (airport, terminal)
+    maximum = (EGATES[key] * EGATE_PER_MIN * 60 if eligible
+               else DESKS[key] * PER_DESK_PER_HOUR)
+    column = "egate_pax" if eligible else "desk_pax"
+    counts = tuple(x for day in DAYS for x in _arrivals(airport, terminal, day, column))
+    demand = [0.0] * 24
+    for i, value in enumerate(counts):
+        hour, minute = divmod(i * SLOT_MIN + lag, 60)
+        spill = max(0, minute + SLOT_MIN - 60) / SLOT_MIN
+        avg = value * (1 - bypass) / len(DAYS)
+        demand[hour % 24] += avg * (1 - spill)
+        demand[(hour + 1) % 24] += avg * spill
+    shares = tuple(staffing_share(h, v / maximum) for h, v in enumerate(demand))
+    return counts, shares, maximum
+
+
 def capacity_per_hour(airport, terminal, egate_eligible, hour):
-    """People per hour the staffed desks or the eGates clear at this terminal in this hour (0-23)."""
-    if egate_eligible:
-        return EGATES.get((airport, terminal), DEFAULT_EGATES) * EGATE_OPEN_SHARE * EGATE_PER_MIN * 60
-    share = 1.0 if hour in DESK_PEAK_HOURS.get((airport, terminal), ()) else DESK_SHARE_OTHER_HOURS
-    return DESKS.get((airport, terminal), DEFAULT_DESKS) * share * PER_DESK_PER_HOUR
-
-
-def queue_at(airport, terminal, weekday, minute, egate_eligible, own_queue_pax=0):
-    """People ahead of you and your wait (minutes) if you reach the queue `minute` minutes after midnight.
-
-    queue(t) = max(0, queue(t - 10 min) + joining in those 10 min - capacity x 10 min), from 00:00 to your arrival;
-    staffed desks are fully open only in the terminal's peak hours (DESK_PEAK_HOURS).
-    Ahead of you = queue already there + half of your own flight's passengers in your queue
-    (you are on average in the middle of your flight). Wait = people ahead / capacity per minute."""
     column = "egate_pax" if egate_eligible else "desk_pax"
-    joining = _arrivals(airport, terminal, weekday, column)
-    cap = lambda m: capacity_per_hour(airport, terminal, egate_eligible, (m // 60) % 24) / 60   # per minute
-    queue = 0.0
-    for i, start in enumerate(range(0, 1440, SLOT_MIN)):
-        if start + SLOT_MIN <= minute:                       # whole slot before you
-            queue = max(0.0, queue + joining[i] - cap(start) * SLOT_MIN)
-        else:                                                # part of your slot before you land
-            part = minute - start
-            queue = max(0.0, queue + joining[i] * part / SLOT_MIN - cap(start) * part)
-            break
+    bypass = AIRSIDE_BYPASS.get((airport, terminal, column), 0.0)
+    _, shares, maximum = schedule(airport, terminal, egate_eligible, BORDER_LAG_MIN, bypass)
+    return maximum * shares[hour]
+
+
+@lru_cache(maxsize=64)
+def _week(airport, terminal, eligible, lag, bypass):
+    counts, shares, maximum = schedule(airport, terminal, eligible, lag, bypass)
+    rates = [maximum * shares[m // 60] / 60 for _ in DAYS for m in range(0, 1440, SLOT_MIN)]
+    residuals = []
+    result = simulate_week(counts, rates, lag, bypass, reset_hour=RESET_HOUR, residuals=residuals)
+    return (*result, rates, tuple(residuals))
+
+
+def service_minutes(ahead, rates, i, offset):
+    """Only people already ahead count. Follow changing capacity into the next day."""
+    minutes = 0.0
+    while ahead > 0:
+        span = SLOT_MIN - offset
+        if ahead <= rates[i] * span:
+            return minutes + ahead / rates[i]
+        ahead -= rates[i] * span
+        minutes += span
+        offset = 0
+        i = (i + 1) % len(rates)
+    return minutes
+
+
+def queue_at(airport, terminal, weekday, minute, egate_eligible, own_queue_pax=0,
+             *, bypass=None, lag=BORDER_LAG_MIN):
+    """At border entry. own_queue_pax is ONLY extra demand absent from the profile."""
+    if not 0 <= minute < 1440 or not isfinite(own_queue_pax) or own_queue_pax < 0:
+        raise ValueError("Invalid time or passenger count")
+    column = "egate_pax" if egate_eligible else "desk_pax"
+    if bypass is None:
+        bypass = AIRSIDE_BYPASS.get((airport, terminal, column), 0.0)
+    try:
+        starts, net, load, rates, residuals = _week(airport, terminal, egate_eligible, lag, bypass)
+    except (OSError, KeyError, ValueError) as e:
+        raise QueueUnavailable(f"{airport} {terminal} {column}: {e}") from e
+    i, offset = divmod(DAYS.index(weekday) * 1440 + minute, SLOT_MIN)
+    operating_day = (DAYS.index(weekday) - int(minute < RESET_HOUR * 60)) % 7
+    if residuals[operating_day] > 1e-6:
+        raise QueueUnavailable(f"{airport} {terminal} {column}: {residuals[operating_day]:.1f} "
+                               "passengers remain at the next 04:00 reset. Review capacity.")
+    queue = max(0, starts[i] + net[i] * offset / SLOT_MIN)
     ahead = queue + own_queue_pax / 2
-    return {"people_ahead": int(round(ahead)), "already_queuing": int(round(queue)), "wait_min": ahead / cap(minute)}
+    return {"people_ahead": round(ahead), "already_queuing": round(queue),
+            "wait_min": service_minutes(ahead, rates, i, offset),
+            "weekly_load": load, "bypass": bypass, "status": "uncalibrated"}
 
 
 def queue_label(wait_min):
@@ -297,11 +411,12 @@ def nearby_long_haul(airport, terminal, minute, weekday=None, exclude=None, egat
     Passengers counted are those heading for the same queue as the traveller."""
     lh = data()["long_haul"]
     g = lh[(lh.airport == airport) & (lh.terminal == terminal) & lh.minute.notna() & (lh.key != exclude)].copy()
-    if weekday:
-        g = g[g.days.map(lambda d: weekday in d)]
     diff = (g.minute - minute + 720) % 1440 - 720                 # minutes after yours, wrapping midnight
     g = g.assign(diff=diff)
     g = g[g["diff"].abs() <= window]
+    if weekday:
+        g = g.loc[[WEEKDAYS[(WEEKDAYS.index(weekday) + int((minute + offset) // 1440)) % 7] in days
+                   for offset, days in zip(g["diff"], g.days)]]
     out = []
     for r in g.sort_values("diff").itertuples():
         share = r.desk if not egate_eligible else 1 - r.desk
@@ -329,6 +444,7 @@ def check_flights(flights, passport, sort_by="queue", top=5, window=WINDOW_MIN):
           "terminal": "N"}                              # optional: if the search result gives it
        passport: country code (from egate_check), e.g. "CN".
        sort_by: "queue", "price" or "duration". Returns the top options with plain facts only."""
+    passport = to_country_code(passport)[0]
     eg = data()["egate"]
     eligible = not eg[(eg.arrival_country == "GB") & (eg.passport_country == passport.upper())
                       & (eg.egate_eligible.str.lower() == "yes")].empty
@@ -337,7 +453,7 @@ def check_flights(flights, passport, sort_by="queue", top=5, window=WINDOW_MIN):
     for f in flights:
         ap = f["arrive_airport"].upper()
         t = datetime.fromisoformat(str(f["arrive_local"]))
-        minute, weekday = t.hour * 60 + t.minute, t.strftime("%a")
+        minute, weekday = t.hour * 60 + t.minute, DAYS[t.weekday()]
         term = f.get("terminal") or find_terminal(f["flight"], ap)
         place = TERMINAL_NAME.get((ap, term), f"{ap} {term or '(terminal unknown)'}")
         out = {"option": f.get("option"), "flight": f["flight"], "price_gbp": f.get("price_gbp"),
@@ -347,14 +463,13 @@ def check_flights(flights, passport, sort_by="queue", top=5, window=WINDOW_MIN):
                        summary=f"No queue estimate: {'terminal unknown' if term is None else 'airport not covered'}.")
             rows.append(out)
             continue
-        own_row = data()["long_haul"]
-        own_row = own_row[(own_row.key == _flight_key(f["flight"])) & (own_row.airport == ap)]
-        if not own_row.empty:
-            r = own_row.iloc[0]
-            own_q = r.seats * LOAD_FACTOR * ((1 - r.desk) if eligible else r.desk)
-        else:
-            own_q = DEFAULT_SEATS * LOAD_FACTOR * OWN_FLIGHT_SHARE["egate" if eligible else "desk"]
-        q = queue_at(ap, term, weekday, minute, eligible, own_q)
+        border = t + timedelta(minutes=BORDER_LAG_MIN)
+        try:
+            q = queue_at(ap, term, DAYS[border.weekday()], border.hour * 60 + border.minute, eligible)
+        except QueueUnavailable as exc:
+            out.update(est_queue="unavailable", _q=None, people_ahead=None, nearby=[], summary=str(exc))
+            rows.append(out)
+            continue
         near = nearby_long_haul(ap, term, minute, weekday=weekday, exclude=_flight_key(f["flight"]),
                                 egate_eligible=eligible, window=window)
         ahead = [n for n in near if n["minutes_vs_you"] < 0]
@@ -386,3 +501,13 @@ def check_flights(flights, passport, sort_by="queue", top=5, window=WINDOW_MIN):
     rows.sort(key=key)
     return {"passport": passport.upper(), "queue": queue, "sorted_by": sort_by,
             "flights": [{k: v for k, v in r.items() if not k.startswith("_")} for r in rows[:top]]}
+
+
+@lru_cache(maxsize=1)
+def profile_period():
+    """Historical sample dates, independent of the requested trip date."""
+    try:
+        with open(P("hourly_profile_meta.json"), encoding="utf-8") as f:
+            return json.load(f)["days"]
+    except (OSError, ValueError, KeyError):
+        return None

@@ -109,5 +109,8 @@
         "V8B": 1
       }
     }
-  }
+  },
+  "profile_corrections": [
+    "Removed invalid LGW/T4 series from planning tables. One Sunday arrival at 18:30 had no supported terminal (230.8 desk and 25.6 eGate passengers). Retained original source coverage statistics."
+  ]
 }

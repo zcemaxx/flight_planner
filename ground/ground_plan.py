@@ -14,6 +14,8 @@ Usage:
       --to "SE1 9RA" --by 10:00 --passport China --bags
 """
 import argparse
+from math import floor
+from zoneinfo import ZoneInfo
 import sys
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -36,18 +38,17 @@ AIRSIDE = pd.read_csv(_csv if _csv.exists() else HERE / "airport_walk_times.csv"
 # ---------------------------------------------------------------- airside
 def border_queue(airport, terminal, at, passport, own_queue_pax=0):
     """Minutes in the border queue if you reach it at datetime `at`. Uses arrival_check."""
-    try:
-        import arrival_check as ac
-        eligible = ac.egate_check(passport)["egate_eligible"] if passport else False
-        q = ac.queue_at(airport, terminal, at.strftime("%a"), at.hour * 60 + at.minute,
-                        bool(eligible), own_queue_pax)
-        return round(q["wait_min"]), ("eGates" if eligible else "staffed desks"), "model"
-    except Exception as e:                       # profile files missing etc.
-        return 15, "border", f"estimate (queue model unavailable: {type(e).__name__})"
+    import arrival_check as ac
+    eligible = ac.egate_check(passport)["egate_eligible"] if passport else False
+    q = ac.queue_at(airport, terminal, ac.DAYS[at.weekday()], at.hour * 60 + at.minute,
+                    bool(eligible), own_queue_pax)
+    return round(q["wait_min"]), ("eGates" if eligible else "staffed desks"), "model (uncalibrated)"
 
 
 def airside(airport, terminal, landing, passport=None, bags=False, queue_min=None, own_queue_pax=0):
     """Timeline from landing to standing at the airport station."""
+    if queue_min is not None and queue_min < 0:
+        raise ValueError("Queue minutes cannot be negative")
     a = AIRSIDE.loc[(airport, terminal)]
     steps, t = [], landing
 
@@ -55,10 +56,10 @@ def airside(airport, terminal, landing, passport=None, bags=False, queue_min=Non
         nonlocal t
         start = t
         t = t + timedelta(minutes=float(minutes))
-        steps.append({"time": start.strftime("%H:%M"), "step": label, "minutes": round(float(minutes)),
+        steps.append({"date": start.date().isoformat(), "time": start.strftime("%H:%M"), "step": label, "minutes": round(float(minutes)),
                       "source": source})
 
-    steps.append({"time": landing.strftime("%H:%M"), "step": f"Land at {airport} {terminal}",
+    steps.append({"date": landing.date().isoformat(), "time": landing.strftime("%H:%M"), "step": f"Land at {airport} {terminal}",
                   "minutes": 0, "source": "input"})
     add("Off the plane", a.deplane_min, "estimate")
     add("Walk to the border", a.walk_to_border_min, "estimate")
@@ -91,13 +92,14 @@ def station_origin(airport, terminal):
 
 
 def _dt(s):
-    return datetime.fromisoformat(s[:19])
+    dt = datetime.fromisoformat(s)
+    return dt.astimezone(ZoneInfo("Europe/London")).replace(tzinfo=None) if dt.tzinfo else dt
 
 
 def transit_legs(journey):
     """Legs that are not walks, plus the final walk (kept: it reaches the door)."""
     legs = journey["legs"]
-    if legs and legs[0]["mode"]["id"] == "walking" and legs[0]["duration"] <= WALK_LEG_IGNORE_MIN:
+    if len(legs) > 1 and legs[0]["mode"]["id"] == "walking" and legs[0]["duration"] <= WALK_LEG_IGNORE_MIN:
         legs = legs[1:]
     return legs
 
@@ -118,12 +120,17 @@ def journey_resolved(origin, destination, **kw):
     def in_london(o):
         p = o.get("place") or {}
         return 51.28 <= (p.get("lat") or 0) <= 51.70 and -0.52 <= (p.get("lon") or 0) <= 0.34
-    best = max(opts, key=lambda o: (in_london(o), o.get("matchQuality", 0)))
+    # A road and a station can have the same name. Preserve the alternatives.
+    best = max(opts, key=lambda o: (in_london(o), o.get("matchQuality", 0) or 0))
     place = best.get("place") or {}
     new = best.get("parameterValue") or (f"{place['lat']},{place['lon']}" if place.get("lat") else None)
     if not new:
         return res, destination, None
-    return tfl.journey(origin, new, **kw), new, place.get("commonName") or new
+    chosen = tfl.journey(origin, new, **kw)
+    chosen = dict(chosen, alternative_places=[
+        (opt.get("place") or {}).get("commonName") for opt in opts
+        if opt is not best and (opt.get("place") or {}).get("commonName")][:4])
+    return chosen, new, place.get("commonName") or new
 
 
 def describe_journey(j):
@@ -131,6 +138,7 @@ def describe_journey(j):
     out = []
     for leg in legs:
         out.append({
+            "date": _dt(leg["departureTime"]).date().isoformat(),
             "time": _dt(leg["departureTime"]).strftime("%H:%M"),
             "step": leg["instruction"]["summary"],
             "minutes": leg["duration"],
@@ -165,7 +173,7 @@ def line_notes(legs, day):
     rows, failed = [], []
     for lid in ids:
         try:
-            rows += (tfl.line_status([lid]) if day.date() == datetime.now().date()
+            rows += (tfl.line_status([lid]) if day.date() == datetime.now(ZoneInfo("Europe/London")).date()
                      else tfl.line_status([lid], start=d, end=d_next))
         except Exception as e:
             failed.append(f"{lid} ({getattr(e, 'status', type(e).__name__)})")
@@ -180,16 +188,21 @@ def line_notes(legs, day):
 
 # ---------------------------------------------------------------- the plan
 def plan(airport, terminal, landing, destination, goal=None, passport=None, bags=False,
-         step_free=False, queue_min=None, own_queue_pax=0, options=3, extras=True):
+         step_free=False, queue_min=None, own_queue_pax=0, options=3, extras=True, buffer_min=COMFORT_MIN):
     """Full door-to-door plan. landing/goal are datetimes (London time).
     extras=False skips line status and latest landing (fewer TfL calls),
     used when many flights are compared at once."""
+    if buffer_min < 0:
+        raise ValueError("Buffer cannot be negative")
     ready, steps, _ = airside(airport, terminal, landing, passport, bags, queue_min, own_queue_pax)
     access = "noSolidStairs,noEscalators" if step_free else None
     origin = station_origin(airport, terminal)
     res, destination, matched = journey_resolved(origin, destination, date=ready.strftime("%Y%m%d"),
                       time_hhmm=ready.strftime("%H%M"), time_is="Departing", accessibility=access)
-    journeys = sorted(res.get("journeys", []), key=lambda j: j["arrivalDateTime"])[:options]
+    # TfL can return an earlier alternative that the passenger cannot catch.
+    journeys = sorted((j for j in res.get("journeys", []) if j.get("legs") and
+                       _dt(j["legs"][0]["departureTime"]) >= ready),
+                      key=lambda j: _dt(j["arrivalDateTime"]))[:options]
     if not journeys:
         return {"verdict": "No TfL journey found", "airside": steps, "options": [],
                 "note": "TfL could not plan to this destination; try a postcode"}
@@ -199,49 +212,60 @@ def plan(airport, terminal, landing, destination, goal=None, passport=None, bags
         legs = describe_journey(j)
         arrive = _dt(j["arrivalDateTime"])
         slack = (goal - arrive).total_seconds() / 60 if goal else None
-        out.append({"option": letter, "get_off_at": get_off_at(legs), "arrive": arrive.strftime("%H:%M"), "slack_min": None if slack is None else round(slack),
+        out.append({"option": letter, "get_off_at": get_off_at(legs), "arrive": arrive.strftime("%H:%M"), "slack_min": None if slack is None else floor(slack),
+                    "arrive_date": arrive.date().isoformat(),
+                    "meets_buffer": None if slack is None else slack >= buffer_min,
+                    "wait_at_station_min": floor((_dt(j["legs"][0]["departureTime"]) - ready).total_seconds() / 60),
                     "duration": j["duration"], "fare": fare_text(j), "legs": legs})
 
     best = out[0]
     if not extras:
-        return {"verdict": verdict(best["slack_min"], best["arrive"], goal), "destination_matched": matched,
+        return {"verdict": verdict(best["slack_min"], best["arrive"], goal, buffer_min), "destination_matched": matched,
+            "alternative_places": res.get("alternative_places", []),
                 "ready_at_station": ready.strftime("%H:%M"), "airside": steps, "options": out}
     notes = line_notes([l for o in out for l in o["legs"]], ready)
-    return {"verdict": verdict(best["slack_min"], best["arrive"], goal), "destination_matched": matched,
+    latest = latest_landing(airport, terminal, landing, destination, goal - timedelta(minutes=buffer_min),
+                            passport, bags, step_free, queue_min, own_queue_pax) if goal else None
+    return {"verdict": verdict(best["slack_min"], best["arrive"], goal, buffer_min), "destination_matched": matched,
+            "alternative_places": res.get("alternative_places", []),
             "ready_at_station": ready.strftime("%H:%M"), "airside": steps,
             "options": out, "line_notes": notes,
-            "latest_landing": latest_landing(airport, terminal, landing, destination, goal, passport,
-                                             bags, step_free, queue_min, own_queue_pax) if goal else None}
+            "latest_landing": latest.strftime("%H:%M") if latest else None,
+            "latest_landing_date": latest.date().isoformat() if latest else None}
 
 
-def verdict(slack, arrive, goal):
+def verdict(slack, arrive, goal, buffer_min=COMFORT_MIN):
     if slack is None:
         return f"You reach the door at about {arrive}."
-    if slack >= COMFORT_MIN:
-        return f"You'll make it: at the door {arrive}, {slack} min before {goal:%H:%M}."
+    if slack >= buffer_min:
+        return f"Expected at the door {arrive}, {slack} min before {goal:%H:%M}."
     if slack >= 0:
         return f"Tight: at the door {arrive}, only {slack} min before {goal:%H:%M}."
-    return f"You'll be late: at the door {arrive}, {-slack} min after {goal:%H:%M}."
+    return f"Expected late at the door {arrive}, {-slack} min after {goal:%H:%M}."
 
 
 def latest_landing(airport, terminal, landing, destination, goal, passport, bags, step_free,
                    queue_min, own_queue_pax):
-    """Latest landing that still reaches the door by goal (one TfL call, queue re-estimated once)."""
+    """Latest landing that still reaches the door by goal (one TfL call, minute search with changing queues)."""
     access = "noSolidStairs,noEscalators" if step_free else None
     try:
         res, _, _ = journey_resolved(station_origin(airport, terminal), destination, date=goal.strftime("%Y%m%d"),
                           time_hhmm=goal.strftime("%H%M"), time_is="Arriving", accessibility=access)
-        j = max(res["journeys"], key=lambda j: j["startDateTime"])
-    except Exception:
+        must_be_at_station = max(_dt(j["legs"][0]["departureTime"]) for j in res["journeys"]
+                                 if j.get("legs") and _dt(j["arrivalDateTime"]) <= goal)
+    except (KeyError, ValueError, tfl.TfLError):
         return None
-    legs = j["legs"]
-    first = legs[1] if legs[0]["mode"]["id"] == "walking" and legs[0]["duration"] <= WALK_LEG_IGNORE_MIN else legs[0]
-    must_be_at_station = _dt(first["departureTime"])
-    guess = landing
-    for _ in range(2):                                    # airside time depends on the queue at that hour
-        ready, _, _ = airside(airport, terminal, guess, passport, bags, queue_min, own_queue_pax)
-        guess = must_be_at_station - (ready - guess)
-    return guess.strftime("%H:%M")
+    # Include station access walks. A two-step fixed point can miss queue peaks.
+    guess = must_be_at_station.replace(second=0, microsecond=0)
+    for _ in range(1440):
+        try:
+            ready, _, _ = airside(airport, terminal, guess, passport, bags, queue_min, own_queue_pax)
+        except ValueError:
+            return None
+        if ready <= must_be_at_station:
+            return guess
+        guess -= timedelta(minutes=1)
+    return None
 
 
 # ---------------------------------------------------------------- text

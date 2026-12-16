@@ -20,6 +20,8 @@ Every call goes through:
   3. one retry with back-off on 429 / 5xx
 """
 import hashlib
+import tempfile
+import threading
 import json
 import os
 import time
@@ -59,7 +61,15 @@ _key_index = 0
 _calls = deque()                       # times of recent requests
 
 
+_rate_lock = threading.Lock()
+
+
 def _wait_for_slot():
+    with _rate_lock:
+        _reserve()
+
+
+def _reserve():
     """Sliding 60-second window: wait until a request is allowed."""
     while True:
         now = time.monotonic()
@@ -84,7 +94,10 @@ def _request(url, params):
         if KEYS:
             send["app_key"] = KEYS[_key_index]
         _wait_for_slot()
-        r = requests.get(url, params=send, timeout=TIMEOUT_S)
+        try:
+            r = requests.get(url, params=send, timeout=TIMEOUT_S)
+        except requests.RequestException:
+            raise TfLError(503, "Transport unavailable", "TfL") from None
         if r.status_code in (401, 403) and _key_index + 1 < len(KEYS):
             _key_index += 1
             continue
@@ -100,14 +113,20 @@ def get(path, params=None, kind="journey"):
     params = {k: v for k, v in (params or {}).items() if v not in (None, "", [])}
     cache = _cache_path(BASE + path, params, ".json")
     if cache.exists() and time.time() - cache.stat().st_mtime < TTL[kind]:
-        return json.loads(cache.read_text())
+        try:
+            return json.loads(cache.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            pass
     r = _request(BASE + path, params)
     # 300 = Journey Planner could not match a place name; the body lists the options
     if r.status_code not in (200, 300):
         raise TfLError(r.status_code, r.text[:300], path)
     data = r.json()
     CACHE_DIR.mkdir(exist_ok=True)
-    cache.write_text(json.dumps(data))
+    # Concurrent flight comparisons may request the same journey.
+    with tempfile.NamedTemporaryFile(dir=CACHE_DIR, delete=False, mode="w", encoding="utf-8") as tmp:
+        json.dump(data, tmp)
+    os.replace(tmp.name, cache)
     return data
 
 
