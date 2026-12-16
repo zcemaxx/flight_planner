@@ -23,8 +23,11 @@ jobs:
           from urllib.parse import urlencode
 
           token = os.environ.get("FR24_API_TOKEN", "").strip()
-          if not token:
-              raise SystemExit("Missing Actions secret FR24_API_TOKEN")
+          token = token.strip("\"'").strip()
+          if token.lower().startswith("bearer "):
+              token = token[7:].strip()
+          if not token or any(c.isspace() for c in token):
+              raise SystemExit("Missing or malformed Actions secret FR24_API_TOKEN")
           # The key selects sandbox mode. Sandbox ignores query filters.
           end = datetime.now(timezone.utc) - timedelta(minutes=5)
           params = urlencode({
@@ -35,13 +38,21 @@ jobs:
           url = "https://fr24api.flightradar24.com/api/flight-summary/full?" + params
           req = urllib.request.Request(url, headers={
               "Authorization": "Bearer " + token, "Accept-Version": "v1",
-              "Accept": "application/json"
+              "Accept": "application/json", "User-Agent": "flight-planner/1.0 (GitHub Actions)"
           })
           try:
               with urllib.request.urlopen(req, timeout=45) as response:
                   rows = json.load(response)["data"]
           except urllib.error.HTTPError as error:
-              raise SystemExit(f"FR24 returned HTTP {error.code}") from None
+              body = error.read(8192).lower()
+              reason = "Check FR24 key and Flight Summary Full access"
+              for marker, label in [(b"invalid token", "Invalid token"), (b"expired", "Token expired"),
+                                    (b"subscription", "Check endpoint subscription"), (b"cloudflare", "Provider edge denial"),
+                                    (b"sandbox", "Sandbox access denied"), (b"<html", "HTML denial from gateway")]:
+                  if marker in body:
+                      reason = label
+                      break
+              raise SystemExit(f"::error::FR24 HTTP {error.code}. {reason}") from None
           if not isinstance(rows, list) or not rows or not all(
               isinstance(row, dict) and row.get("fr24_id") for row in rows
           ):
