@@ -39,7 +39,7 @@ jobs:
           if not token or not 2 <= (today-day).days <= 28:
               raise SystemExit('Check token or date (2 to 28 days ago)')
           hubs = 'HKG SIN DXB DOH LHR CDG'.split()
-          airports = json.load(open('codes.json'))
+          with open('codes.json') as f: airports = json.load(f)
           airports.update({v['iata']:v for v in list(airports.values()) if v.get('iata')})
           assert all(h in airports for h in hubs)
           def lookup(r,*fields):
@@ -55,18 +55,18 @@ jobs:
                   return None
           def stamp(second):
               return (datetime.combine(day,datetime.min.time())+timedelta(seconds=second)).isoformat()
-          calls = total = covered = 0
+          calls = total = covered = excluded = 0
           last = 0
           flights = {}
           missing = []
           def fetch(lo,hi):
-              global calls, total, last, covered
+              global calls, total, last, covered, excluded
               params = dict(airports=','.join('outbound:'+h for h in hubs), categories='P',limit=20,
                             flight_datetime_from=stamp(lo),flight_datetime_to=stamp(hi-1))
               req = Request('https://fr24api.flightradar24.com/api/flight-summary/light?'+urlencode(params), headers={
                   'Authorization':'Bearer '+token,'Accept-Version':'v1','Accept':'application/json','User-Agent':'flight-planner/1.0 (GitHub Actions)'})
               for attempt in range(3):
-                  if total+20>5000 or calls>=600: raise RuntimeError('Run limit')
+                  if total+20>4674 or calls>=600: raise RuntimeError('Run limit')
                   time.sleep(max(0,last+6.25-time.monotonic()))
                   last = time.monotonic()
                   calls += 1
@@ -83,7 +83,9 @@ jobs:
               for r in rows:
                   x = lookup(r,'orig_iata','origin_iata','orig_icao','origin_icao')
                   y = lookup(r,'dest_iata','destination_iata','dest_icao','destination_icao')
-                  if x not in hubs: raise RuntimeError('Unexpected outbound filter')
+                  if x not in hubs:
+                      excluded += 1
+                      continue
                   if not y or x==y: continue
                   actual = lookup(r,'dest_iata_actual','destination_iata_actual','dest_icao_actual','destination_icao_actual')
                   n = (r.get('flight') or '').strip().upper()
@@ -118,7 +120,7 @@ jobs:
               w.writerow([x,y,n,d.strftime('%H:%M') if d else '',a.strftime('%H:%M') if a else '',(a.date()-d.date()).days if a and d else '',1,d.date() if d else '','FR24_light_observed',meta.get('city'),meta.get('country'),meta.get('name'),status,utc(d),utc(a)])
           complete = [v for v in flights.values() if v[5]=='complete']
           with open(os.environ['GITHUB_STEP_SUMMARY'],'a') as report:
-              print(f'UTC first seen {day} · {covered}/86400 seconds checked · {calls} calls · {total} returned · {total*2} estimated record credits',file=report)
+              print(f'UTC first seen {day} · {covered}/86400 seconds checked · {calls} calls · {total} returned · {total*2} estimated record credits · {excluded} unexpected origins excluded',file=report)
               print(f'\n{len(flights)} unique observations including {len(complete)} complete, {len(set(v[:3] for v in complete))} distinct services, {len(set(v[:2] for v in complete))} directed routes, {len(set(v[1] for v in complete))} destinations, {len(set(v[1] for v in complete)|set(hubs))} airports including hubs.',file=report)
               print('\n|Hub|Observations|Complete|Destinations|\n|---|---:|---:|---:|',file=report)
               for h in hubs:
