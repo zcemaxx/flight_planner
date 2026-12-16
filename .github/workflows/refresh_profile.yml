@@ -15,9 +15,9 @@ jobs:
   refresh:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
 
@@ -27,7 +27,32 @@ jobs:
         env:
           OPENSKY_CLIENT_ID: ${{ secrets.OPENSKY_CLIENT_ID }}
           OPENSKY_CLIENT_SECRET: ${{ secrets.OPENSKY_CLIENT_SECRET }}
-        run: python air/opensky_profile.py
+        shell: python
+        run: |
+          import json, os, runpy, sys
+          import requests
+          for name, field in [('OPENSKY_CLIENT_ID','clientId'), ('OPENSKY_CLIENT_SECRET','clientSecret')]:
+              value = os.environ.get(name, '').strip()
+              if value.startswith('{'):
+                  try:
+                      value = json.loads(value).get(field, '')
+                  except ValueError:
+                      raise SystemExit(f'::error::Invalid JSON in {name}') from None
+              value = value.strip().strip("\"'").strip()
+              if not value or any(c.isspace() for c in value):
+                  raise SystemExit(f'::error::Check {name} in Actions secrets')
+              os.environ[name] = value
+          sys.path.insert(0, os.path.abspath('air'))
+          try:
+              runpy.run_path('air/opensky_profile.py', run_name='__main__')
+          except requests.HTTPError as exc:
+              response = exc.response
+              if response.status_code in (400,401,403) and response.url.endswith('/token'):
+                  reason = 'OAuth request rejected'
+                  if b'invalid_client' in response.content:
+                      reason = 'Invalid or disabled OAuth client'
+                  raise SystemExit(f'::error::OpenSky HTTP {response.status_code}. {reason}. Check the matching clientId and clientSecret from one active OpenSky API client.') from None
+              raise
 
       - name: Commit if changed
         run: |
