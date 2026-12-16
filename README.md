@@ -30,7 +30,7 @@ From a second terminal, `python test_connector.py` exercises the original five t
 ## Tools and data flow
 
 - `check_passport` uses a country table for indicative queue choice. Confirm eligibility, travel documents, age and biometric conditions independently.
-- `flight_info` and `find_flights` accept a list of scheduled_legs or use air/scheduled_flights.csv. When supplied, the list replaces the CSV for that search. Obtain both legs from a timetable before matching. Select hubs with via. A missing schedule returns a message to supply one. At most 20 London legs are evaluated.
+- flight_info looks up FR24 observations unless scheduled_legs are supplied. find_flights requires dated scheduled_legs for direct and connecting trips.
 - `compare_itineraries` takes up to 20 supplied schedules from one origin and currency. Include baggage in each fare. Supply local departure, London arrival, London deadline and any earliest departure limit as YYYY-MM-DD HH:MM. For a connection, supply hub, hub_arrival_local and hub_departure_local. A supplied connection_min must agree with those times. Supply a verified minimum for a connection. Missing minima and self-transfers require review. The cheapest eligible trip wins, with less excess waiting breaking ties. No live airline or OTA inventory is built in.
 - `plan_trip` handles a specific landing or a revised arrival. An HH:MM deadline stays on the landing day. Enter an explicit date for a next-day meeting. The latest landing uses the buffered deadline and searches back up to 24 hours from the last usable departure TfL returns. Confirm any ambiguous place match and check alternatives. Use an exact postcode if available.
 - `predict_pickup` uses the same border and baggage logic. Supply exit_walk_min for customs and travel to the meeting point. Without this input, only pre-exit readiness is reported. The tool does not dispatch a driver.
@@ -52,13 +52,9 @@ Example arguments for compare_itineraries, with illustrative times, price and a 
 
 ## Schedule input
 
-The included six legs cover three Malé to London itineraries from a previous Trip.com search for 19–20 December 2026. Verify current availability. For other routes and dates, pass scheduled_legs from a travel search or add dated rows to air/scheduled_flights.csv. The weekly job never replaces this timetable. There is no live airline feed or purchase API.
+Set FR24_API_TOKEN privately on the application host. GitHub Actions secrets are available only to the workflows that reference them. FR24_MODE defaults to sandbox and returns a sample count. Only set FR24_MODE=production with a production token and an access-controlled deployment. Calls consume credits. Flight Summary Full supplies past landings, filtered by destination-local arrival date. A lookup requests up to ten records in a four-day first-seen window. Coverage may be incomplete.
 
-Example find_flights call using the local snapshot:
-
-```json
-{"origin":"MLE","via":["Abu Dhabi"],"date":"2026-12-20","destination":"Tottenham Court Road Underground Station","arrive_by":"11:00","passport":"Indian","checked_bags":true}
-```
+Use dated scheduled_legs from tickets or airline timetables for future travel. The connector never infers a schedule from an observed landing.
 
 Each scheduled leg needs flight, origin and destination IATA codes, departure_local and arrival_local in airport time with full dates, and source. Terminal means arrival terminal and is required in London. Use YYYY-MM-DD HH:MM and include a numeric UTC offset in repeated hours. Callsign is optional for matching and needed in the archive for delay estimation. Include an explicit local departure date even for an overnight flight.
 
@@ -71,7 +67,7 @@ Both searches include 230–250 minutes. Pairing requires the same transfer airp
 
 ## Delay data
 
-The refresh job pairs OpenSky lastSeen arrival proxies with historical, dated timetable records by callsign and destination. It excludes ambiguous observations and uses a matching window from 120 minutes early to 720 minutes late. Preserve dated callsign rows covering the week being refreshed. Aggregates live in flight_days.csv and hub_arrivals.csv after refresh. There are no paired statistics in the original snapshot.
+The weekly OpenSky refresh continues to build passenger demand profiles. Without a dated schedule archive it cannot generate new matched delay statistics. The planner uses its configured delay allowance when no matched history is available.
 
 After matching, find_flights uses at least three matched arrivals for a median lateness estimate, floored at zero. This threshold is a modelling assumption. An inbound estimate can flag a tight transfer. The London stress test uses the larger of historical lateness and the requested delay margin, defaulting to 15 minutes when history is insufficient. Compare_itineraries uses its explicit delay margin. Neither tool reverse-engineers a timetable. The separate airport queue model retains its aggregate historical demand profile.
 
