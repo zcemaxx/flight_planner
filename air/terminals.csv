@@ -422,3 +422,4 @@ AUH,UBG,BS,US-Bangla Airlines,none,A,
 AUH,WZZ,W6,Wizz Air,none,A,
 AUH,FJL,9P,Fly Jinnah,none,A,Not in the AUH directory; seen landing at Abu Dhabi in OpenSky data
 AUH,CFG,DE,Condor,none,A,Not in the AUH directory; seen landing at Abu Dhabi in OpenSky data
+HKG,*,,All airlines,,T1,"All arrivals use T1; T2 opened in May 2026 for check-in only, its own concourse (T2C) is expected by the end of 2027"

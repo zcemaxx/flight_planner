@@ -11,6 +11,7 @@ KEYS = {
     'egate_countries': 'arrival_country passport_country',
     'flight_days': 'callsign airport',
     'hub_arrivals': 'callsign hub_icao',
+    'hub_departures': 'callsign hub_icao',
     'long_haul_flights': 'callsign destination_icao',
     'seats_by_aircraft': 'typecode',
     'seats_by_airline': 'airline_icao typecode',
@@ -31,9 +32,11 @@ def validate():
     for name, key in KEYS.items():
         directory = 'ground' if name == 'airport_walk_times' else 'air'
         path = ROOT / directory / (name + '.csv')
+        if name == 'hub_departures' and not path.exists():
+            continue                    # written by the next  opensky_profile.py  run
         frame = pd.read_csv(path, encoding='utf-8-sig', dtype=str, keep_default_na=False)
         require(not frame.duplicated(key.split()).any(), f'Duplicate key in {name}')
-        require(len(frame) or name == 'connecting_ratio', f'Empty {name}')
+        require(len(frame) or name in ('connecting_ratio', 'hub_departures'), f'Empty {name}')
         for col in ('desk_share', 'connect_share', 'departure_seen_share'):
             if col in frame:
                 vals = frame.loc[frame[col] != '', col].astype(float)

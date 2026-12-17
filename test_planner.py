@@ -117,12 +117,12 @@ class Planner(unittest.TestCase):
             return [dict(callsign=cs,estDepartureAirport="VRMM",firstSeen=epoch-3600,
                          lastSeen=epoch,icao24="123456") for cs in calls]
         with TemporaryDirectory() as folder:
-            names = ['PROFILE_CSV','SLOT_CSV','FLIGHT_DAYS_CSV','HUB_ARRIVALS_CSV','META_JSON']
+            names = ['PROFILE_CSV','SLOT_CSV','FLIGHT_DAYS_CSV','HUB_ARRIVALS_CSV','HUB_DEPARTURES_CSV','META_JSON']
             files = {k:str(Path(folder)/k) for k in names}
             with patch.multiple(op,**files), patch.object(op,'load_aircraft_types',return_value={}):
                 table,meta = op.build_profile(fetch=sample)
                 self.assertEqual(len(table),1008)
-                self.assertEqual(meta["hub_arrivals"]["flights"],3)
+                self.assertEqual(meta["hub_arrivals"]["flights"],len(op.HUBS))
                 self.assertTrue(all(Path(p).exists() for p in files.values()))
                 saved = {p:Path(p).read_bytes() for p in files.values()}
                 with self.assertRaises(ValueError):
