@@ -1,0 +1,287 @@
+# Upload only this file to .github/workflows/global-arrivals.yml on main.
+# Manual runs only. Use preview first, then live for one airport at a time.
+# Required Actions secret: FR24_API_TOKEN. Optional: ARRIVALS_PASSWORD (12+ characters).
+# Download the Actions artifact within 7 days. Extract the outer ZIP, then use
+# 7-Zip on arrivals.zip with ARRIVALS_PASSWORD or, if unset, the original FR24 token.
+# Never enter the password on a website or publish the extracted data.
+# The two CSVs are snapshots based on air/ at checkout. Only the selected hub is
+# refreshed. Merge that hub locally when combining several independent runs.
+# Unknown terminals, aircraft and desk shares are left blank. Times and weekdays
+# are observed local landings. No automatic repo commits or deployment.
+name: Global arrivals
+run-name: "Arrivals · ${{ inputs.airport }} · ${{ inputs.mode }}"
+on:
+  workflow_dispatch:
+    inputs:
+      airport:
+        description: One arrival airport (IATA or ICAO), e.g. HKG, SIN, BKK, KUL or PVG
+        type: string
+        required: true
+        default: HKG
+      start:
+        description: First local arrival date YYYY-MM-DD (blank starts nine days ago)
+        type: string
+        required: false
+      mode:
+        description: Preview is offline. Live uses FR24 credits.
+        type: choice
+        options: [preview, live]
+        default: preview
+        required: true
+      credits:
+        description: Estimated record credit ceiling for this run (200 to 20000)
+        type: number
+        default: 10000
+        required: true
+permissions:
+  contents: read
+concurrency:
+  group: fr24-pilot
+  cancel-in-progress: false
+jobs:
+  arrivals:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 175
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: air
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install airport metadata and AES ZIP support
+        run: python -m pip install --disable-pip-version-check airportsdata==20261207 pyzipper==0.3.6
+      - name: Validate data and build seven-day arrival profiles
+        shell: python
+        env:
+          HUB: ${{ inputs.airport }}
+          START_DATE: ${{ inputs.start }}
+          MODE: ${{ inputs.mode }}
+          CREDITS: ${{ inputs.credits }}
+          FR24_API_TOKEN: ${{ inputs.mode == 'live' && secrets.FR24_API_TOKEN || '' }}
+          ARCHIVE_PASSWORD: ${{ inputs.mode == 'live' && secrets.ARRIVALS_PASSWORD || '' }}
+        run: |
+          import csv, io, json, math, os, re, time
+          from collections import Counter, defaultdict
+          from datetime import date, datetime, timedelta, timezone
+          from pathlib import Path
+          from statistics import median
+          from urllib.error import HTTPError, URLError
+          from urllib.parse import urlencode
+          from urllib.request import Request, urlopen
+          from zoneinfo import ZoneInfo
+          import airportsdata, pyzipper
+          
+          UTC = timezone.utc
+          WEEK = 'Mon Tue Wed Thu Fri Sat Sun'.split()
+          DB = airportsdata.load()
+          BY_IATA = {v['iata']: v for v in DB.values() if v.get('iata')}
+          def airport(code):
+              return DB.get(code) or BY_IATA.get(code) or {}
+          
+          def read(name, required):
+              with Path('air', name+'.csv').open(encoding='utf-8-sig', newline='') as f:
+                  r = csv.DictReader(f)
+                  if not set(required.split()) <= set(r.fieldnames or []):
+                      raise ValueError('Unexpected columns in '+name)
+                  rows = list(r)
+                  if any(None in row for row in rows):
+                      raise ValueError('Malformed row in '+name)
+                  return r.fieldnames, rows
+          
+          def encode(fields, rows):
+              out = io.StringIO(newline='')
+              writer = csv.DictWriter(out, fields, extrasaction='ignore')
+              writer.writeheader()
+              writer.writerows(rows)
+              return out.getvalue().encode('utf-8-sig')
+          
+          def clock(values):
+              # Cut the clock in its largest empty interval before taking the median.
+              xs = sorted(v.hour*60+v.minute+v.second/60 for v in values)
+              gaps = [(b-a,b%1440) for a,b in zip(xs, xs[1:]+[xs[0]+1440])]
+              cut = max(gaps)[1]
+              minute = int(median([x+1440 if x<cut else x for x in xs])+0.5)%1440
+              return f'{minute//60:02d}:{minute%60:02d}'
+          
+          def distance(a,b):
+              if not a or not b: return ''
+              lat1,lon1,lat2,lon2 = map(math.radians,[a['lat'],a['lon'],b['lat'],b['lon']])
+              t = math.sin((lat1-lat2)/2)**2+math.cos(lat1)*math.cos(lat2)*math.sin((lon1-lon2)/2)**2
+              return round(12742*math.asin(math.sqrt(min(t,1))))
+          
+          def clean(value):
+              return re.sub(r'\s+','',str(value or '').upper())
+          
+          def flightkey(n):
+              return re.sub(r'^([A-Z0-9]{2})0+(?=\d)',r'\1',clean(n))
+          
+          def parse(value):
+              dt = datetime.fromisoformat(value.replace('Z','+00:00'))
+              return dt.replace(tzinfo=UTC) if not dt.tzinfo else dt.astimezone(UTC)
+          
+          def mode(xs):
+              return next(iter(dict(Counter(x for x in xs if x).most_common(1))),'')
+          
+          def main():
+              hub = airport(clean(os.environ['HUB']))
+              if not hub or not hub.get('iata'): raise ValueError('Unknown airport')
+              iata,icao,tz = hub['iata'],hub['icao'],ZoneInfo(hub['tz'])
+              today = datetime.now(tz).date()
+              first = date.fromisoformat(os.environ['START_DATE'].strip()) if os.environ['START_DATE'].strip() else today-timedelta(days=9)
+              end = first+timedelta(days=7)
+              if not 8 <= (today-first).days <= 27: raise ValueError('Choose a start 8 to 27 days ago')
+              cap = int(os.environ['CREDITS'])
+              if not 200<=cap<=20000: raise ValueError('Invalid budget')
+              # FR24 filters first_seen, which may precede the landing by many hours.
+              begin = int(datetime.combine(first,datetime.min.time(),tz).timestamp())-86400
+              stop = int(datetime.combine(end,datetime.min.time(),tz).timestamp())
+              lf,old = read('long_haul_flights','callsign flight_number origin_icao destination_icao typical_arrival_local flights_per_week')
+              hf,history = read('hub_arrivals','callsign origin_icao hub_icao landings days_seen typical_arrival_local')
+              _,term = read('terminals','airport airline_icao airline_iata terminal')
+              summary = Path(os.environ['GITHUB_STEP_SUMMARY'])
+              def report(line):
+                  with summary.open('a',encoding='utf8') as out: print(line+'\n',file=out)
+              report(f'### {iata} inbound passengers · {first} through {end-timedelta(days=1)} ({tz})')
+              report(f'Existing rows: {len(old)} flight profiles, {len(history)} hub profiles. Estimated record credit cap {cap}.')
+              if os.environ['MODE']=='preview':
+                  report('Preview only. No FR24 requests or files. Select live to collect.')
+                  return
+              token = os.environ.pop('FR24_API_TOKEN','').strip()
+              password = os.environ.pop('ARCHIVE_PASSWORD','').strip() or token
+              if os.environ['MODE']!='live' or not token: raise ValueError('Check FR24_API_TOKEN and mode')
+              if len(password)<12: raise ValueError('Use a longer archive password')
+              returned = calls = reserved = 0
+              last = -100
+              seen,groups,days,flags = set(),defaultdict(list),Counter(),Counter()
+              def stamp(ts): return datetime.fromtimestamp(ts,UTC).strftime('%Y-%m-%dT%H:%M:%S')
+              def request(lo,hi):
+                  nonlocal returned,calls,last,reserved
+                  params = dict(airports='inbound:'+iata,categories='P',limit=20,
+                                flight_datetime_from=stamp(lo),flight_datetime_to=stamp(hi-1))
+                  req = Request('https://fr24api.flightradar24.com/api/flight-summary/light?'+urlencode(params),
+                                headers={'Authorization':'Bearer '+token,'Accept-Version':'v1','Accept':'application/json',
+                                         'User-Agent':'flight-planner/1.0 (GitHub Actions)'})
+                  for attempt in range(3):
+                      if reserved+40>cap or calls>=1400: raise RuntimeError('Run limit reached. No weekly CSV published.')
+                      time.sleep(max(0,last+6.3-time.monotonic()))
+                      last = time.monotonic()
+                      calls += 1
+                      reserved += 40
+                      try:
+                          with urlopen(req,timeout=25) as reply: rows=json.load(reply)['data']
+                          if not isinstance(rows,list) or len(rows)>20: raise ValueError('Unexpected response size')
+                          returned += len(rows)
+                          reserved -= 40-max(1,2*len(rows))
+                          if calls%25==0: print(stamp(lo),calls,returned,'records',flush=True)
+                          return rows
+                      except (URLError,TimeoutError) as e:
+                          if isinstance(e,HTTPError) and e.code not in (429,500,502,503,504): raise
+                          if attempt==2: raise
+                          time.sleep(20*(attempt+1))
+          
+              def scan(lo,hi):
+                  rows=request(lo,hi)
+                  if len(rows)==20:
+                      if hi-lo<=1: raise RuntimeError('Unresolved one-second result limit')
+                      mid=(lo+hi)//2
+                      scan(lo,mid)
+                      scan(mid,hi)
+                      return
+                  for r in rows:
+                      def code(*keys):
+                          c=next((clean(r[k]) for k in keys if r.get(k)), '')
+                          return airport(c).get('icao',c)
+                      dest=code('dest_icao_actual','destination_icao_actual','dest_iata_actual','destination_iata_actual') or code('dest_icao','destination_icao','dest_iata','destination_iata')
+                      orig=code('orig_icao','origin_icao','orig_iata','origin_iata')
+                      if dest!=icao or orig==icao or not re.fullmatch('[A-Z0-9]{4}',orig):
+                          flags['other or unknown route']+=1
+                          continue
+                      try: landed=parse(r['datetime_landed']).astimezone(tz)
+                      except (KeyError,ValueError,AttributeError,TypeError):
+                          flags['missing landing']+=1
+                          continue
+                      if not first<=landed.date()<end: continue
+                      n=flightkey(r.get('flight'))
+                      cs=clean(r.get('callsign'))
+                      if not re.fullmatch('[A-Z0-9]{2,3}[0-9]{1,4}[A-Z]?',n):
+                          flags['missing flight number']+=1
+                          continue
+                      if not re.fullmatch('[A-Z0-9]{2,10}',cs): cs=''
+                      uid=r.get('fr24_id') or (orig,n,landed.timestamp())
+                      if uid in seen: continue
+                      seen.add(uid)
+                      typ=clean(r.get('type') or r.get('typecode'))
+                      op=clean(r.get('operating_as'))
+                      groups[orig,n].append((landed,cs,typ if re.fullmatch('[A-Z0-9]{2,5}',typ) else '',op if re.fullmatch('[A-Z]{3}',op) else ''))
+                      days[landed.date()]+=1
+          
+              try:
+                  for lo in range(begin,stop,1200): scan(lo,min(stop,lo+1200))
+              finally:
+                  report(f'{calls} calls · {returned} returned records including split windows · {2*returned} estimated result credits.')
+              report('Observed local landings: '+', '.join(f'{d} ({v})' for d,v in sorted(days.items())))
+              report('Excluded records: '+str(dict(flags)))
+              if len(days)!=7: raise RuntimeError('No valid landings for one or more dates. No export.')
+              def at_hub(r):
+                  return clean(r['destination_icao'])==icao
+              previous={(clean(r['origin_icao']),flightkey(r['flight_number'])):r for r in old if at_hub(r)}
+              prior={(clean(r['origin_icao']),clean(r['callsign'])):r for r in history if clean(r['hub_icao'])==icao}
+              flights=[r for r in old if not at_hub(r)]
+              arrivals=[r for r in history if clean(r['hub_icao'])!=icao]
+              if 'flight_number' not in hf: hf.append('flight_number')
+              types={}
+              if Path('air/seats_by_aircraft.csv').is_file():
+                  _,types_raw=read('seats_by_aircraft','typecode aircraft')
+                  types={clean(r['typecode']):r['aircraft'] for r in types_raw}
+              missing_terminal=0
+              for (origin,n),samples in sorted(groups.items()):
+                  p=previous.get((origin,n),{})
+                  times,signs,airframes,operators=zip(*samples)
+                  cs=mode(signs) or clean(p.get('callsign')) or n
+                  op=mode(operators) or p.get('airline_icao') or (cs[:3] if cs!=n and re.match('[A-Z]{3}',cs) else '')
+                  typ=mode(airframes) or p.get('typecode','')
+                  aircraft=types.get(typ) or (p.get('aircraft','') if typ==p.get('typecode') else '')
+                  possible={r['terminal'].strip() for r in term if clean(r['airport'])==iata and r['terminal'].strip()
+                            and (clean(r['airline_icao'])==op if op else clean(r['airline_iata'])==n[:2])}
+                  terminal=p.get('terminal','') or (next(iter(possible)) if len(possible)==1 else '')
+                  if not terminal: missing_terminal+=1
+                  typical=clock(times)
+                  weekdays=' '.join(WEEK[k] for k in sorted({x.weekday() for x in times}))
+                  row=dict(p)
+                  before=p.get('notes','').split(' [FR24 week ')[0]
+                  row.update(callsign=cs,flight_number=n,airline_icao=op,origin_icao=origin,destination_icao=icao,
+                             distance_km=distance(airport(origin),hub) or p.get('distance_km',''),typical_arrival_local=typical,
+                             terminal=terminal,aircraft=aircraft,typecode=typ,flights_per_week=len(times),
+                             source='FR24 Flight Summary Light',accessed=today.strftime('%Y/%m/%d'),
+                             notes=before+f' [FR24 week {first}, observed local landings]')
+                  flights.append(row)
+                  h=dict(prior.get((origin,cs),{}))
+                  if h.get('flight_number') and flightkey(h['flight_number'])!=n: h={}
+                  h.setdefault('delay_samples','0')
+                  h.update(callsign=cs,hub_icao=icao,origin_icao=origin,flight_number=n,landings=len(times),
+                           days_seen=weekdays,typical_arrival_local=typical)
+                  arrivals.append(h)
+              report(f'{len(seen)} landings · {len(groups)} services · {len(set(k[0] for k in groups))} origins · {missing_terminal} services without terminal.')
+              report(f'{len(set(previous)-set(groups))} previous service keys absent this week. Review before replacing the selected hub.')
+              with pyzipper.AESZipFile('arrivals.zip','w',compression=pyzipper.ZIP_DEFLATED,encryption=pyzipper.WZ_AES) as z:
+                  z.setpassword(password.encode())
+                  z.writestr('long_haul_flights.csv',encode(lf,flights))
+                  z.writestr('hub_arrivals.csv',encode(hf,arrivals))
+              with pyzipper.AESZipFile('arrivals.zip') as z:
+                  z.setpassword(password.encode())
+                  for name,expected in [('long_haul_flights',len(flights)),('hub_arrivals',len(arrivals))]:
+                      data=csv.DictReader(io.StringIO(z.read(name+'.csv').decode('utf-8-sig')))
+                      if sum(1 for _ in data)!=expected: raise RuntimeError('Export verification failed')
+          
+          main()
+      - name: Save encrypted CSVs
+        if: inputs.mode == 'live'
+        uses: actions/upload-artifact@v4
+        with:
+          name: global-arrivals-${{ github.run_id }}
+          path: arrivals.zip
+          if-no-files-found: error
+          retention-days: 7
