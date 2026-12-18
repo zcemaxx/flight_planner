@@ -11,6 +11,7 @@ The planner notebook only reads these files, so it never needs the OpenSky login
 OpenSky data is for non-commercial research and education. Raw downloads stay in
 opensky_cache/, which .gitignore keeps off GitHub.
 """
+import glob
 import json
 import re
 import statistics
@@ -57,7 +58,10 @@ HUBS = {"OMDB": "Asia/Dubai", "OTHH": "Asia/Qatar", "OMAA": "Asia/Dubai",       
         "VHHH": "Asia/Hong_Kong", "WSSS": "Asia/Singapore"}                         # Hong Kong, Singapore
 # Cargo airlines: no passengers to connect, so left out of the hub starter rows
 CARGO_AIRLINES = {"FDX", "UPS", "CKS", "GTI", "AHK", "DHX", "DHK", "HKC", "CSS", "CAO", "CKK", "CLX", "BOX",
-                  "ABW", "GEC", "MPH", "CTJ", "AIH", "NCA", "TAY", "ICV", "BCS"}
+                  "ABW", "GEC", "MPH", "CTJ", "AIH", "NCA", "TAY", "ICV", "BCS",
+                  # checked on flightradar24 (freighter aircraft): Skyway, RGA-Black Stone, My Indo, Asia Pacific,
+                  # Air Atlanta Europe, Terra Avia, SkyGuard
+                  "XKY", "RGM", "MYU", "MGE", "AAE", "TVR", "SGA"}
 # Cargo flight numbers at airlines that fly both (callsign digits), e.g. QTR8xxx, CPA0xx and CPA3xxx 747 freighters
 CARGO_FLIGHT_RANGES = {"QTR": [(8000, 8999)], "CPA": [(1, 99), (3000, 3999)], "CAL": [(5000, 6999)],
                        "EVA": [(6000, 6999)], "KAL": [(8000, 9999)], "UAE": [(9800, 9899)], "MAS": [(6000, 6999)],
@@ -73,7 +77,8 @@ FLIGHT_DAYS_CSV = os.path.join(BASE_DIR, "flight_days.csv")   # weekdays each lo
 HUB_ARRIVALS_CSV = os.path.join(BASE_DIR, "hub_arrivals.csv")  # flights landing at the hubs (output)
 HUB_DEPARTURES_CSV = os.path.join(BASE_DIR, "hub_departures.csv")  # flights leaving DEPARTURE_HUBS (output)
 # Hubs whose departures to every destination are downloaded too (second legs onward from the hub)
-DEPARTURE_HUBS = {"VHHH": "Asia/Hong_Kong", "WSSS": "Asia/Singapore"}
+DEPARTURE_HUBS = {"VHHH": "Asia/Hong_Kong", "WSSS": "Asia/Singapore",
+                  "OMDB": "Asia/Dubai", "OTHH": "Asia/Qatar", "OMAA": "Asia/Dubai"}
 
 # Origins whose passengers do not pass UK border control: UK (EG) and Ireland (EI, Common Travel Area)
 NO_BORDER_ORIGIN_PREFIXES = ("EG", "EI")
@@ -586,14 +591,18 @@ def write_flight_starter(min_per_week=3, min_km=0, hubs=False, save=True):
         a = read_table(SEATS_AIRCRAFT_CSV)
         type_names.update({k: v for k, v in zip(a.typecode.str.upper(), a.aircraft) if v})
     recs = []
+    bad_arr = set()
+    if hubs:
+        for icao in targets:
+            bad_arr |= mirror_records(icao)[0]
     for path in files:
         icao = os.path.basename(path).split("_")[1]
         ap = {v: k for k, v in AIRPORTS.items()}.get(icao, icao)
         with open(path) as f:
             for fl in json.load(f):
                 origin, cs = fl.get("estDepartureAirport") or "", (fl.get("callsign") or "").replace(" ", "").upper()
-                if not cs:
-                    continue
+                if not cs or (cs, fl.get("lastSeen")) in bad_arr:
+                    continue                           # empty callsign, or a departure OpenSky also logged as an arrival
                 t = datetime.fromtimestamp(fl["lastSeen"], timezone.utc).astimezone(targets[icao])
                 # every landing is kept, whatever origin OpenSky estimated (it is often missing or wrong)
                 recs.append({"airport": ap, "callsign": cs, "origin": origin, "arrival_icao": icao,
@@ -614,11 +623,16 @@ def write_flight_starter(min_per_week=3, min_km=0, hubs=False, save=True):
         if per_week < min_per_week:
             continue
         valid = g[g.valid]
+        if hubs:
+            # same-country flight (e.g. Abu Dhabi to Dubai) only if most landings came from that country;
+            # otherwise a few wrong guesses of a nearby airfield must not hide an international flight
+            home = valid.origin.str[:2] == ap[:2]
+            if home.sum() > len(g) / 2:
+                continue
+            valid = valid[~home]
         origin = valid.origin.mode().iloc[0] if len(valid) else ""
         if not hubs and origin.startswith(NO_BORDER_ORIGIN_PREFIXES):
             continue                                   # mostly a UK/Irish flight: no border control
-        if hubs and (origin == ap or origin[:2] == ap[:2]):
-            continue                                   # same-country flight (e.g. Abu Dhabi to Dubai)
         km = distance_km(origin, g.arrival_icao.iloc[0]) if origin else None
         if km is not None and km < min_km:
             continue
@@ -777,6 +791,64 @@ def is_passenger_flight(callsign, typecode=""):
     return bool(re.match(r"^[A-Z]{3}\d", callsign)) and not is_cargo(callsign) and typecode not in BIZJET_TYPES
 
 
+MIRROR_MIN = 40      # an 'arrival' and a 'departure' of one callsign this close together are one movement
+
+
+def mirror_records(hub):
+    """OpenSky sometimes logs one movement twice at a hub, once each way, from the cached files:
+    - a departure also saved as an arrival: the 'landing' is followed within MIRROR_MIN by the same
+      callsign taking off;
+    - an arrival also saved as a departure: the 'take-off' is followed within MIRROR_MIN by the same
+      callsign landing;
+    - a return flight still sending the inbound callsign: it leaves for (within 200 km of) the
+      airport the inbound flight came from.
+    Pairs are matched on the same day, then by usual time of day for days OpenSky caught only one record.
+    Returns (bad_arrivals, bad_departures) as sets of (callsign, lastSeen) and (callsign, firstSeen).
+    Through flights (e.g. QF1 Sydney-Singapore-London) land well before they leave and go on elsewhere."""
+    def load(kind):
+        out = {}
+        for path in glob.glob(os.path.join(CACHE_DIR, f"{kind}s_{hub}_*.json")):
+            with open(path) as f:
+                for x in json.load(f):
+                    cs = (x.get("callsign") or "").replace(" ", "").upper()
+                    if cs:
+                        out.setdefault(cs, []).append(x)
+        return out
+    arr, dep = load("arrival"), load("departure")
+    bad_arr, bad_dep = set(), set()
+    # a record from the hub back to the hub (e.g. a go-around) is junk on its own and must not judge other flights
+    for cs in list(arr):
+        loops = [a for a in arr[cs] if (a.get("estDepartureAirport") or "") == hub]
+        bad_arr |= {(cs, a.get("lastSeen")) for a in loops}
+        arr[cs] = [a for a in arr[cs] if a not in loops]
+    for cs in list(dep):
+        loops = [d for d in dep[cs] if (d.get("estArrivalAirport") or "") == hub]
+        bad_dep |= {(cs, d.get("firstSeen")) for d in loops}
+        dep[cs] = [d for d in dep[cs] if d not in loops]
+    for cs in {c for c in arr if arr[c]} & {c for c in dep if dep[c]}:
+        for a in arr[cs]:
+            for d in dep[cs]:
+                gap = (d.get("firstSeen") or 0) - (a.get("lastSeen") or 0)        # seconds from landing to take-off
+                if 0 <= gap <= MIRROR_MIN * 60:
+                    bad_arr.add((cs, a.get("lastSeen")))
+                elif -MIRROR_MIN * 60 <= gap < 0:
+                    bad_dep.add((cs, d.get("firstSeen")))
+                else:
+                    o, t = a.get("estDepartureAirport") or "", d.get("estArrivalAirport") or ""
+                    if 0 < gap <= 24 * 3600 and o in AIRPORT_DB and t in AIRPORT_DB and \
+                            (o == t or (distance_km(o, t) or 9999) <= 200):
+                        bad_dep.add((cs, d.get("firstSeen")))
+        # the same, by usual time of day, for days on which OpenSky caught only one of the two records
+        land = _usual_minute([int(a["lastSeen"] // 60 % 1440) for a in arr[cs] if a.get("lastSeen")])
+        off = _usual_minute([int(d["firstSeen"] // 60 % 1440) for d in dep[cs] if d.get("firstSeen")])
+        gap = (off - land + 720) % 1440 - 720                                  # minutes, -720..720
+        if 0 <= gap <= MIRROR_MIN:
+            bad_arr |= {(cs, a.get("lastSeen")) for a in arr[cs]}
+        elif -MIRROR_MIN <= gap < 0:
+            bad_dep |= {(cs, d.get("firstSeen")) for d in dep[cs]}
+    return bad_arr, bad_dep
+
+
 def write_hub_departures(days, fetch=fetch_departures, aircraft_types=None, save=True):
     """Every passenger flight leaving the DEPARTURE_HUBS in the cached days, to any destination:
     usual take-off time (hub local time), weekdays (hub local date), destination when OpenSky saw the
@@ -787,10 +859,11 @@ def write_hub_departures(days, fetch=fetch_departures, aircraft_types=None, save
     seen = {}
     for hub, tz_name in DEPARTURE_HUBS.items():
         tz = ZoneInfo(tz_name)
+        _, bad_dep = mirror_records(hub)
         for d in days:
             for x in fetch(hub, d):
                 cs = (x.get("callsign") or "").replace(" ", "").upper()
-                if not cs or not x.get("firstSeen"):
+                if not cs or not x.get("firstSeen") or (cs, x["firstSeen"]) in bad_dep:
                     continue
                 t = datetime.fromtimestamp(x["firstSeen"], tz)
                 seen.setdefault((cs, hub), []).append((t.strftime("%a"), t.hour * 60 + t.minute,

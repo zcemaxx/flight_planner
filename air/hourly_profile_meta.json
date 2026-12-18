@@ -1,8 +1,8 @@
 {
-  "generated_utc": "2026-12-17T08:53:13+00:00",
+  "generated_utc": "2026-12-18T07:13:29+00:00",
   "days": [
-    "2026-12-10",
-    "2026-12-16"
+    "2026-12-11",
+    "2026-12-17"
   ],
   "passengers_per_flight": "aircraft type from the OpenSky aircraft database, else long_haul_flights.csv; seats from seats_by_airline.csv (airline + type), else seats_by_aircraft.csv, else default seats",
   "default_seats": 150,
@@ -28,51 +28,52 @@
       "VHHH",
       "WSSS"
     ],
-    "flights": 2442,
-    "with_origin": 1576
+    "flights": 2422,
+    "with_origin": 1547
   },
   "hub_departures": {
     "hubs": [
       "VHHH",
-      "WSSS"
+      "WSSS",
+      "OMDB",
+      "OTHH",
+      "OMAA"
     ],
-    "flights": 1205,
-    "with_destination": 806
+    "flights": 2239,
+    "with_destination": 1422
   },
   "coverage": {
     "LGW": {
-      "arrivals": 2342,
+      "arrivals": 2351,
       "no_border_dropped": 386,
-      "unknown_origin": 198,
+      "unknown_origin": 203,
       "origin_sources": {
-        "OpenSky estimate": 0.779,
+        "OpenSky estimate": 0.776,
         "flight row": 0.126,
-        "unknown": 0.095
+        "unknown": 0.098
       },
-      "avg_pax_per_flight": 168.8,
+      "avg_pax_per_flight": 168.9,
       "seats_from_aircraft_type": 0.159,
       "seat_sources": {
-        "airline's own layout": 0.726,
+        "airline's own layout": 0.73,
         "typical for type": 0.159,
-        "default": 0.115
+        "default": 0.111
       },
       "type_sources": {
-        "aircraft database": 0.874,
-        "unknown": 0.11,
-        "flight row": 0.016
+        "aircraft database": 0.875,
+        "unknown": 0.107,
+        "flight row": 0.018
       },
       "types_to_add": {
         "A346": 2,
-        "LJ60": 1,
-        "C525": 1,
+        "B733": 2,
         "G2CA": 1,
         "GA6C": 1,
         "AS50": 1,
-        "C208": 1,
-        "B733": 1
+        "C208": 1
       },
-      "desk_share_of_entering": 0.245,
-      "international": 1956,
+      "desk_share_of_entering": 0.244,
+      "international": 1965,
       "unknown_terminal": 16,
       "unknown_share": 0.008,
       "airlines_to_add": {
@@ -80,33 +81,32 @@
         "MAC": 3,
         "USY": 2,
         "OMA": 2,
-        "IFA": 1,
-        "O77": 1,
+        "KLJ": 2,
         "CFE": 1,
         "MAM": 1,
         "ENU": 1,
-        "KLJ": 1
+        "TUI": 1
       }
     },
     "LHR": {
-      "arrivals": 4399,
-      "no_border_dropped": 578,
-      "unknown_origin": 102,
+      "arrivals": 4394,
+      "no_border_dropped": 570,
+      "unknown_origin": 101,
       "origin_sources": {
-        "OpenSky estimate": 0.564,
+        "OpenSky estimate": 0.565,
         "flight row": 0.41,
         "unknown": 0.026
       },
-      "avg_pax_per_flight": 203.5,
-      "seats_from_aircraft_type": 0.095,
+      "avg_pax_per_flight": 203.7,
+      "seats_from_aircraft_type": 0.096,
       "seat_sources": {
         "airline's own layout": 0.843,
-        "typical for type": 0.095,
-        "default": 0.062
+        "typical for type": 0.096,
+        "default": 0.061
       },
       "type_sources": {
-        "aircraft database": 0.909,
-        "unknown": 0.061,
+        "aircraft database": 0.91,
+        "unknown": 0.06,
         "flight row": 0.03
       },
       "types_to_add": {
@@ -114,12 +114,12 @@
         "GL5T": 1
       },
       "desk_share_of_entering": 0.301,
-      "international": 3821,
-      "unknown_terminal": 16,
+      "international": 3824,
+      "unknown_terminal": 17,
       "unknown_share": 0.004,
       "airlines_to_add": {
         "BCS": 12,
-        "XMS": 2,
+        "XMS": 3,
         "V8B": 1,
         "GVO": 1
       }
