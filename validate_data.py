@@ -36,6 +36,13 @@ def validate():
             continue                    # written by the next  opensky_profile.py  run
         frame = pd.read_csv(path, encoding='utf-8-sig', dtype=str, keep_default_na=False)
         require(not frame.duplicated(key.split()).any(), f'Duplicate key in {name}')
+        if name in ('long_haul_flights', 'hub_departures'):
+            # one row per leg: flight number + origin + destination (rows without a flight number use the callsign)
+            origin = frame['origin_icao'] if 'origin_icao' in frame else frame['hub_icao']
+            leg = pd.DataFrame({'flight': frame.flight_number.where(frame.flight_number != '', frame.callsign),
+                                'origin': origin, 'destination': frame.destination_icao})
+            require(not leg.duplicated().any(), f'Same flight, origin and destination twice in {name}: '
+                    + ', '.join(frame.loc[leg.duplicated(keep=False), 'callsign']))
         require(len(frame) or name in ('connecting_ratio', 'hub_departures'), f'Empty {name}')
         for col in ('desk_share', 'connect_share', 'departure_seen_share'):
             if col in frame:

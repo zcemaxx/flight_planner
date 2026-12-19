@@ -433,7 +433,7 @@ FDB7GE,FZ992,FDB,ULLI,OMDB,4301,7:47,T2,Boeing 737 MAX 8,B38M,,3,"OpenSky, fligh
 FDB648,FZ648,FDB,HAAB,OMDB,2519,2:10,T2,Boeing 737 MAX 8,B38M,,3,"OpenSky, flightradar24",2026/12/13,ADD-DXB; aircraft seen: B38M 3/3
 FDB606,FZ606,FDB,HAAB,OMDB,2519,20:56,T2,Boeing 737 MAX 8,B38M,,3,"OpenSky, flightradar24",2026/12/13,ADD-DXB; aircraft seen: B38M 3/3
 QTR16W,QR1424,QTR,DGAA,OTHH,5920,21:53,Main,Boeing 787-8,B788,,3,"OpenSky, flightradar24",2026/12/13,ACC-DOH; aircraft seen: B788 3/3
-QTR2H,QR677,QTR,VRMM,OTHH,3311,12:04,Main,Boeing 777-300ER,B77W,,3,OpenSky,2026/12/13,"MLE-DOH, two callsign share the same QR677 flight"
+QTR2H,QR677,QTR,VRMM,OTHH,3311,12:04,Main,Boeing 777-300ER,B77W,,6,OpenSky,2026/12/13,"MLE-DOH, two callsign share the same QR677 flight; also seen as callsign QTR2M"
 QTR26F,QR455,QTR,ORER,OTHH,1422,6:35,Main,Airbus A320,A320,,3,"OpenSky, flightradar24",2026/12/13,EBL-DOH; aircraft seen: A320 3/3
 PIA285,PK285,PIA,OPPS,OTHH,2149,12:23,Main,Airbus A320,A320,,3,"OpenSky, flightradar24",2026/12/13,PEW-DOH; aircraft seen: A320 3/3
 OMA661,WY661,OMA,OOMS,OTHH,700,20:26,Main,Boeing 737 MAX 8,B38M,,3,"OpenSky, flightradar24",2026/12/13,MCT-DOH; aircraft seen: B38M 1/3
@@ -449,7 +449,6 @@ FDB570,FZ570,FDB,VCBI,OMDB,3288,5:21,T2,Boeing 737-800,B738,,3,"OpenSky, flightr
 FDB4VD,FZ966,FDB,UUWW,OMDB,3680,7:03,T2,Boeing 737 MAX 8,B38M,,3,"OpenSky, flightradar24",2026/12/13,VKO-DXB; aircraft seen: B38M 3/3
 FDB4GT,FZ222,FDB,ORNI,OMDB,1305,19:19,T2,Boeing 737-800,B738,,3,"OpenSky, flightradar24",2026/12/13,"NJF-DXB; aircraft seen: B738 2/3, B38M 1/3"
 FDB3KJ,FZ1290,FDB,HKMO,OMDB,3675,22:20,T3,Boeing 737 MAX 8,B38M,,3,"OpenSky, flightradar24",2026/12/13,MBA-DXB; aircraft seen: B38M 1/3
-QTR2M,QR677,QTR,VRMM,OTHH,3311,12:09,Main,Boeing 777-300ER,B77W,,3,OpenSky,2026/12/13,"MLE-DOH, two callsign share the same QR677 flight"
 FDB302,FZ302,FDB,OAKB,OMDB,1686,14:23,T2,Boeing 737 MAX 8,B38M,,3,"OpenSky, flightradar24",2026/12/13,KBL-DXB; aircraft seen: B38M 3/3
 FDB2RK,FZ710,FDB,UBBB,OMDB,1762,17:02,T2,Boeing 737-800,B738,,3,"OpenSky, flightradar24",2026/12/13,GYD-DXB; aircraft seen: B738 3/3
 FDB2GT,FZ334,FDB,OPKC,OMDB,1188,11:36,T2,Boeing 737 MAX 8,B38M,,3,"OpenSky, flightradar24",2026/12/13,KHI-DXB; aircraft seen: B38M 3/3
@@ -468,8 +467,7 @@ FDB1134,FZ1134,FDB,VNKT,OMDB,2991,13:16,T3,Boeing 737 MAX 8,B38M,,3,"OpenSky, fl
 FDB1026,FZ1026,FDB,VRMM,OMDB,3041,17:09,T3,Boeing 737 MAX 8,B38M,,3,"OpenSky, flightradar24",2026/12/13,MLE-DXB; aircraft seen: B38M 1/3
 UAE706,EK706,UAE,FSIA,OMDB,3328,13:13,T3,Boeing 777-300ER,B77W,,3,"OpenSky, flightradar24",2026/12/13,SEZ-DXB; aircraft seen: B77W 3/3
 SVA598,SV598,SVA,OEJN,OMDB,1699,2:17,T1,Airbus A321neo,A21N,,3,"OpenSky, flightradar24",2026/12/13,"JED-DXB; aircraft seen: A21N 2/3, A320 1/3"
-QTR99F,QR501,QTR,VOHS,OTHH,2913,5:26,Main,Boeing 787-8,B788,,2,OpenSky,2026/12/14,HYD-DOH; aircraft seen: B788 2/2
-QTR4R,QR501,QTR,VOHS,OTHH,2913,5:24,Main,Boeing 787-8,B788,,3,"OpenSky, flightradar24",2026/12/13,HYD-DOH; aircraft seen: B788 3/3
+QTR4R,QR501,QTR,VOHS,OTHH,2913,5:24,Main,Boeing 787-8,B788,,5,"OpenSky, flightradar24",2026/12/13,HYD-DOH; aircraft seen: B788 3/3; also seen as callsign QTR99F
 QTR4P,QR459,QTR,ORBI,OTHH,1141,6:32,Main,Airbus A320,A320,,3,"OpenSky, flightradar24",2026/12/13,BGW-DOH; aircraft seen: A320 3/3
 AXB837,IX837,AXB,VOML,OMDB,2460,8:16,T2,Boeing 737 MAX 8,B38M,,3,"OpenSky, flightradar24",2026/12/13,IXE-DXB; aircraft seen: B38M 3/3
 AXB391,IX391,AXB,VOCL,OMDB,2675,16:25,T2,Boeing 737-800,B738,,3,"OpenSky, flightradar24",2026/12/13,"CCJ-DXB; aircraft seen: B738 2/3, B38M 1/3"
@@ -492,7 +490,6 @@ ETD6QA,EY295,ETD,OPKC,OMAA,1265,22:32,A,Airbus A320,A320,,3,"OpenSky, flightrada
 UAE305,EK305,UAE,ZSPD,OMDB,6448,11:48,T3,Boeing 777-300ER,B77W,,3,"OpenSky, web (trip.com, ixigo)",2026/12/13,PVG-DXB; aircraft seen: B77W 3/3
 UAE4N,EK722,UAE,HKJK,OMDB,3559,4:13,T3,Boeing 777-300ER,B77W,,3,"OpenSky, flightradar24",2026/12/13,NBO-DXB; aircraft seen: B77W 3/3; OpenSky origins: KE-6029 3
 ADY023,3L23,ADY,OKKK,OMAA,850,21:10,A,Airbus A320,A320,,3,"OpenSky, flightradar24",2026/12/13,KWI-AUH; aircraft seen: A320 3/3
-ETD4XZ,EY693,ETD,OOMS,OMAA,381,12:43,A,Airbus A320,A320,,3,"OpenSky, flightradar24",2026/12/13,"MCT-AUH; aircraft seen: A320 1/3, A321 1/3"
 QTR971,QR971,QTR,VVTS,OTHH,5995,23:29,Main,Boeing 777-300ER,B77W,,3,"OpenSky, flightradar24",2026/12/13,SGN-DOH; aircraft seen: B77W 3/3
 ADY731,3L731,ADY,UBBB,OMAA,1834,18:29,A,Airbus A320,A320,,3,"OpenSky, flightradar24",2026/12/13,GYD-AUH; aircraft seen: A320 3/3
 ETD311,EY311,ETD,OAKB,OMAA,1801,22:06,A,Airbus A320,A320,,3,"OpenSky, flightradar24",2026/12/13,KBL-AUH; aircraft seen: A320 2/3
@@ -528,9 +525,8 @@ ETD2NL,EY461,ETD,YMML,OMAA,11652,1:50,A,Boeing 787-9,B789,,4,"OpenSky, flightrad
 UAE67M,EK409,UAE,YMML,OMDB,11645,13:06,T3,Airbus A380,A388,,7,"OpenSky, flightradar24",2026/12/13,MEL-DXB; aircraft seen: A388 7/7
 UAE43P,EK407,UAE,YMML,OMDB,11645,5:26,T3,Airbus A380,A388,,7,"OpenSky, flightradar24",2026/12/13,MEL-DXB; aircraft seen: A388 7/7
 UAE5WR,EK236,UAE,KORD,OMDB,11641,18:27,T3,Boeing 777-300ER,B77W,,3,"OpenSky, flightradar24",2026/12/13,ORD-DXB; aircraft seen: B77W 3/3
-QTR87Q,QR726,QTR,KORD,OTHH,11460,17:06,Main,Boeing 777-300ER,B77W,,4,OpenSky,2026/12/13,ORD-DOH; aircraft seen: B77W 4/4
+QTR87Q,QR726,QTR,KORD,OTHH,11460,17:06,Main,Boeing 777-300ER,B77W,,6,OpenSky,2026/12/13,ORD-DOH; aircraft seen: B77W 4/4; also seen as callsign QTR84C
 UAE232,EK232,UAE,KIAD,OMDB,11355,8:22,T3,Boeing 777-300ER,B77W,,4,OpenSky,2026/12/13,IAD-DXB; aircraft seen: B77W 4/4
-QTR84C,QR726,QTR,KORD,OTHH,11460,16:49,Main,Boeing 777-300ER,B77W,,2,"OpenSky, flightradar24",2026/12/14,ORD-DOH; aircraft seen: B77W 2/2; some days from AMS
 QTR1F,QR915,QTR,YPAD,OTHH,11320,3:57,Main,Airbus A350-900,A359,,6,"OpenSky, flightradar24",2026/12/13,ADL-DOH; aircraft seen: A359 5/6
 QTR65R,QR708,QTR,KIAD,OTHH,11129,16:20,Main,Boeing 777-300ER,B77W,,7,"OpenSky, flightradar24",2026/12/13,IAD-DOH; aircraft seen: B77W 7/7
 UAE242,EK242,UAE,CYYZ,OMDB,11082,11:07,T3,Airbus A380,A388,,7,OpenSky,2026/12/13,"YYZ-DXB; aircraft seen: A388 6/7, A380 1/7"
@@ -544,8 +540,7 @@ QTR17E,QR702,QTR,KJFK,OTHH,10771,16:56,Main,Boeing 777-300ER,B77W,,6,"OpenSky, f
 QTR30J,QR704,QTR,KJFK,OTHH,10771,6:49,Main,Boeing 777-300ER,B77W,,6,"OpenSky, flightradar24",2026/12/13,JFK-DOH; aircraft seen: B77W 6/6
 UAE2LK,EK244,UAE,CYUL,OMDB,10620,7:18,T3,Airbus A350-900,A359,,7,"OpenSky, flightradar24",2026/12/13,YUL-DXB
 QTR71J,QR744,QTR,KBOS,OTHH,10471,16:40,Main,Airbus A350-900,A359,,4,"OpenSky, flightradar24",2026/12/13,BOS-DOH; aircraft seen: A359 4/4
-QTR53W,QR764,QTR,CYUL,OTHH,10408,16:51,Main,Airbus A350-1000,A35K,,4,OpenSky,2026/12/13,YUL-DOH
-QTR68W,QR764,QTR,CYUL,OTHH,10408,16:23,Main,Airbus A350-1000,A35K,,3,"OpenSky, flightradar24",2026/12/13,YUL-DOH
+QTR53W,QR764,QTR,CYUL,OTHH,10408,16:51,Main,Airbus A350-1000,A35K,,7,OpenSky,2026/12/13,YUL-DOH; also seen as callsign QTR68W
 QTR7C,QR901,QTR,YPPH,OTHH,9328,4:48,Main,Boeing 777-300ER,B77W,,6,"OpenSky, flightradar24",2026/12/13,PER-DOH; aircraft seen: B77W 6/6
 UAE6AU,EK421,UAE,YPPH,OMDB,9042,5:36,T3,Airbus A380,A388,,6,"OpenSky, flightradar24",2026/12/13,PER-DXB; aircraft seen: A388 6/6
 QTR807,QR807,QTR,RJAA,OTHH,8298,4:21,Main,Boeing 777-300ER,B77W,,5,OpenSky,2026/12/13,"NRT-DOH; aircraft seen: B77W 5/5; OpenSky origins: RJAA 4, none 1"
@@ -567,7 +562,7 @@ ETD447,EY447,ETD,RPLL,OMAA,6984,10:57,A,Boeing 787-9,B789,,4,OpenSky,2026/12/13,
 UAE337,EK337,UAE,RPLL,OMDB,6906,13:07,T3,Boeing 777-300ER,B77W,,3,OpenSky,2026/12/13,MNL-DXB; aircraft seen: B77W 3/3
 UAE335,EK335,UAE,RPLL,OMDB,6906,4:45,T3,Boeing 777-300ER,B77W,,3,OpenSky,2026/12/13,MNL-DXB; aircraft seen: B77W 3/3
 PAL658,PR658,PAL,RPLL,OMDB,6906,18:53,T1,Airbus A330-300,A333,,3,OpenSky,2026/12/13,MNL-DXB; aircraft seen: A333 3/3
-ALK217,UL217,ALK,VCBI,OTHH,3611,21:19,Main,Airbus A321neo,A21N,,6,OpenSky,2026/12/14,"CMB-DOH; aircraft seen: A21N 4/6, A20N 2/6; origin was CGK from one OpenSky sighting; UL217 is CMB-DOH"
+ALK217,UL217,ALK,VCBI,OTHH,3611,21:19,Main,Airbus A321neo,A21N,,7,OpenSky,2026/12/14,"CMB-DOH; aircraft seen: A21N 4/6, A20N 2/6; origin was CGK from one OpenSky sighting; UL217 is CMB-DOH; also seen as callsign ALK407"
 QTR959,QR959,QTR,WIII,OTHH,6893,13:10,Main,Airbus A350-900,A359,,6,OpenSky,2026/12/13,CGK-DOH; aircraft seen: A359 6/6
 QTR955,QR955,QTR,WIII,OTHH,6893,4:41,Main,Airbus A350-900,A359,,5,OpenSky,2026/12/13,CGK-DOH; aircraft seen: A359 5/5
 ETD823,EY823,ETD,RKSI,OMAA,6837,23:01,A,Airbus A350-1000,A35K,,4,OpenSky,2026/12/13,ICN-AUH; aircraft seen: A35K 1/4
@@ -608,7 +603,6 @@ UAE355,EK355,UAE,WSSS,OMDB,5847,0:43,T3,Airbus A380,A388,,6,OpenSky,2026/12/13,S
 UAE353,EK353,UAE,WSSS,OMDB,5847,3:59,T3,Airbus A380,A388,,6,OpenSky,2026/12/13,SIN-DXB; aircraft seen: A388 6/6
 UAE315,EK315,UAE,WSSS,OMDB,5847,13:52,T3,Boeing 777-300ER,B77W,,4,OpenSky,2026/12/13,SIN-DXB; aircraft seen: B77W 4/4
 UAE349,EK349,UAE,WSSS,OMDB,5847,5:59,T3,Boeing 777-300ER,B77W,,3,OpenSky,2026/12/13,SIN-DXB; aircraft seen: B77W 3/3
-IGO1340,6E1453,IGO,VABB,OMDB,1930,17:16,T1,Airbus A321neo,A21N,,3,OpenSky,2026/12/13,BOM-DXB; callsign IGO1340 because the aircraft comes in as 6E1340 from SIN-BOM; OpenSky missed the BOM connecting airport
 UAE309,EK309,UAE,ZBAA,OMDB,5845,11:38,T3,Boeing 777-300ER,B77W,,4,OpenSky,2026/12/13,"PEK-DXB; aircraft seen: B77W 4/4; OpenSky origins: ZBAA 2, CN-0284 1, none 1"
 UAE9H,EK28,UAE,EGPF,OMDB,5841,0:39,T3,Airbus A380,A388,,7,"OpenSky, flightradar24",2026/12/13,GLA-DXB; aircraft seen: A388 7/7
 UAE363,EK363,UAE,ZGGG,OMDB,5827,4:48,T3,Airbus A380,A388,,7,OpenSky,2026/12/13,"CAN-DXB; aircraft seen: A388 7/7; OpenSky origins: ZGGG 5, OMDB 2"
@@ -657,8 +651,7 @@ QTR70U,QR28,QTR,EGCC,OTHH,5411,0:46,Main,Airbus A350-1000,A35K,,7,"OpenSky, flig
 QTR1T,QR34,QTR,EGBB,OTHH,5354,12:03,Main,Boeing 787-8,B788,,4,"OpenSky, flightradar24",2026/12/13,BHX-DOH; aircraft seen: B788 4/4
 QTR60F,QR150,QTR,LEMD,OTHH,5332,23:30,Main,Boeing 787-9,B789,,5,"OpenSky, flightradar24",2026/12/13,"MAD-DOH; aircraft seen: B789 2/5, B77W 1/5"
 QTR152,QR152,QTR,LEMD,OTHH,5332,6:32,Main,Boeing 787-9,B789,,4,OpenSky,2026/12/13,MAD-DOH; aircraft seen: B789 3/4
-QTR10H,QR148,QTR,LEMD,OTHH,5332,16:41,Main,Boeing 787-9,B789,,4,OpenSky,2026/12/13,MAD-DOH; two callsign share the same QR148 flight
-QTR90X,QR148,QTR,LEMD,OTHH,5332,16:57,Main,Boeing 787-9,B789,,3,"OpenSky, flightradar24",2026/12/13,MAD-DOH; two callsign share the same QR148 flight
+QTR10H,QR148,QTR,LEMD,OTHH,5332,16:41,Main,Boeing 787-9,B789,,7,OpenSky,2026/12/13,MAD-DOH; two callsign share the same QR148 flight; also seen as callsign QTR90X
 QTR835,QR835,QTR,VTBS,OTHH,5279,22:39,Main,Airbus A380,A388,,7,OpenSky,2026/12/13,BKK-DOH; aircraft seen: A388 7/7
 QTR837,QR837,QTR,VTBS,OTHH,5279,5:27,Main,Airbus A380,A388,,7,OpenSky,2026/12/13,BKK-DOH; aircraft seen: A388 7/7
 QTR839,QR839,QTR,VTBS,OTHH,5279,12:49,Main,Boeing 787-9,B789,,7,OpenSky,2026/12/13,BKK-DOH; aircraft seen: B789 7/7
@@ -675,12 +668,11 @@ QTR76H,QR8,QTR,EGLL,OTHH,5243,0:18,Main,Boeing 777-300ER,B77W,,6,"OpenSky, fligh
 QTR25B,QR16,QTR,EGLL,OTHH,5243,6:44,Main,Airbus A350-900,A359,,6,OpenSky,2026/12/13,"LHR-DOH; aircraft seen: A359 5/6, B77W 1/6"
 QTR41L,QR6,QTR,EGLL,OTHH,5243,17:24,Main,Airbus A350-1000,A35K,,5,"OpenSky, flightradar24",2026/12/13,LHR-DOH; aircraft seen: A35K 4/5
 QTR108,QR108,QTR,EGLL,OTHH,5243,1:08,Main,Airbus A350-1000,A35K,,3,OpenSky,2026/12/13,"LHR-DOH; aircraft seen: A35K 2/3, B77W 1/3"
-QTR66H,QR106,QTR,EGLL,OTHH,5243,5:27,Main,Boeing 777-300ER,B77W,,3,OpenSky,2026/12/13,"LHR-DOH; aircraft seen: B77W 2/3, A35K 1/3; two callsign share the same QR106 flight"
+QTR66H,QR106,QTR,EGLL,OTHH,5243,5:27,Main,Boeing 777-300ER,B77W,,5,OpenSky,2026/12/13,"LHR-DOH; aircraft seen: B77W 2/3, A35K 1/3; two callsign share the same QR106 flight; also seen as callsign QTR64C"
 UAE25K,EK72,UAE,LFPG,OMDB,5239,19:48,T3,Airbus A380,A388,,7,"OpenSky, flightradar24",2026/12/13,CDG-DXB; aircraft seen: A388 7/7
 UAE93P,EK76,UAE,LFPG,OMDB,5239,7:16,T3,Airbus A380,A388,,7,"OpenSky, flightradar24",2026/12/13,CDG-DXB; aircraft seen: A388 7/7
 UAE65W,EK74,UAE,LFPG,OMDB,5239,23:43,T3,Airbus A380,A388,,6,"OpenSky, flightradar24",2026/12/13,CDG-DXB; aircraft seen: A388 6/6
 QTR104,QR104,QTR,EGLL,OTHH,5243,18:27,Main,Boeing 777-300ER,B77W,,2,"OpenSky, flightradar24",2026/12/14,LHR-DOH; aircraft seen: B77W 1/2
-QTR64C,QR106,QTR,EGLL,OTHH,5243,5:17,Main,Boeing 777-300ER,B77W,,2,"OpenSky, flightradar24",2026/12/14,LHR-DOH; two callsign share the same QR106 flight
 QTR330,QR330,QTR,EGKK,OTHH,5216,17:42,Main,Boeing 787-9,B789,,7,OpenSky,2026/12/13,LGW-DOH; aircraft seen: B789 6/7
 ETD44,EY44,ETD,EHAM,OMAA,5192,19:13,A,Airbus A321neo,A21N,,4,OpenSky,2026/12/13,AMS-AUH
 UAE186,EK186,UAE,LEBL,OMDB,5176,0:37,T3,Airbus A380,A388,,7,OpenSky,2026/12/13,BCN-DXB; aircraft seen: A388 7/7
@@ -764,9 +756,8 @@ QTR41U,QR118,QTR,LIMC,OTHH,4424,5:44,Main,Airbus A350-900,A359,,3,"OpenSky, flig
 QTR80P,QR302,QTR,EFHK,OTHH,4398,23:12,Main,Boeing 787-8,B788,,3,"OpenSky, flightradar24",2026/12/13,HEL-DOH; aircraft seen: B788 3/3
 QTR7F,QR304,QTR,EFHK,OTHH,4398,16:56,Main,Boeing 787-8,B788,,3,"OpenSky, flightradar24",2026/12/13,HEL-DOH; aircraft seen: B788 3/3
 QTR5G,QR80,QTR,EDDB,OTHH,4384,16:35,Main,Boeing 787-9,B789,,6,"OpenSky, flightradar24",2026/12/13,BER-DOH; aircraft seen: B789 4/6
-QTR2X,QR84,QTR,EDDB,OTHH,4384,5:16,Main,Boeing 787-8,B788,,5,OpenSky,2026/12/13,BER-DOH; aircraft seen: B788 5/5
-QTR73F,QR82,QTR,EDDB,OTHH,4384,23:02,Main,Boeing 787-9,B789,,4,OpenSky,2026/12/13,BER-DOH; aircraft seen: B789 2/4
-QTR27B,QR82,QTR,EDDB,OTHH,4384,22:38,Main,Boeing 787-9,B789,,3,"OpenSky, flightradar24",2026/12/13,BER-DOH; aircraft seen: B789 3/3
+QTR2X,QR84,QTR,EDDB,OTHH,4384,5:16,Main,Boeing 787-8,B788,,7,OpenSky,2026/12/13,BER-DOH; aircraft seen: B788 5/5; also seen as callsign QTR43Y
+QTR73F,QR82,QTR,EDDB,OTHH,4384,23:02,Main,Boeing 787-9,B789,,7,OpenSky,2026/12/13,BER-DOH; aircraft seen: B789 2/4; also seen as callsign QTR27B
 UAE78L,EK98,UAE,LIRF,OMDB,4343,23:07,T3,Airbus A380,A388,,7,"OpenSky, flightradar24",2026/12/13,FCO-DXB; aircraft seen: A388 7/7
 UAE96,EK96,UAE,LIRF,OMDB,4343,5:04,T3,Boeing 777-300ER,B77W,,3,OpenSky,2026/12/13,FCO-DXB; aircraft seen: B77W 3/3
 ETD78G,EY86,ETD,LIRF,OMAA,4339,18:36,A,Boeing 787-10,B78X,,5,"OpenSky, flightradar24",2026/12/13,"FCO-AUH; aircraft seen: B78X 3/5, B789 2/5"
@@ -785,8 +776,7 @@ QTR15Y,QR116,QTR,LIRF,OTHH,4039,15:42,Main,Airbus A350-900,A359,,7,"OpenSky, fli
 QTR132,QR132,QTR,LIRF,OTHH,4039,22:13,Main,Airbus A350-900,A359,,4,OpenSky,2026/12/13,FCO-DOH; aircraft seen: A359 4/4
 FDB1406,FZ1406,FDB,LHBP,OMDB,4009,6:41,T3,Boeing 737 MAX 8,B38M,,3,OpenSky,2026/12/13,BUD-DXB; aircraft seen: B38M 3/3
 QTR64F,QR190,QTR,LOWW,OTHH,3970,15:59,Main,Airbus A320,A320,,7,"OpenSky, flightradar24",2026/12/13,"VIE-DOH; aircraft seen: A320 7/7; OpenSky origins: LOWW 6, none 1"
-QTR38H,QR184,QTR,LOWW,OTHH,3970,22:00,Main,Boeing 787-8,B788,,4,OpenSky,2026/12/13,VIE-DOH; two callsign share the same QR184 flight
-QTR25K,QR184,QTR,LOWW,OTHH,3970,22:03,Main,Boeing 787-8,B788,,3,"OpenSky, flightradar24",2026/12/13,VIE-DOH; two callsign share the same QR184 flight
+QTR38H,QR184,QTR,LOWW,OTHH,3970,22:00,Main,Boeing 787-8,B788,,7,OpenSky,2026/12/13,VIE-DOH; two callsign share the same QR184 flight; also seen as callsign QTR25K
 QTR264,QR264,QTR,EPWA,OTHH,3946,16:15,Main,Boeing 787-8,B788,,5,OpenSky,2026/12/13,WAW-DOH; aircraft seen: B788 5/5
 QTR260,QR260,QTR,EPWA,OTHH,3946,21:39,Main,Boeing 787-8,B788,,5,OpenSky,2026/12/13,WAW-DOH; aircraft seen: B788 5/5
 QTR3R,QR641,QTR,VGHS,OTHH,3912,14:08,Main,Boeing 777-300ER,B77W,,5,"OpenSky, flightradar24",2026/12/13,DAC-DOH; aircraft seen: B77W 5/5
@@ -917,15 +907,14 @@ IGO1407,6E1407,IGO,VOHS,OMAA,2593,22:39,A,Airbus A320neo,A20N,,2,"OpenSky, fligh
 IGO1497,6E1497,IGO,VOCB,OMAA,2794,14:50,A,Airbus A320neo,A20N,,2,"OpenSky, flightradar24",2026/12/14,"CJB-AUH; aircraft seen: A20N 1/2, A21N 1/2; OpenSky origins: none 2"
 QTR1390,QR1390,QTR,HRYR,OTHH,3810,22:21,Main,Airbus A320,A320,,2,"OpenSky, flightradar24",2026/12/14,KGL-DOH; aircraft seen: A320 2/2; OpenSky origins: none 2
 QTR1392,QR1392,QTR,HUEN,OTHH,3479,6:21,Main,Boeing 787-8,B788,,2,"OpenSky, flightradar24",2026/12/14,EBB-DOH; aircraft seen: B788 2/2; OpenSky origins: none 2
-QTR1434,QR1434,QTR,DNAA,OTHH,5018,21:35,Main,Boeing 787-8,B788,,2,"OpenSky, flightradar24",2026/12/14,ABV-DOH
+QTR1434,QR1434,QTR,DNAA,OTHH,5018,21:35,Main,Boeing 787-8,B788,,4,"OpenSky, flightradar24",2026/12/14,ABV-DOH; also seen as callsign QTR85Y
 ETD8AD,EY654,ETD,OKKK,OMAA,850,12:48,A,Airbus A320,A320,,2,"OpenSky, flightradar24",2026/12/14,"KWI-AUH; aircraft seen: A320 1/2, B789 1/2; OpenSky origins: none 2"
 KNE517,XY517,KNE,OEJN,OMAA,1614,16:15,A,Airbus A320neo,A20N,,2,"OpenSky, flightradar24",2026/12/14,JED-AUH; aircraft seen: A20N 2/2; OpenSky origins: none 2
 MSR914,MS914,MSR,HECA,OMAA,2378,15:17,A,Airbus A321neo,A21N,,2,"OpenSky, flightradar24",2026/12/14,"CAI-AUH; aircraft seen: A21N 1/2, B738 1/2; OpenSky origins: none 2"
 PIA217,PK217,PIA,OPPS,OMAA,1947,13:56,A,Airbus A320,A320,,2,"OpenSky, flightradar24",2026/12/14,PEW-AUH; aircraft seen: A320 2/2; OpenSky origins: none 2
 A6FTA,,A6F,,OMDB,,13:24,,,EC30,,2,OpenSky,2026/12/14,?-DXB; aircraft seen: EC30 2/2; OpenSky origins: AE-0003 2; not a scheduled airline flight (private or charter): origin left blank on purpose
 ABQ216,PA216,ABQ,OPIS,OMDB,1923,15:29,T1,Airbus A321neo,A21N,,2,"OpenSky, flightradar24",2026/12/14,ISB-DXB; aircraft seen: A21N 2/2; OpenSky origins: none 2
-QTR85Y,QR1434,QTR,DNAA,OTHH,5018,22:02,Main,Boeing 787-8,B788,,2,OpenSky,2026/12/14,ABV-DOH
-ETD693,EY693,ETD,OOMS,OMAA,381,13:00,A,Airbus A320,A320,,2,"OpenSky, flightradar24",2026/12/14,"MCT-AUH; aircraft seen: A320 1/2; OpenSky origins: none 1, OM-0004 1"
+ETD693,EY693,ETD,OOMS,OMAA,381,13:00,A,Airbus A320,A320,,5,"OpenSky, flightradar24",2026/12/14,"MCT-AUH; aircraft seen: A320 1/2; OpenSky origins: none 1, OM-0004 1; also seen as callsign ETD4XZ"
 ETD701,EY701,ETD,FSIA,OMAA,3238,12:02,A,Airbus A320,A320,,2,"OpenSky, flightradar24",2026/12/14,SEZ-AUH; aircraft seen: A320 2/2; OpenSky origins: none 2
 IGO1325,6E1325,IGO,VOKN,OTHH,2918,0:37,Main,Airbus A320neo,A20N,,2,"OpenSky, flightradar24",2026/12/14,CNN-DOH; aircraft seen: A20N 1/2; OpenSky origins: none 2
 KNE511,XY511,KNE,OEJN,OTHH,1331,18:04,Main,Airbus A320neo,A20N,,2,"OpenSky, flightradar24",2026/12/14,JED-DOH; aircraft seen: A20N 2/2; OpenSky origins: none 2
@@ -997,8 +986,7 @@ FDB550,FZ550,FDB,VCBI,OMDB,3288,22:13,T2,Boeing 737 MAX 8,B38M,,2,"OpenSky, flig
 FDB5JN,FZ42,FDB,OOMS,OMDB,348,14:07,T2,Boeing 737 MAX 8,B38M,,2,"OpenSky, flightradar24",2026/12/14,"MCT-DXB; aircraft seen: B38M 1/2; OpenSky origins: OM-0009 1, none 1"
 ETD1JJ,EY373,ETD,VRMM,OMAA,3025,0:46,A,Airbus A320,A320,,2,"OpenSky, flightradar24",2026/12/14,MLE-AUH; aircraft seen: A320 2/2; OpenSky origins: OOII 2
 ADY204,3L204,ADY,VOCL,OMAA,2690,22:45,A,Airbus A320,A320,,2,"OpenSky, flightradar24",2026/12/14,CCJ-AUH; aircraft seen: A320 2/2; OpenSky origins: none 2
-QTR57N,QR738,QTR,KSFO,OTHH,12995,17:54,Main,Airbus A350-1000,A35K,,2,"OpenSky, flightradar24",2026/12/14,SFO-DOH
-QTR73V,QR738,QTR,KSFO,OTHH,12995,18:16,Main,Airbus A350-1000,A35K,,2,OpenSky,2026/12/14,SFO-DOH
+QTR57N,QR738,QTR,KSFO,OTHH,12995,17:54,Main,Airbus A350-1000,A35K,,4,"OpenSky, flightradar24",2026/12/14,SFO-DOH; also seen as callsign QTR73V
 VOZ003,VA3,VOZ,YSSY,OTHH,12374,5:05,Main,Boeing 777-300ER,B77W,,3,"OpenSky, flightradar24",2026/12/14,SYD-DOH; aircraft seen: B77W 3/3
 VOZ015,VA15,VOZ,YBBN,OTHH,12329,22:30,Main,Boeing 777-300ER,B77W,,3,"OpenSky, flightradar24",2026/12/14,BNE-DOH; aircraft seen: B77W 3/3
 ETH507,ET507,ETH,SBGR,OMDB,12217,2:49,T1,Boeing 777-200LR,B77L,,2,"OpenSky, flightradar24",2026/12/14,GRU-DXB; aircraft seen: B77L 2/2; flightradar24 shows ET507 on another route: check
@@ -1059,7 +1047,6 @@ ETD81C,EY62,ETD,EGLL,OMAA,5517,19:43,A,Airbus A380,A388,,3,"OpenSky, flightradar
 ETD42B,EY68,ETD,EGLL,OMAA,5517,7:22,A,Airbus A380,A388,,2,"OpenSky, flightradar24",2026/12/14,LHR-AUH; aircraft seen: A388 2/2
 QTR036,QR36,QTR,EGBB,OTHH,5354,17:09,Main,Boeing 787-8,B788,,2,"OpenSky, flightradar24",2026/12/14,BHX-DOH; aircraft seen: B788 2/2
 QTR20X,QR8218,QTR,LEMD,OTHH,5332,3:45,Main,Boeing 777-200LR,B77L,,3,OpenSky,2026/12/14,MAD-DOH; sometimes from Oslo
-ALK407,UL217,ALK,VCBI,OTHH,3611,21:10,Main,Airbus A320neo,A20N,,2,"OpenSky, flightradar24",2026/12/14,CMB-DOH; aircraft seen: A20N 2/2; callsign ALK407 because the aircraft comes in as UL407 from BKK; OpenSky missed the CMB stop
 QTR827,QR827,QTR,VTBS,OTHH,5279,23:21,Main,Boeing 777-300ER,B77W,,2,"OpenSky, flightradar24",2026/12/14,BKK-DOH; aircraft seen: B77W 1/2
 QTR8375,QR8375,QTR,,OTHH,,2:50,Main,Boeing 777-200LR,B77L,,2,"OpenSky, flightradar24",2026/12/14,"?-DOH; aircraft seen: B77L 2/2; cargo flight, no passengers: origin left blank on purpose"
 AFR662,AF662,AFR,LFPG,OMDB,5239,22:58,T1,Boeing 777-300ER,B77W,,3,"OpenSky, flightradar24",2026/12/14,CDG-DXB; aircraft seen: B77W 3/3
@@ -1071,8 +1058,7 @@ UAE66V,EK184,UAE,EBBR,OMDB,5151,12:06,T3,Boeing 777-300ER,B77W,,2,"OpenSky, flig
 UAE395,EK395,UAE,VVNB,OMDB,5144,4:46,T3,Airbus A350-900,A359,,3,"OpenSky, flightradar24",2026/12/14,"HAN-DXB; OpenSky origins: none 2, VVNB 1"
 UAE49U,EK160,UAE,ENGM,OMDB,5137,0:26,T3,Airbus A350-900,A359,,3,"OpenSky, flightradar24",2026/12/14,OSL-DXB; aircraft seen: A359 3/3
 UAE5GU,EK56,UAE,EDDL,OMDB,5005,23:46,T3,Boeing 777-300ER,B77W,,2,"OpenSky, flightradar24",2026/12/14,DUS-DXB; aircraft seen: B77W 2/2
-QTR97C,QR180,QTR,ENGM,OTHH,4959,17:41,Main,Boeing 787-8,B788,,2,"OpenSky, flightradar24",2026/12/14,OSL-DOH
-QTR97H,QR180,QTR,ENGM,OTHH,4959,18:01,Main,Boeing 787-8,B788,,2,OpenSky,2026/12/14,OSL-DOH
+QTR97C,QR180,QTR,ENGM,OTHH,4959,17:41,Main,Boeing 787-8,B788,,4,"OpenSky, flightradar24",2026/12/14,OSL-DOH; also seen as callsign QTR97H
 QTR8220,QR8220,QTR,,OTHH,,22:43,Main,Boeing 777-200LR,B77L,,2,"OpenSky, flightradar24",2026/12/14,"?-DOH; aircraft seen: B77L 2/2; cargo flight, no passengers: origin left blank on purpose"
 QTR6U,QR8102,QTR,,OTHH,,0:08,Main,Boeing 777-200LR,B77L,,3,"OpenSky, flightradar24",2026/12/14,"?-DOH; aircraft seen: B77L 3/3; cargo flight, no passengers: origin left blank on purpose"
 QTR9X,QR8202,QTR,,OTHH,,19:29,Main,Boeing 777-200LR,B77L,,2,"OpenSky, flightradar24",2026/12/14,"?-DOH; aircraft seen: B77L 2/2; cargo flight, no passengers: origin left blank on purpose"
@@ -1099,7 +1085,6 @@ UAE136,EK136,UAE,LIPZ,OMDB,4430,23:38,T3,Boeing 777-300ER,B77W,,2,"OpenSky, flig
 ETD60K,EY740,ETD,DTTA,OMAA,4425,18:19,A,Airbus A321neo,A21N,,2,"OpenSky, flightradar24",2026/12/14,TUN-AUH
 QTR81X,QR8214,QTR,,OTHH,,15:15,Main,Boeing 777-200LR,B77L,,2,"OpenSky, flightradar24",2026/12/14,"?-DOH; aircraft seen: B77L 2/2; cargo flight, no passengers: origin left blank on purpose"
 QTR8254,QR8254,QTR,,OTHH,,8:44,Main,Boeing 777-200LR,B77L,,2,"OpenSky, flightradar24",2026/12/14,"?-DOH; aircraft seen: B77L 2/2; cargo flight, no passengers: origin left blank on purpose"
-QTR43Y,QR84,QTR,EDDB,OTHH,4384,4:53,Main,Boeing 787-8,B788,,3,"OpenSky, flightradar24",2026/12/14,BER-DOH; aircraft seen: B788 3/3
 ETD11Y,EY84,ETD,LIRF,OMAA,4339,6:43,A,Airbus A330-200,A332,,2,"OpenSky, flightradar24",2026/12/14,FCO-AUH
 FDB1442,FZ1442,FDB,EVRA,OMDB,4320,7:46,T3,Boeing 737 MAX 8,B38M,,2,"OpenSky, flightradar24",2026/12/14,RIX-DXB; aircraft seen: B38M 2/2
 ETD160,EY160,ETD,EPWA,OMAA,4191,18:16,A,Airbus A330-200,A332,,2,"OpenSky, flightradar24",2026/12/14,WAW-AUH; aircraft seen: A332 2/2
@@ -2086,7 +2071,7 @@ AIC909,AI909,AIC,VABB,OMDB,1926,11:45,T1,Boeing 787-8,B788,,3,,,"BOM-DXB; aircra
 UAE7Y,,UAE,VABB,OMDB,1926,23:37,T3,Boeing 777-300ER,B77W,,3,,,BOM-DXB; aircraft seen: B77W 5/5
 UAE503,EK503,UAE,VABB,OMDB,1926,21:10,T3,Airbus A350-900,A359,,3,,,BOM-DXB; aircraft seen: A359 2/4
 UAE33N,,UAE,VABB,OMDB,1926,12:13,T3,Boeing 777-300ER,B77W,,3,,,BOM-DXB; aircraft seen: B77W 5/5
-IGO1453,6E1453,IGO,VABB,OMDB,1926,17:05,T1,Airbus A321neo,A21N,,2,,,BOM-DXB; aircraft seen: A21N 2/3
+IGO1453,6E1453,IGO,VABB,OMDB,1926,17:05,T1,Airbus A321neo,A21N,,5,OpenSky,2026/12/13,BOM-DXB; aircraft seen: A21N 2/3; also seen as callsign IGO1340
 HKE261,UO261,HKE,ZBAD,VHHH,1926,5:48,T1,Airbus A321,A321,,2,,,"PKX-HKG; aircraft seen: A321 1/2, A21N 1/2; OpenSky origins: CN-0445 1, ZBAD 1"
 QTR23F,,QTR,UGTB,OTHH,1925,16:10,Main,Airbus A320,A320,,4,,,TBS-DOH; aircraft seen: A320 6/6
 QTR254,QR254,QTR,UGTB,OTHH,1925,23:05,Main,Airbus A320,A320,,3,,,TBS-DOH; aircraft seen: A320 5/5

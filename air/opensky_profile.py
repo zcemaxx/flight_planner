@@ -662,8 +662,11 @@ def write_flight_starter(min_per_week=3, min_km=0, hubs=False, save=True):
                          f"OpenSky origins: {origins_seen}" if len(g.origin.unique()) > 1 or not origin else "",
                          "origin unknown: fill origin_icao" if not origin else ""] if x)})
     new = pd.DataFrame(rows, columns=LONG_HAUL_COLUMNS + ["destination_icao"])
-    # one row per callsign: if a callsign shows up at two airports, keep the airport where it lands most
-    new = new.sort_values("flights_per_week", ascending=False).drop_duplicates("callsign")
+    # one row per leg (flight + origin + destination): a multi-leg flight such as DE2548 Frankfurt-Abu Dhabi-Bangkok
+    # keeps every leg it lands from; two callsigns for one flight number on one leg become one row
+    new["_id"] = [f or c for f, c in zip(new.flight_number, new.callsign)]
+    new = new.sort_values("flights_per_week", ascending=False).drop_duplicates(["_id", "origin_icao", "destination_icao"])
+    new = new.drop(columns="_id")
     new["_km"] = pd.to_numeric(new.distance_km, errors="coerce")
     new = new.sort_values(["_km", "flights_per_week"], ascending=False, na_position="first").drop(columns="_km")
     old = read_table(LONG_HAUL_CSV) if os.path.exists(LONG_HAUL_CSV) else new.iloc[0:0]
@@ -685,9 +688,17 @@ def write_flight_starter(min_per_week=3, min_km=0, hubs=False, save=True):
             ap_icao = AIRPORTS.get(str(r.get("notes", ""))[:3], "EGLL")
             km = distance_km(r.origin_icao, ap_icao)
             old.at[i, "distance_km"] = str(round(km)) if km is not None else ""
-    have = set(zip(old.callsign, old.destination_icao.str.strip()))
-    merged = pd.concat([old, new[[(c, d) not in have for c, d in zip(new.callsign, new.destination_icao)]]],
-                       ignore_index=True)
+    # A leg already in the file is not added again. The same flight (callsign, flight number or a callsign named
+    # in notes as "also seen as callsign X") landing at the same destination counts as that leg whatever origin
+    # OpenSky guessed, so origins corrected by hand are never duplicated; a new destination is a new leg.
+    have = set()
+    for r in old.itertuples():
+        d = str(getattr(r, "destination_icao", "")).strip()
+        ids = {r.callsign, str(getattr(r, "flight_number", "")).strip()} | \
+            set(re.findall(r"also seen as callsign ([A-Z0-9]+)", str(getattr(r, "notes", ""))))
+        have |= {(i, d) for i in ids if i}
+    is_new = [not ({(c, d), (f, d)} & have) for c, f, d in zip(new.callsign, new.flight_number, new.destination_icao)]
+    merged = pd.concat([old, new[is_new]], ignore_index=True)
     order = list(old.columns) if len(old.columns) else LONG_HAUL_COLUMNS    # keep the file's own column order
     merged = merged[order + [c for c in merged.columns if c not in order]].fillna("")
     if save:
@@ -871,6 +882,15 @@ def write_hub_departures(days, fetch=fetch_departures, aircraft_types=None, save
                                                        aircraft_types.get((x.get("icao24") or "").lower(), "")))
     _, db_airlines = load_aircraft_names_and_airlines()
     iata = airline_iata_codes(db_airlines)
+    # two callsigns for one flight number (e.g. Qatar changing callsigns by day) are one flight: merge them,
+    # named by the callsign seen most
+    by_flight = {}
+    for (cs, hub), obs in seen.items():
+        by_flight.setdefault((guess_flight_number(cs, iata) or cs, hub), []).append((cs, obs))
+    seen = {}
+    for (_, hub), group in by_flight.items():
+        group.sort(key=lambda x: -len(x[1]))
+        seen[(group[0][0], hub)] = [o for _, obs in group for o in obs]
     rows = []
     for (cs, hub), obs in sorted(seen.items()):
         if len(obs) < HUB_MIN_LANDINGS:
