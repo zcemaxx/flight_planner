@@ -66,9 +66,11 @@ CARGO_AIRLINES = {"FDX", "UPS", "CKS", "GTI", "AHK", "DHX", "DHK", "HKC", "CSS",
 CARGO_FLIGHT_RANGES = {"QTR": [(8000, 8999)], "CPA": [(1, 99), (3000, 3999)], "CAL": [(5000, 6999)],
                        "EVA": [(6000, 6999)], "KAL": [(8000, 9999)], "UAE": [(9800, 9899)], "MAS": [(6000, 6999)],
                        "QFA": [(7000, 7999)], "ETH": [(3000, 3999)]}
-# Private and business jets (aircraft typecodes)
+# Private and business jets, and helicopters (aircraft typecodes)
 BIZJET_TYPES = {"GLF4", "GLF5", "GLF6", "GL5T", "GL7T", "GLEX", "CL30", "CL35", "CL60", "FA7X", "FA8X", "F900",
-                "F2TH", "C56X", "C68A", "C700", "C525", "LJ60", "E55P", "H25B", "PC24"}
+                "F2TH", "C56X", "C68A", "C700", "C525", "LJ60", "E55P", "H25B", "PC24",
+                "AS50", "AS55", "AS65", "EC30", "EC35", "EC45", "EC55", "EC75", "A109", "A139", "A169", "AW19", "B06",
+                "B407", "B412", "B429", "S76", "R44", "R66"}
 HUB_MIN_LANDINGS = 2                          # ignore one-off flights seen once in the week
 N_DAYS = 7                                    # last N full days, ending yesterday
 LONDON = ZoneInfo("Europe/London")

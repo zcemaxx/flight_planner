@@ -906,7 +906,7 @@ ETH614,ET614,ETH,HAAB,OMAA,2404,3:05,A,Boeing 787-8,B788,,2,"OpenSky, flightrada
 IGO1407,6E1407,IGO,VOHS,OMAA,2593,22:39,A,Airbus A320neo,A20N,,2,"OpenSky, flightradar24",2026/12/14,HYD-AUH; aircraft seen: A20N 2/2; OpenSky origins: none 2
 IGO1497,6E1497,IGO,VOCB,OMAA,2794,14:50,A,Airbus A320neo,A20N,,2,"OpenSky, flightradar24",2026/12/14,"CJB-AUH; aircraft seen: A20N 1/2, A21N 1/2; OpenSky origins: none 2"
 QTR1390,QR1390,QTR,HRYR,OTHH,3810,22:21,Main,Airbus A320,A320,,2,"OpenSky, flightradar24",2026/12/14,KGL-DOH; aircraft seen: A320 2/2; OpenSky origins: none 2
-QTR1392,QR1392,QTR,HUEN,OTHH,3479,6:21,Main,Boeing 787-8,B788,,2,"OpenSky, flightradar24",2026/12/14,EBB-DOH; aircraft seen: B788 2/2; OpenSky origins: none 2
+QTR1392,QR1392,QTR,HUEN,OTHH,3479,6:21,Main,Boeing 787-8,B788,,4,"OpenSky, flightradar24",2026/12/14,EBB-DOH; aircraft seen: B788 2/2; OpenSky origins: none 2; also seen as callsign QTR3V
 QTR1434,QR1434,QTR,DNAA,OTHH,5018,21:35,Main,Boeing 787-8,B788,,4,"OpenSky, flightradar24",2026/12/14,ABV-DOH; also seen as callsign QTR85Y
 ETD8AD,EY654,ETD,OKKK,OMAA,850,12:48,A,Airbus A320,A320,,2,"OpenSky, flightradar24",2026/12/14,"KWI-AUH; aircraft seen: A320 1/2, B789 1/2; OpenSky origins: none 2"
 KNE517,XY517,KNE,OEJN,OMAA,1614,16:15,A,Airbus A320neo,A20N,,2,"OpenSky, flightradar24",2026/12/14,JED-AUH; aircraft seen: A20N 2/2; OpenSky origins: none 2
@@ -1340,12 +1340,12 @@ AXB359,IX359,AXB,VOCL,OMAA,,22:01,A,Boeing 737-800,B738,,3,,,"CCJ-AUH; aircraft 
 VJC813,VJ813,VJC,VVTS,WSSS,1093,9:53,,Airbus A321,A321,,3,,,SGN-SIN; aircraft seen: A321 3/3; origin from global_flights_summary
 HKE677,UO677,HKE,RKPC,VHHH,1752,9:41,T1,Airbus A320neo,A20N,,2,,,CJU-HKG; aircraft seen: A20N 1/2; origin from global_flights_summary
 ADY432,3L432,ADY,HECA,OMAA,,2:26,A,Airbus A320,A320,,2,,,CAI-AUH; aircraft seen: A320 3/3
-FDB7MC,,FDB,,OMDB,,7:26,T2,Boeing 737 MAX 8,B38M,,2,,,?-DXB; aircraft seen: B38M 2/3; OpenSky origins: none 3; origin unknown: fill origin_icao
+FDB7MC,FZ968,FDB,UUWW,OMDB,3680,7:26,T2,Boeing 737 MAX 8,B38M,,2,flightradar24,2026/12/19,VKO-DXB; aircraft seen: B38M 2/3; OpenSky origins: none 3; flight number and route from flightradar24
 FDB620,FZ620,FDB,HUEN,OMDB,,17:38,T2,Boeing 737 MAX 8,B38M,,2,,,"EBB-DXB; aircraft seen: B38M 2/3, B738 1/3; OpenSky origins: none 3; origin unknown: fill origin_icao"
 FDB1856,FZ1856,FDB,UAAA,OMDB,,20:32,T2,Boeing 737 MAX 8,B38M,,2,,,ALA-DXB
 KME9755,,KME,ZJSY,WSSS,1976,15:50,,Airbus A320,A320,,2,,,SYX-SIN; aircraft seen: A320 2/2; origin from global_flights_summary
 DTL997,8G997,DTL,WPDL,WSSS,2628,11:25,,Airbus A319,A319,,2,,,DIL-SIN; aircraft seen: A319 2/2; origin from global_flights_summary
-ALK25L,,ALK,,OMDB,,21:54,T1,Airbus A330-300,A333,,2,,,"?-DXB; aircraft seen: A333 2/3, A332 1/3; OpenSky origins: none 3; origin unknown: fill origin_icao"
+ALK25L,UL225,ALK,VCBI,OMDB,3288,21:54,T1,Airbus A330-300,A333,,2,flightradar24,2026/12/19,"CMB-DXB; aircraft seen: A333 2/3, A332 1/3; OpenSky origins: none 3; flight number and route from flightradar24"
 TGW201,TR201,TGW,WAHS,WSSS,1165,11:10,,Airbus A320,A320,,2,,,SRG-SIN; aircraft type unknown: fill typecode; origin from global_flights_summary
 CES203,MU203,CES,ZLXY,VHHH,1440,13:17,T1,Airbus A320neo,A20N,,2,,,XIY-HKG; aircraft seen: A20N 2/2; origin from global_flights_summary
 CES2067,MU2067,CES,ZSOF,VHHH,1118,16:53,T1,Airbus A320,A320,,2,,,"HFE-HKG; aircraft seen: A320 1/2, A20N 1/2; origin from global_flights_summary"
@@ -1883,7 +1883,7 @@ CRK637,HX637,CRK,RJBB,VHHH,2476,21:03,T1,Airbus A320,A320,,2,,,KIX-HKG; aircraft
 HGB2359,HB2359,HGB,RJBB,VHHH,2476,1:27,T1,,,,2,,,KIX-HKG; aircraft type unknown: fill typecode
 MMA233,8M233,MMA,VYMD,WSSS,2424,20:06,,Airbus A319,A319,,4,,,"MDL-SIN; aircraft seen: A319 2/4; OpenSky origins: VYMD 2, VYYY 1, none 1"
 CPA662,CX662,CPA,VGHS,VHHH,2409,5:48,T1,Airbus A330-300,A333,,2,,,DAC-HKG; aircraft seen: A333 2/2
-QTR60B,,QTR,LTAB,OTHH,2396,17:13,Main,Airbus A320,A320,,3,,,"LTAB-DOH; aircraft seen: A320 5/5; OpenSky origins: none 1, LTAB 1, LTAE 1, LTAC 1, LTAD 1"
+QTR60B,QR314,QTR,LTAC,OTHH,2392,17:13,Main,Airbus A320,A320,,3,flightradar24,2026/12/19,"ESB-DOH; aircraft seen: A320 5/5; OpenSky origins: none 1, LTAB 1, LTAE 1, LTAC 1, LTAD 1; flight number and route from flightradar24; OpenSky origin was LTAB"
 HKE747,UO747,HKE,WMKP,VHHH,2393,20:17,T1,Airbus A320neo,A20N,,6,,,PEN-HKG; aircraft seen: A20N 6/6
 HKE769,UO769,HKE,WMKP,VHHH,2393,4:41,T1,Airbus A321neo,A21N,,6,,,"PEN-HKG; aircraft seen: A21N 4/6, A321 1/6"
 RMY3092,TH3092,RMY,WMKP,VHHH,2393,0:42,T1,Boeing 767-281,B762,,5,,,PEN-HKG; aircraft seen: B762 5/5
@@ -2460,8 +2460,8 @@ TGW117,TR117,TGW,ZHCC,WSSS,164,14:34,T1,Airbus A321neo,A21N,,4,,,"CGO-SIN; aircr
 TGW119,TR119,TGW,ZJHK,WSSS,164,14:12,T1,Airbus A320,A320,,4,,,"HAK-SIN; aircraft seen: A320 1/4, A20N 1/4, A21N 1/4"
 CHH7909,HU7909,CHH,ZJHK,WSSS,164,2:51,T4,Boeing 737 MAX 8,B38M,,3,,,HAK-SIN; aircraft seen: B38M 2/3
 FDB12G,,FDB,OOSH,OMDB,155,1:37,T2,Boeing 737 MAX 8,B38M,,3,,,"OHS-DXB; aircraft seen: B38M 2/4, B738 2/4; OpenSky origins: none 3, OOSH 1"
-QTR5M,,QTR,OMAZ,OTHH,154,5:03,Main,Boeing 787-8,B788,,6,,,"OMAZ-DOH; aircraft seen: B788 3/9, B789 2/9, B77W 1/9, A35K 1/9; OpenSky origins: none 8, OMAZ 1"
-QTR9P,,QTR,OMAZ,OTHH,154,5:30,Main,Airbus A320,A320,,3,,,"OMAZ-DOH; aircraft seen: A320 4/4; OpenSky origins: none 1, VOCL 1, OMAZ 1, OTHH 1"
+QTR5M,QR605,QTR,OPKC,OTHH,1565,5:03,Main,Boeing 787-8,B788,,6,flightradar24,2026/12/19,"KHI-DOH; aircraft seen: B788 3/9, B789 2/9, B77W 1/9, A35K 1/9; OpenSky origins: none 8, OMAZ 1; flight number and route from flightradar24; OpenSky origin was OMAZ"
+QTR9P,,QTR,OMAZ,OTHH,154,5:30,Main,Airbus A320,A320,,3,,,"OMAZ-DOH; aircraft seen: A320 4/4; OpenSky origins: none 1, VOCL 1, OMAZ 1, OTHH 1; no flightradar24 match for callsign QTR9P"
 QTR95K,,QTR,OBBI,OTHH,149,11:38,Main,Airbus A320,A320,,7,,,"BAH-DOH; aircraft seen: A320 6/11, A359 2/11, B788 1/11, B77W 1/11"
 QTR44Q,,QTR,OBBI,OTHH,149,5:09,Main,Airbus A350-900,A359,,7,,,"BAH-DOH; aircraft seen: A359 4/11, B77L 2/11, A35K 2/11, B789 1/11, B788 1/11, B77W 1/11"
 QTR1111,QR1111,QTR,OBBI,OTHH,149,17:34,Main,Airbus A320,A320,,7,,,BAH-DOH; aircraft seen: A320 11/11
@@ -2475,7 +2475,7 @@ CPA983,CX983,CPA,ZGGG,VHHH,136,11:40,T1,Airbus A330-300,A333,,5,,,"CAN-HKG; airc
 CPA923,CX923,CPA,ZGGG,VHHH,136,6:35,T1,Airbus A330-300,A333,,3,,,CAN-HKG; aircraft seen: A333 3/3
 CPA989,CX989,CPA,ZGGG,VHHH,136,23:07,T1,Airbus A330-300,A333,,2,,,CAN-HKG; aircraft seen: A333 2/2
 KAC671,KU671,KAC,OKKK,OMDB,110,12:05,T1,Airbus A320neo,A20N,,3,,,"KWI-DXB; aircraft seen: A20N 3/5, A21N 1/5"
-QTR1N,,QTR,OMAR,OTHH,109,6:15,Main,Boeing 787-8,B788,,6,,,"OMAR-DOH; aircraft seen: B788 4/9, B789 2/9, A359 1/9; OpenSky origins: none 8, OMAR 1"
+QTR1N,QR1149,QTR,OOMS,OTHH,700,6:15,Main,Boeing 787-8,B788,,6,flightradar24,2026/12/19,"MCT-DOH; aircraft seen: B788 4/9, B789 2/9, A359 1/9; OpenSky origins: none 8, OMAR 1; flight number and route from flightradar24; OpenSky origin was OMAR"
 CPA979,CX979,CPA,ZSAM,VHHH,108,22:17,T1,Airbus A330-300,A333,,7,,,"XMN-HKG; aircraft seen: A333 5/7, B773 2/7"
 CPA977,CX977,CPA,ZSAM,VHHH,108,13:45,T1,Airbus A330-300,A333,,6,,,"XMN-HKG; aircraft seen: A333 4/6, B773 2/6"
 TGW435,TR435,TGW,WBGG,WSSS,76,0:39,T1,Airbus A321neo,A21N,,7,,,"KCH-SIN; aircraft seen: A21N 3/7, A320 1/7"
@@ -2500,16 +2500,16 @@ SIA827,SQ827,SIA,ZSPD,WSSS,3806,13:56,,Airbus A350-900,A359,,7,,,"PVG-SIN; fligh
 SIA831,SQ831,SIA,ZSPD,WSSS,3806,19:33,,Boeing 777-300ER,B77W,,7,,,"PVG-SIN; flight number guessed from callsign, check it; aircraft seen: B77W 8/8; OpenSky origins: WSSS 4, none 4; origin from global_flights_summary"
 SIA869,SQ869,SIA,ZSAM,WSSS,2993,18:16,,Boeing 737 MAX 8,B38M,,7,,,"XMN-SIN; flight number guessed from callsign, check it; aircraft seen: B38M 4/8; OpenSky origins: none 5, WSSS 3; origin from global_flights_summary"
 SIA523,SQ523,SIA,,WSSS,,06:03,,Airbus A350-900,A359,,7,,,"?-SIN; flight number guessed from callsign, check it; aircraft seen: A359 8/8; OpenSky origins: none 7, WSSS 1; origin unknown: fill origin_icao"
-QTR7A,,QTR,,OTHH,,17:00,Main,Boeing 777-300ER,B77W,,7,,,"?-DOH; callsign differs from flight number, look it up; aircraft seen: B77W 8/12, A359 2/12, B789 1/12, A35K 1/12; OpenSky origins: none 7, OTHH 5; origin unknown: fill origin_icao"
+QTR7A,QR1304,QTR,HECA,OTHH,2059,17:00,Main,Boeing 777-300ER,B77W,,7,flightradar24,2026/12/19,"CAI-DOH; aircraft seen: B77W 8/12, A359 2/12, B789 1/12, A35K 1/12; OpenSky origins: none 7, OTHH 5; flight number and route from flightradar24"
 SIA191,SQ191,SIA,,WSSS,,17:34,,Airbus A350-900,A359,,7,,,"?-SIN; flight number guessed from callsign, check it; aircraft seen: A359 8/8; OpenSky origins: none 7, WSSS 1; origin unknown: fill origin_icao"
 SIA204,SQ204,SIA,YBCS,WSSS,5007,23:02,,Boeing 737 MAX 8,B38M,,7,,,"CNS-SIN; flight number guessed from callsign, check it; aircraft seen: B38M 2/8; OpenSky origins: none 4, WSSS 4; origin from global_flights_summary"
 QTR390,QR390,QTR,,OTHH,,06:57,Main,Airbus A320,A320,,7,,,"?-DOH; flight number guessed from callsign, check it; aircraft seen: A320 11/12, B788 1/12; OpenSky origins: none 11, OTHH 1; origin unknown: fill origin_icao"
-UAE71J,,UAE,,OMDB,,17:35,T3,Airbus A380,A388,,7,,,"?-DXB; callsign differs from flight number, look it up; aircraft seen: A388 12/12; OpenSky origins: OMDB 6, none 6; origin unknown: fill origin_icao"
+UAE71J,EK928,UAE,HECA,OMDB,2415,17:35,T3,Airbus A380,A388,,7,flightradar24,2026/12/19,"CAI-DXB; aircraft seen: A388 12/12; OpenSky origins: OMDB 6, none 6; flight number and route from flightradar24"
 AXB660,IX660,AXB,VOTR,WSSS,2982,23:13,,Boeing 737-800,B738,,7,,,"TRZ-SIN; flight number guessed from callsign, check it; aircraft seen: B738 8/8; OpenSky origins: none 6, WSSS 2; origin from global_flights_summary"
 TGW759,TR759,TGW,VOTR,WSSS,2982,07:00,,Airbus A321neo,A21N,,7,,,"TRZ-SIN; flight number guessed from callsign, check it; aircraft seen: A21N 5/8; OpenSky origins: WSSS 4, none 4; origin from global_flights_summary"
 TGW839,TR839,TGW,RKPC,WSSS,4276,13:56,,Airbus A320neo,A20N,,7,,,"CJU-SIN; flight number guessed from callsign, check it; aircraft seen: A20N 8/8; OpenSky origins: none 6, WSSS 2; origin from global_flights_summary"
-UAE9YT,,UAE,,OMDB,,04:50,T3,Airbus A380,A388,,6,,,"?-DXB; callsign differs from flight number, look it up; aircraft seen: A388 11/11; OpenSky origins: none 9, OMDB 2; origin unknown: fill origin_icao"
-QTR55M,,QTR,,OTHH,,22:45,Main,Boeing 787-8,B788,,6,,,"?-DOH; callsign differs from flight number, look it up; aircraft seen: B788 10/10; OpenSky origins: none 8, OTHH 2; origin unknown: fill origin_icao"
+UAE9YT,EK704,UAE,FIMP,OMDB,5086,04:50,T3,Airbus A380,A388,,6,flightradar24,2026/12/19,"MRU-DXB; aircraft seen: A388 11/11; OpenSky origins: none 9, OMDB 2; flight number and route from flightradar24"
+QTR55M,QR1488,QTR,HTZA,OTHH,3748,22:45,Main,Boeing 787-8,B788,,6,flightradar24,2026/12/19,"ZNZ-DOH; aircraft seen: B788 10/10; OpenSky origins: none 8, OTHH 2; flight number and route from flightradar24"
 CES9657,MU9657,CES,ZPPP,VHHH,1176,19:54,T1,Boeing 737-800,B738,,5,,,"KMG-HKG; flight number guessed from callsign, check it; aircraft seen: B738 5/6, B737 1/6; OpenSky origins: none 4, VHHH 2; origin from global_flights_summary"
 FDB732,FZ732,FDB,,OMDB,,08:34,T2,Boeing 737 MAX 8,B38M,,5,,,"?-DXB; flight number guessed from callsign, check it; aircraft seen: B38M 6/9, B738 2/9, B39M 1/9; OpenSky origins: none 8, OMDB 1; origin unknown: fill origin_icao"
 HKE641,UO641,HKE,RKPC,VHHH,1752,22:14,T1,Airbus A321neo,A21N,,5,,,"CJU-HKG; flight number guessed from callsign, check it; aircraft seen: A21N 4/6, A320 1/6, A20N 1/6; OpenSky origins: none 4, VHHH 2; origin from global_flights_summary"
@@ -2519,19 +2519,18 @@ QTR869,QR869,QTR,,OTHH,,02:09,Main,Boeing 777-300ER,B77W,,4,,,"?-DOH; flight num
 QTR843,QR843,QTR,,OTHH,,11:11,Main,Boeing 777-300ER,B77W,,4,,,"?-DOH; flight number guessed from callsign, check it; aircraft seen: B77W 6/6; OpenSky origins: OTHH 3, none 3; origin unknown: fill origin_icao"
 QTR679,QR679,QTR,,OTHH,,21:19,Main,Boeing 777-200LR,B77L,,4,,,"?-DOH; flight number guessed from callsign, check it; aircraft seen: B77L 5/7, B77W 2/7; OpenSky origins: none 4, OTHH 3; origin unknown: fill origin_icao"
 QTR627,QR627,QTR,,OTHH,,17:37,Main,Boeing 787-8,B788,,4,,,"?-DOH; flight number guessed from callsign, check it; aircraft seen: B788 7/7; OpenSky origins: none 6, OTHH 1; origin unknown: fill origin_icao"
-HDB1,,HDB,,OMDB,,14:05,,Airbus Helicopters H125,AS50,,4,,,"?-DXB; callsign differs from flight number, look it up; aircraft seen: AS50 7/7; OpenSky origins: AE-0088 3, AE-0003 3, OMDB 1; origin unknown: fill origin_icao"
 CPA640,CX640,CPA,VNKT,VHHH,2932,05:24,T1,Airbus A330-300,A333,,4,,,"KTM-HKG; flight number guessed from callsign, check it; aircraft seen: A333 4/4; OpenSky origins: VHHH 2, none 2; origin from global_flights_summary"
 TGW129,TR129,TGW,,WSSS,,19:12,,Airbus A321neo,A21N,,4,,,"?-SIN; flight number guessed from callsign, check it; aircraft seen: A21N 1/4; OpenSky origins: WSSS 2, none 2; origin unknown: fill origin_icao"
-ETD54N,,ETD,,OMAA,,07:08,A,Airbus A321,A321,,4,,,"?-AUH; callsign differs from flight number, look it up; aircraft seen: A321 4/7; OpenSky origins: none 4, OMAA 2, AE-0221 1; origin unknown: fill origin_icao"
+ETD54N,EY303,ETD,OPIS,OMAA,2033,07:08,A,Airbus A321,A321,,4,flightradar24,2026/12/19,"ISB-AUH; aircraft seen: A321 4/7; OpenSky origins: none 4, OMAA 2, AE-0221 1; flight number and route from flightradar24"
 AXB693,IX693,AXB,,OMDB,,04:22,T2,Boeing 737-800,B738,,4,,,"?-DXB; flight number guessed from callsign, check it; aircraft seen: B738 6/6; OpenSky origins: none 5, OMAA 1; origin unknown: fill origin_icao"
 UAE714,EK714,UAE,,OMDB,,06:07,T3,Boeing 777-300ER,B77W,,4,,,"?-DXB; flight number guessed from callsign, check it; aircraft seen: B77W 6/6; OpenSky origins: none 3, OMDB 2, AE-0088 1; origin unknown: fill origin_icao"
 UAE365,EK365,UAE,,OMDB,,22:17,T3,Airbus A350-900,A359,,4,,,"?-DXB; flight number guessed from callsign, check it; aircraft seen: A359 1/6; OpenSky origins: none 5, OMDB 1; origin unknown: fill origin_icao"
 UAE391,EK391,UAE,,OMDB,,12:59,T3,,,,4,,,"?-DXB; flight number guessed from callsign, check it; aircraft type unknown: fill typecode; OpenSky origins: none 5, OMDB 1; origin unknown: fill origin_icao"
-FDB2YF,,FDB,,OMDB,,08:35,T2,Boeing 737 MAX 8,B38M,,4,,,"?-DXB; callsign differs from flight number, look it up; aircraft seen: B38M 7/7; OpenSky origins: none 5, OMDB 2; origin unknown: fill origin_icao"
+FDB2YF,FZ980,FDB,USSS,OMDB,3529,08:35,T2,Boeing 737 MAX 8,B38M,,4,flightradar24,2026/12/19,"SVX-DXB; aircraft seen: B38M 7/7; OpenSky origins: none 5, OMDB 2; flight number and route from flightradar24"
 CCA411,CA411,CCA,,VHHH,,11:23,T1,Airbus A321,A321,,3,,,"?-HKG; flight number guessed from callsign, check it; aircraft seen: A321 3/3; OpenSky origins: none 2, VHHH 1; origin unknown: fill origin_icao"
-FDB3JE,,FDB,,OMDB,,08:35,T2,Boeing 737-800,B738,,3,,,"?-DXB; callsign differs from flight number, look it up; aircraft seen: B738 3/5, B38M 2/5; OpenSky origins: none 4, OMDB 1; origin unknown: fill origin_icao"
+FDB3JE,FZ978,FDB,URMM,OMDB,2383,08:35,T2,Boeing 737-800,B738,,3,flightradar24,2026/12/19,"MRV-DXB; aircraft seen: B738 3/5, B38M 2/5; OpenSky origins: none 4, OMDB 1; flight number and route from flightradar24"
 UAE527,EK527,UAE,,OMDB,,12:21,T3,Boeing 777-300ER,B77W,,3,,,"?-DXB; flight number guessed from callsign, check it; aircraft seen: B77W 5/5; OpenSky origins: none 4, OMDB 1; origin unknown: fill origin_icao"
-UAE6W,,UAE,,OMDB,,06:05,T3,Boeing 777-300ER,B77W,,3,,,"?-DXB; callsign differs from flight number, look it up; aircraft seen: B77W 5/5; OpenSky origins: none 4, OMDB 1; origin unknown: fill origin_icao"
+UAE6W,EK615,UAE,OPIS,OMDB,1923,06:05,T3,Boeing 777-300ER,B77W,,3,flightradar24,2026/12/19,"ISB-DXB; aircraft seen: B77W 5/5; OpenSky origins: none 4, OMDB 1; flight number and route from flightradar24"
 CSN6047,CZ6047,CSN,,VHHH,,12:54,T1,Airbus A320neo,A20N,,3,,,"?-HKG; flight number guessed from callsign, check it; aircraft seen: A20N 3/3; OpenSky origins: none 2, VHHH 1; origin unknown: fill origin_icao"
 CPA987,CX987,CPA,,VHHH,,17:02,T1,Airbus A330-300,A333,,3,,,"?-HKG; flight number guessed from callsign, check it; aircraft seen: A333 3/3; OpenSky origins: none 2, VHHH 1; origin unknown: fill origin_icao"
 QTR378,QR378,QTR,,OTHH,,06:21,Main,Airbus A320,A320,,3,,,"?-DOH; flight number guessed from callsign, check it; aircraft seen: A320 5/5; OpenSky origins: none 4, OTHH 1; origin unknown: fill origin_icao"
@@ -2539,15 +2538,14 @@ CES733,MU733,CES,,VHHH,,15:47,T1,Boeing 737-800,B738,,3,,,"?-HKG; flight number 
 VSV777,DV777,VSV,,WSSS,,21:46,,,,,2,,,"?-SIN; flight number guessed from callsign, check it; aircraft type unknown: fill typecode; OpenSky origins: none 2; origin unknown: fill origin_icao"
 FDB1463,FZ1463,FDB,,OMDB,,16:34,T2,Boeing 737 MAX 8,B38M,,2,,,"?-DXB; flight number guessed from callsign, check it; aircraft seen: B38M 3/3; OpenSky origins: none 2, OMDB 1; origin unknown: fill origin_icao"
 FDB176,FZ176,FDB,,OMDB,,03:55,T2,Boeing 737 MAX 8,B38M,,2,,,"?-DXB; flight number guessed from callsign, check it; aircraft seen: B38M 4/4; OpenSky origins: none 2, OMDB 2; origin unknown: fill origin_icao"
-FDB7RV,,FDB,,OMDB,,04:37,T2,Boeing 737 MAX 8,B38M,,2,,,"?-DXB; callsign differs from flight number, look it up; aircraft seen: B38M 3/4; OpenSky origins: KE-6029 2, OMDB 1, none 1; origin unknown: fill origin_icao"
+FDB7RV,FZ1582,FDB,HKJK,OMDB,3559,04:37,T2,Boeing 737 MAX 8,B38M,,2,flightradar24,2026/12/19,"NBO-DXB; aircraft seen: B38M 3/4; OpenSky origins: KE-6029 2, OMDB 1, none 1; flight number and route from flightradar24"
 SMR105,SZ105,SMR,,OMDB,,08:17,T2,Boeing 737-900,B739,,2,,,"?-DXB; flight number guessed from callsign, check it; aircraft seen: B739 1/3; OpenSky origins: none 3; origin unknown: fill origin_icao"
 CES825,MU825,CES,,WSSS,,13:50,,Airbus A320neo,A20N,,2,,,"?-SIN; flight number guessed from callsign, check it; aircraft seen: A20N 2/2; OpenSky origins: none 2; origin unknown: fill origin_icao"
 FJL675,9P675,FJL,,OMAA,,01:44,A,Airbus A320,A320,,2,,,"?-AUH; flight number guessed from callsign, check it; aircraft seen: A320 3/3; OpenSky origins: none 3; origin unknown: fill origin_icao"
-IGO106Y,,IGO,,OTHH,,01:24,Main,Airbus A320neo,A20N,,2,,,"?-DOH; callsign differs from flight number, look it up; aircraft seen: A20N 2/3; OpenSky origins: none 2, IN-0392 1; origin unknown: fill origin_icao"
-TGW121D,,TGW,,WSSS,,19:35,,,,,2,,,"?-SIN; callsign differs from flight number, look it up; aircraft type unknown: fill typecode; OpenSky origins: none 2; origin unknown: fill origin_icao"
+IGO106Y,,IGO,,OTHH,,01:24,Main,Airbus A320neo,A20N,,2,,,"?-DOH; callsign differs from flight number, look it up; aircraft seen: A20N 2/3; OpenSky origins: none 2, IN-0392 1; origin unknown: fill origin_icao; IGO106Y now flies as 6E2443 Hyderabad-Kannur on flightradar24, not to Doha: callsign reused, flight not identified"
+TGW121D,,TGW,,WSSS,,19:35,,,,,2,,,"?-SIN; callsign differs from flight number, look it up; aircraft type unknown: fill typecode; OpenSky origins: none 2; origin unknown: fill origin_icao; no flightradar24 match for TGW121D; TR121 is Wuhan-Singapore arriving 05:25, so not this flight"
 CSN603,CZ603,CSN,,VHHH,,15:39,T1,Boeing 737-800,B738,,2,,,"?-HKG; flight number guessed from callsign, check it; aircraft seen: B738 2/2; OpenSky origins: none 2; origin unknown: fill origin_icao"
-QTR3V,,QTR,,OTHH,,06:06,Main,Boeing 787-8,B788,,2,,,"?-DOH; callsign differs from flight number, look it up; aircraft seen: B788 3/3; OpenSky origins: none 3; origin unknown: fill origin_icao"
-QTR2K,,QTR,,OTHH,,05:21,Main,Boeing 787-8,B788,,2,,,"?-DOH; callsign differs from flight number, look it up; aircraft seen: B788 4/4; OpenSky origins: none 3, OTHH 1; origin unknown: fill origin_icao"
+QTR2K,QR1452,QTR,FLKK,OTHH,5164,05:21,Main,Boeing 787-8,B788,,2,flightradar24,2026/12/19,"LUN-DOH; aircraft seen: B788 4/4; OpenSky origins: none 3, OTHH 1; flight number and route from flightradar24 (multi-leg HRE-LUN-DOH)"
 TGW393,TR393,TGW,,WSSS,,15:14,,Embraer E190-E2,E290,,2,,,"?-SIN; flight number guessed from callsign, check it; aircraft seen: E290 2/2; OpenSky origins: none 2; origin unknown: fill origin_icao"
 CPA672,CX672,CPA,,VHHH,,09:16,T1,Airbus A330-300,A333,,2,,,"?-HKG; flight number guessed from callsign, check it; aircraft seen: A333 2/2; OpenSky origins: VHHH 1, none 1; origin unknown: fill origin_icao"
 TGW745,TR745,TGW,,WSSS,,03:42,,Airbus A320,A320,,2,,,"?-SIN; flight number guessed from callsign, check it; aircraft seen: A320 1/2; OpenSky origins: WSSS 1, none 1; origin unknown: fill origin_icao"
@@ -2602,13 +2600,13 @@ CPA313,CX313,CPA,VMMC,VHHH,38,17:53,T1,Airbus A321neo,A21N,,4,,,"MFM-HKG; flight
 CPA740,CX740,CPA,VMMC,VHHH,38,13:54,T1,Airbus A350-1000,A35K,,4,,,"MFM-HKG; flight number guessed from callsign, check it; aircraft seen: A35K 3/4, B773 1/4; OpenSky origins: VHHH 2, VMMC 1, none 1"
 CCA763,CA763,CCA,VMMC,VHHH,38,19:41,T1,Boeing 737-800,B738,,2,,,"MFM-HKG; flight number guessed from callsign, check it; aircraft seen: B738 2/2; OpenSky origins: VMMC 1, VHHH 1"
 CCA4014,CA4014,CCA,,WSSS,,13:06,,Boeing 737 MAX 8,B38M,,2,,,?-SIN; not a real Singapore arrival: CA4014 is a domestic China flight (SHE-YCU-CKG) that OpenSky placed at Singapore. Kept only so the starter does not add it again
-UAE2LT,,UAE,,OMDB,,00:34,T3,Airbus A380,A388,,3,,,"?-DXB; callsign differs from flight number, look it up; aircraft seen: A388 4/5, A380 1/5; OpenSky origins: none 5; origin unknown: fill origin_icao"
+UAE2LT,EK924,UAE,HECA,OMDB,2415,00:34,T3,Airbus A380,A388,,3,flightradar24,2026/12/19,"CAI-DXB; aircraft seen: A388 4/5, A380 1/5; OpenSky origins: none 5; flight number and route from flightradar24"
 QTR1491,QR1491,QTR,,OTHH,,03:52,Main,Boeing 787-8,B788,,2,,,"?-DOH; flight number guessed from callsign, check it; aircraft seen: B788 3/3; OpenSky origins: none 3; origin unknown: fill origin_icao"
 QTR1499,QR1499,QTR,,OTHH,,17:33,Main,Boeing 787-8,B788,,2,,,"?-DOH; flight number guessed from callsign, check it; aircraft seen: B788 3/3; OpenSky origins: none 3; origin unknown: fill origin_icao"
 UAE926,EK926,UAE,,OMDB,,06:02,T3,Airbus A380,A388,,2,,,"?-DXB; flight number guessed from callsign, check it; aircraft seen: A388 3/3; OpenSky origins: none 3; origin unknown: fill origin_icao"
-QTR22L,,QTR,,OTHH,,04:40,Main,Airbus A350-1000,A35K,,2,,,"?-DOH; callsign differs from flight number, look it up; aircraft seen: A35K 2/4, B789 1/4, A359 1/4; OpenSky origins: none 4; origin unknown: fill origin_icao"
-QTR5V,,QTR,,OTHH,,00:30,Main,Boeing 787-9,B789,,2,,,"?-DOH; callsign differs from flight number, look it up; aircraft seen: B789 1/3, A35K 1/3, B788 1/3; OpenSky origins: none 3; origin unknown: fill origin_icao"
-QTR92E,,QTR,,OTHH,,05:52,Main,Boeing 787-8,B788,,2,,,"?-DOH; callsign differs from flight number, look it up; aircraft seen: B788 2/4, B77W 1/4, B789 1/4; OpenSky origins: none 4; origin unknown: fill origin_icao"
+QTR22L,QR1306,QTR,HECA,OTHH,2059,04:40,Main,Airbus A350-1000,A35K,,2,flightradar24,2026/12/19,"CAI-DOH; aircraft seen: A35K 2/4, B789 1/4, A359 1/4; OpenSky origins: none 4; flight number and route from flightradar24"
+QTR5V,QR1308,QTR,HECA,OTHH,2059,00:30,Main,Boeing 787-9,B789,,2,flightradar24,2026/12/19,"CAI-DOH; aircraft seen: B789 1/3, A35K 1/3, B788 1/3; OpenSky origins: none 3; flight number and route from flightradar24"
+QTR92E,QR1310,QTR,HECA,OTHH,2059,05:52,Main,Boeing 787-8,B788,,2,flightradar24,2026/12/19,"CAI-DOH; aircraft seen: B788 2/4, B77W 1/4, B789 1/4; OpenSky origins: none 4; flight number and route from flightradar24"
 TGW767,TR767,TGW,,WSSS,,08:17,,Airbus A321neo,A21N,,2,,,"?-SIN; flight number guessed from callsign, check it; aircraft seen: A21N 1/2; OpenSky origins: none 2; origin unknown: fill origin_icao"
 CPA252,CX252,CPA,EGLL,VHHH,9631,07:09,T1,Boeing 777-300ER,B77W,,2,,,"LHR-HKG; flight number guessed from callsign, check it; aircraft seen: B77W 2/2; OpenSky origins: VMMC 1, EGLL 1"
 CPA382,CX382,CPA,LSZH,VHHH,9280,05:51,T1,Airbus A350-1000,A35K,,2,,,"ZRH-HKG; flight number guessed from callsign, check it; aircraft seen: A35K 2/2; OpenSky origins: VMMC 1, LSZH 1"
