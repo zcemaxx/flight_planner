@@ -231,8 +231,12 @@ def _arrivals(airport, terminal, weekday, column):
         path = P("arrivals_10min.csv")
         slots = None
         if os.path.exists(path):
-            slots = pd.read_csv(path).set_index(["airport", "terminal", "weekday", "slot"],
-                                               verify_integrity=True).sort_index()
+            slots = pd.read_csv(path).set_index(
+                ["airport", "terminal", "weekday", "slot"]
+            )
+            if not slots.index.is_unique:
+                raise ValueError("Duplicate arrival slots in arrivals_10min.csv")
+            slots = slots.sort_index()
         _DATA["slot_table"] = slots
     slots = _DATA["slot_table"]
     if slots is not None:
