@@ -30,6 +30,7 @@ from pathlib import Path
 from urllib.parse import quote
 
 import requests
+import usage
 
 BASE = "https://api.tfl.gov.uk"
 CACHE_DIR = Path(__file__).with_name("tfl_cache")
@@ -97,7 +98,9 @@ def _request(url, params):
         try:
             r = requests.get(url, params=send, timeout=TIMEOUT_S)
         except requests.RequestException:
+            usage.record("TfL", errors=1)
             raise TfLError(503, "Transport unavailable", "TfL") from None
+        usage.record("TfL", errors=r.status_code not in (200, 300))
         if r.status_code in (401, 403) and _key_index + 1 < len(KEYS):
             _key_index += 1
             continue
@@ -121,7 +124,13 @@ def get(path, params=None, kind="journey"):
     # 300 = Journey Planner could not match a place name; the body lists the options
     if r.status_code not in (200, 300):
         raise TfLError(r.status_code, r.text[:300], path)
-    data = r.json()
+    try:
+        data = r.json()
+    except ValueError:
+        usage.record("TfL", calls=0, errors=1)
+        raise TfLError(502, "Invalid response", "TfL") from None
+    if kind == "journey":
+        return data  # addresses and route details stay out of the disk cache
     CACHE_DIR.mkdir(exist_ok=True)
     # Concurrent flight comparisons may request the same journey.
     with tempfile.NamedTemporaryFile(dir=CACHE_DIR, delete=False, mode="w", encoding="utf-8") as tmp:
@@ -143,7 +152,7 @@ def journey(origin, destination, date=None, time_hhmm=None, time_is="Arriving",
             journey_preference="LeastTime", national_search=True):
     """Journey Planner. origin/destination: lat,lon, postcode, NaPTAN id, ICS code or text.
     date 'YYYYMMDD', time_hhmm 'HHMM'. accessibility e.g. 'noSolidStairs,noEscalators'."""
-    path = f"/Journey/JourneyResults/{quote(str(origin))}/to/{quote(str(destination))}"
+    path = f"/Journey/JourneyResults/{quote(str(origin))}/to/{quote(str(destination), safe='')}"
     return get(path, {
         "date": date, "time": time_hhmm, "timeIs": time_is,
         "mode": ",".join(modes) if modes else None,

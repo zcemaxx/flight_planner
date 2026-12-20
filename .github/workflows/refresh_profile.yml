@@ -1,63 +1,35 @@
-# Weekly refresh of hourly_profile.csv from OpenSky.
-# Needs two repository secrets: OPENSKY_CLIENT_ID and OPENSKY_CLIENT_SECRET
-# (GitHub: Settings > Secrets and variables > Actions > New repository secret).
-name: Refresh hourly arrival profile
-
+name: Refresh private arrival history
 on:
   schedule:
-    - cron: "23 4 * * 1"     # every Monday 04:23 UTC
-  workflow_dispatch:          # also lets you run it by hand from the Actions tab
+    - cron: "23 3 * * 1"
+  workflow_dispatch:
 
 permissions:
-  contents: write             # to commit the updated profile
-
+  contents: write
+concurrency: triplanner-history
 jobs:
   refresh:
+    # A licensed private mirror must opt in. Never export to a public fork.
+    if: github.event.repository.private && vars.OPENSKY_LICENSED == 'true' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    timeout-minutes: 55
     steps:
       - uses: actions/checkout@v5
-
       - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
-
-      - run: pip install -r requirements.txt
-
-      - name: Build profile
+      - run: python -m pip install -r requirements.txt
+      - name: Fetch aggregate snapshot from Render
+        run: python refresh.py
         env:
-          OPENSKY_CLIENT_ID: ${{ secrets.OPENSKY_CLIENT_ID }}
-          OPENSKY_CLIENT_SECRET: ${{ secrets.OPENSKY_CLIENT_SECRET }}
-        shell: python
-        run: |
-          import json, os, runpy, sys
-          import requests
-          for name, field in [('OPENSKY_CLIENT_ID','clientId'), ('OPENSKY_CLIENT_SECRET','clientSecret')]:
-              value = os.environ.get(name, '').strip()
-              if value.startswith('{'):
-                  try:
-                      value = json.loads(value).get(field, '')
-                  except ValueError:
-                      raise SystemExit(f'::error::Invalid JSON in {name}') from None
-              value = value.strip().strip("\"'").strip()
-              if not value or any(c.isspace() for c in value):
-                  raise SystemExit(f'::error::Check {name} in Actions secrets')
-              os.environ[name] = value
-          sys.path.insert(0, os.path.abspath('air'))
-          try:
-              runpy.run_path('air/opensky_profile.py', run_name='__main__')
-          except requests.HTTPError as exc:
-              response = exc.response
-              if response.status_code in (400,401,403) and response.url.endswith('/token'):
-                  reason = 'OAuth request rejected'
-                  if b'invalid_client' in response.content:
-                      reason = 'Invalid or disabled OAuth client'
-                  raise SystemExit(f'::error::OpenSky HTTP {response.status_code}. {reason}. Check the matching clientId and clientSecret from one active OpenSky API client.') from None
-              raise
-
-      - name: Commit if changed
+          PRIVATE_REPOSITORY: ${{ github.event.repository.private }}
+          REFRESH_TOKEN: ${{ secrets.TRIPLANNER_REFRESH_TOKEN }}
+      - run: python validate_data.py
+      - name: Commit validated tables
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add air/hourly_profile.csv air/hourly_profile_meta.json air/flight_days.csv air/arrivals_10min.csv air/hub_arrivals.csv air/hub_departures.csv
-          git diff --cached --quiet || git commit -m "Weekly refresh of hourly arrival profile"
+          git add -f air/history.csv
+          git diff --cached --quiet || git commit -m "Refresh Triplanner licensed history and demand profiles"
           git push

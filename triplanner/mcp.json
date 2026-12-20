@@ -1,0 +1,14 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
+  "mcpServers": {
+    "triplanner": {
+      "type": "streamable-http",
+      "url": "https://flight-planner-pf5y.onrender.com/mcp",
+      "extensions": {
+        "com.openai": {
+          "auth": {"type": "api_key", "headerScheme": "bearer"}
+        }
+      }
+    }
+  }
+}

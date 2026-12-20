@@ -17,14 +17,16 @@ import argparse
 from math import floor
 from zoneinfo import ZoneInfo
 import sys
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import pandas as pd
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent))
 sys.path.insert(0, str(HERE.parent / "air"))   # arrival_check.py lives in ../air
 
+import services
 import tfl_api as tfl                           # noqa: E402
 
 COMFORT_MIN = 15          # slack at or above this: "comfortable"; 0 to 15: "tight"
@@ -39,10 +41,22 @@ AIRSIDE = pd.read_csv(_csv if _csv.exists() else HERE / "airport_walk_times.csv"
 def border_queue(airport, terminal, at, passport, own_queue_pax=0):
     """Minutes in the border queue if you reach it at datetime `at`. Uses arrival_check."""
     import arrival_check as ac
-    eligible = ac.egate_check(passport)["egate_eligible"] if passport else False
+    eligible = passport if isinstance(passport, bool) else (ac.egate_check(passport)["egate_eligible"] if passport else False)
     q = ac.queue_at(airport, terminal, ac.DAYS[at.weekday()], at.hour * 60 + at.minute,
                     bool(eligible), own_queue_pax)
     return round(q["wait_min"]), ("eGates" if eligible else "staffed desks"), "model (uncalibrated)"
+
+
+LONDON = ZoneInfo("Europe/London")
+
+
+def _utc(local):
+    # Internal local datetimes retain fold, including repeated autumn hours.
+    return local.replace(tzinfo=LONDON).astimezone(timezone.utc)
+
+
+def shift(local, minutes):
+    return (_utc(local) + timedelta(minutes=float(minutes))).astimezone(LONDON).replace(tzinfo=None)
 
 
 def airside(airport, terminal, landing, passport=None, bags=False, queue_min=None, own_queue_pax=0):
@@ -55,7 +69,7 @@ def airside(airport, terminal, landing, passport=None, bags=False, queue_min=Non
     def add(label, minutes, source):
         nonlocal t
         start = t
-        t = t + timedelta(minutes=float(minutes))
+        t = shift(t, minutes)
         steps.append({"date": start.date().isoformat(), "time": start.strftime("%H:%M"), "step": label, "minutes": round(float(minutes)),
                       "source": source})
 
@@ -69,8 +83,8 @@ def airside(airport, terminal, landing, passport=None, bags=False, queue_min=Non
         queue_type, src = "what-if", "input"
     add(f"Border queue ({queue_type})", queue_min, src)
     if bags:
-        ready = landing + timedelta(minutes=float(a.bags_ready_after_landing_min))
-        wait = max(BAG_AFTER_BORDER_MIN, (ready - t).total_seconds() / 60)
+        ready = shift(landing, a.bags_ready_after_landing_min)
+        wait = max(BAG_AFTER_BORDER_MIN, (_utc(ready) - _utc(t)).total_seconds() / 60)
         add("Collect bags", wait, "estimate")
     add("Walk to the airport station", a.to_station_min, "estimate")
     return t, steps, (float(a.station_lat), float(a.station_lon))
@@ -93,7 +107,11 @@ def station_origin(airport, terminal):
 
 def _dt(s):
     dt = datetime.fromisoformat(s)
-    return dt.astimezone(ZoneInfo("Europe/London")).replace(tzinfo=None) if dt.tzinfo else dt
+    if dt.tzinfo:
+        return dt.astimezone(LONDON).replace(tzinfo=None)
+    if dt.replace(tzinfo=LONDON).utcoffset() != dt.replace(tzinfo=LONDON, fold=1).utcoffset():
+        raise tfl.TfLError(502, "Ambiguous or nonexistent local time", "TfL")
+    return dt
 
 
 def transit_legs(journey):
@@ -164,31 +182,10 @@ def get_off_at(legs):
 
 
 # ---------------------------------------------------------------- status
-def line_notes(legs, day):
-    ids = sorted({l["line_id"] for l in legs if l.get("line_id") and l["mode"] != "walking"})
-    if not ids:
-        return []
-    d = day.strftime("%Y-%m-%d")
-    d_next = (day + timedelta(days=1)).strftime("%Y-%m-%d")   # TfL rejects start == end (400)
-    rows, failed = [], []
-    for lid in ids:
-        try:
-            rows += (tfl.line_status([lid]) if day.date() == datetime.now(ZoneInfo("Europe/London")).date()
-                     else tfl.line_status([lid], start=d, end=d_next))
-        except Exception as e:
-            failed.append(f"{lid} ({getattr(e, 'status', type(e).__name__)})")
-    notes = [f"No TfL status for: {', '.join(failed)}"] if failed else []
-    for r in rows:
-        for s in r.get("lineStatuses", []):
-            if s.get("statusSeverity") != 10:           # 10 = Good Service
-                notes.append(f"{r['name']}: {s.get('statusSeverityDescription')}"
-                             + (f" ({s['reason'][:140]})" if s.get("reason") else ""))
-    return notes
-
-
 # ---------------------------------------------------------------- the plan
 def plan(airport, terminal, landing, destination, goal=None, passport=None, bags=False,
-         step_free=False, queue_min=None, own_queue_pax=0, options=3, extras=True, buffer_min=COMFORT_MIN):
+         step_free=False, queue_min=None, own_queue_pax=0, options=3, extras=True, buffer_min=COMFORT_MIN,
+         avoid_lines=None):
     """Full door-to-door plan. landing/goal are datetimes (London time).
     extras=False skips line status and latest landing (fewer TfL calls),
     used when many flights are compared at once."""
@@ -199,37 +196,58 @@ def plan(airport, terminal, landing, destination, goal=None, passport=None, bags
     origin = station_origin(airport, terminal)
     res, destination, matched = journey_resolved(origin, destination, date=ready.strftime("%Y%m%d"),
                       time_hhmm=ready.strftime("%H%M"), time_is="Departing", accessibility=access)
-    # TfL can return an earlier alternative that the passenger cannot catch.
-    journeys = sorted((j for j in res.get("journeys", []) if j.get("legs") and
-                       _dt(j["legs"][0]["departureTime"]) >= ready),
-                      key=lambda j: _dt(j["arrivalDateTime"]))[:options]
+    # Only use reachable, unaffected options, including in the reverse search.
+    reachable = [j for j in res.get("journeys", []) if j.get("legs") and
+                 _utc(_dt(j["legs"][0]["departureTime"])) >= _utc(ready)]
+    blocked = {services.identifier(line) for line in avoid_lines or []}
+    reports = services.reports(sorted(set().union(*(services.line_ids(j) for j in reachable))),
+                               ready.date()) if extras else {}
+    blocked.update(reports.get("avoid_lines", []))
+    journeys = sorted((j for j in reachable if not blocked.intersection(services.line_ids(j))),
+                      key=lambda j: _utc(_dt(j["arrivalDateTime"])))[:options]
+    if not journeys and reachable and blocked:
+        # Ask for a different set of routes when all fastest journeys are affected.
+        other, _, _ = journey_resolved(origin, destination, date=ready.strftime("%Y%m%d"),
+            time_hhmm=ready.strftime("%H%M"), time_is="Departing", accessibility=access,
+            journey_preference="LeastInterchange")
+        candidates = [j for j in other.get("journeys", []) if j.get("legs")
+                      and _utc(_dt(j["legs"][0]["departureTime"])) >= _utc(ready)]
+        if extras:
+            more = services.reports(sorted(set().union(*(services.line_ids(j) for j in candidates))), ready.date())
+            blocked.update(more["avoid_lines"])
+            reports["lines"].extend(more["lines"])
+            reports["errors"].extend(more["errors"])
+        journeys = sorted((j for j in candidates if not blocked.intersection(services.line_ids(j))),
+                          key=lambda j: _utc(_dt(j["arrivalDateTime"])))[:options]
     if not journeys:
         return {"verdict": "No TfL journey found", "airside": steps, "options": [],
-                "note": "TfL could not plan to this destination; try a postcode"}
+                "source": "TfL", "reason": "No usable journey returned",
+                "avoided_lines": sorted(blocked), "errors": reports.get("errors", [])}
 
     out = []
     for letter, j in zip("ABCDEFGH", journeys):
         legs = describe_journey(j)
         arrive = _dt(j["arrivalDateTime"])
-        slack = (goal - arrive).total_seconds() / 60 if goal else None
+        slack = (_utc(goal) - _utc(arrive)).total_seconds() / 60 if goal else None
         out.append({"option": letter, "get_off_at": get_off_at(legs), "arrive": arrive.strftime("%H:%M"), "slack_min": None if slack is None else floor(slack),
                     "arrive_date": arrive.date().isoformat(),
                     "meets_buffer": None if slack is None else slack >= buffer_min,
-                    "wait_at_station_min": floor((_dt(j["legs"][0]["departureTime"]) - ready).total_seconds() / 60),
+                    "wait_at_station_min": floor((_utc(_dt(j["legs"][0]["departureTime"])) - _utc(ready)).total_seconds() / 60),
                     "duration": j["duration"], "fare": fare_text(j), "legs": legs})
 
     best = out[0]
     if not extras:
         return {"verdict": verdict(best["slack_min"], best["arrive"], goal, buffer_min), "destination_matched": matched,
             "alternative_places": res.get("alternative_places", []),
-                "ready_at_station": ready.strftime("%H:%M"), "airside": steps, "options": out}
-    notes = line_notes([l for o in out for l in o["legs"]], ready)
-    latest = latest_landing(airport, terminal, landing, destination, goal - timedelta(minutes=buffer_min),
-                            passport, bags, step_free, queue_min, own_queue_pax) if goal else None
+                "ready_at_station": ready.strftime("%H:%M"), "ready_date": ready.date().isoformat(), "airside": steps, "options": out}
+    notes = [r for r in reports["lines"] if r.get("disrupted")]
+    latest = latest_landing(airport, terminal, landing, destination, shift(goal, -buffer_min),
+                            passport, bags, step_free, queue_min, own_queue_pax, blocked) if goal else None
     return {"verdict": verdict(best["slack_min"], best["arrive"], goal, buffer_min), "destination_matched": matched,
             "alternative_places": res.get("alternative_places", []),
-            "ready_at_station": ready.strftime("%H:%M"), "airside": steps,
-            "options": out, "line_notes": notes,
+            "ready_at_station": ready.strftime("%H:%M"), "ready_date": ready.date().isoformat(), "airside": steps,
+            "options": out, "line_notes": notes, "errors": reports["errors"],
+            "avoided_lines": sorted(blocked), "attribution": services.ATTRIBUTION,
             "latest_landing": latest.strftime("%H:%M") if latest else None,
             "latest_landing_date": latest.date().isoformat() if latest else None}
 
@@ -245,15 +263,16 @@ def verdict(slack, arrive, goal, buffer_min=COMFORT_MIN):
 
 
 def latest_landing(airport, terminal, landing, destination, goal, passport, bags, step_free,
-                   queue_min, own_queue_pax):
+                   queue_min, own_queue_pax, blocked=()):
     """Latest landing that still reaches the door by goal (one TfL call, minute search with changing queues)."""
     access = "noSolidStairs,noEscalators" if step_free else None
     try:
         res, _, _ = journey_resolved(station_origin(airport, terminal), destination, date=goal.strftime("%Y%m%d"),
                           time_hhmm=goal.strftime("%H%M"), time_is="Arriving", accessibility=access)
-        must_be_at_station = max(_dt(j["legs"][0]["departureTime"]) for j in res["journeys"]
-                                 if j.get("legs") and _dt(j["arrivalDateTime"]) <= goal)
-    except (KeyError, ValueError, tfl.TfLError):
+        must_be_at_station = max((_dt(j["legs"][0]["departureTime"]) for j in res["journeys"]
+                                 if j.get("legs") and _utc(_dt(j["arrivalDateTime"])) <= _utc(goal)
+                                 and not set(blocked).intersection(services.line_ids(j))), key=_utc)
+    except (KeyError, ValueError):
         return None
     # Include station access walks. A two-step fixed point can miss queue peaks.
     guess = must_be_at_station.replace(second=0, microsecond=0)
@@ -262,9 +281,9 @@ def latest_landing(airport, terminal, landing, destination, goal, passport, bags
             ready, _, _ = airside(airport, terminal, guess, passport, bags, queue_min, own_queue_pax)
         except ValueError:
             return None
-        if ready <= must_be_at_station:
+        if _utc(ready) <= _utc(must_be_at_station):
             return guess
-        guess -= timedelta(minutes=1)
+        guess = shift(guess, -1)
     return None
 
 

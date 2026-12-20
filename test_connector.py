@@ -1,55 +1,38 @@
-"""
-Check agent_connector.py with live TfL data, the way Claude would call it.
-Start the connector first in another terminal:  python agent_connector.py
-Then run:                                        python test_connector.py
-Through a tunnel or host:                        python test_connector.py https://xxxx.trycloudflare.com/mcp
-About 15 TfL requests.
-"""
-import asyncio
-import json
+"""Optional HTTP smoke check. Never invokes FR24 or a flight-search connector."""
+import os
 import sys
-
-from mcp import Client
-
-CALLS = [
-    ("check_passport", {"nationality": "Chinese"}),
-    ("flight_info", {"flight_number": "EY61", "date": "2026-12-20"}),
-    ("plan_trip", {"airport": "LHR", "terminal": "T3", "landing": "2026-12-17 07:05",
-                   "destination": "SE1 9RA", "arrive_by": "10:00", "passport": "Chinese", "checked_bags": True}),
-    ("find_flights", {"origin": "MLE", "via": ["Abu Dhabi"], "date": "2026-12-20", "destination": "SE1 9RA",
-                      "arrive_by": "19:00", "passport": "Chinese"}),
-    ("line_status", {"lines": ["Jubilee", "Elizabeth line"]}),
-]
+from urllib.parse import urlsplit
+import requests
 
 
-async def main():
+def main():
     url = sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:8000/mcp"
-    async with Client(url) as c:
-        tools = await c.list_tools()
-        print("Tools:", ", ".join(t.name for t in tools.tools), "\n")
-        for name, args in CALLS:
-            r = await c.call_tool(name, args)
-            text = r.content[0].text
-            print(f"=== {name}  {'ERROR' if r.is_error else 'ok'}")
-            try:
-                data = json.loads(text)
-            except ValueError:
-                print(text[:500], "\n")
-                continue
-            if name == "plan_trip":
-                print(data["verdict"])
-                for o in data["options"]:
-                    print(f"  {o['option']}: get off at {o.get('get_off_at')}, door {o['arrive']}, "
-                          f"slack {o['slack_min']} min")
-                print("  latest landing:", data.get("latest_landing"), "| notes:", data.get("line_notes"), "\n")
-            elif name == "find_flights":
-                for f in data["flights"]:
-                    print(f"  {f['flight']} {f['airport']} {f['terminal']} scheduled {f['scheduled_landing']} "
-                          f"-> door {f.get('door')}, slack {f.get('slack_min')}")
-                print("  latest that works:", (data.get("latest_that_works") or {}).get("flight"), "\n")
-            else:
-                print(json.dumps(data, indent=1)[:600], "\n")
+    parts = urlsplit(url)
+    if parts.scheme != "https" and parts.hostname not in ("localhost", "127.0.0.1", "::1"):
+        raise SystemExit("Use HTTPS for remote MCP")
+    token = os.environ.get("TRIPLANNER_TOKEN")
+    if not token:
+        raise SystemExit("Set TRIPLANNER_TOKEN in this terminal")
+    headers = {"Authorization": f"Bearer {token}", "Accept": "application/json, text/event-stream"}
+
+    def rpc(method, params):
+        r = requests.post(url, json=dict(jsonrpc="2.0", id=1, method=method, params=params),
+                          headers=headers, timeout=40, allow_redirects=False)
+        r.raise_for_status()
+        return r.json()["result"]
+
+    tools = rpc("tools/list", {})["tools"]
+    print("Tools", [t["name"] for t in tools])
+    for name, arguments in [
+        ("check_passport", {"egate": True, "airport": "LHR"}),
+        ("find_flights", {"origin": "Shanghai", "date": "2027-01-14"}),
+        ("line_status", {"airport": "LGW", "lines": ["Gatwick Express"]}),
+    ]:
+        result = rpc("tools/call", dict(name=name, arguments=arguments))
+        if result.get("isError"):
+            raise SystemExit(result["content"][0]["text"])
+        print(name, result["content"][0]["text"][:500])
 
 
 if __name__ == "__main__":
-    asyncio.run(main())
+    main()

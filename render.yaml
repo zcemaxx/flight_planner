@@ -1,0 +1,33 @@
+services:
+  - type: web
+    name: flight-planner-pf5y
+    runtime: python
+    plan: starter
+    branch: main
+    autoDeployTrigger: commit
+    buildCommand: python -m pip install -r requirements.txt
+    startCommand: python agent_connector.py
+    healthCheckPath: /health
+    disk:
+      name: usage
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.12"
+      - key: USAGE_DB
+        value: /var/data/usage.sqlite3
+      - key: TESTER_TOKENS
+        sync: false
+      - key: TFL_APP_KEY
+        sync: false
+      - key: FR24_API_TOKEN
+        sync: false
+      - key: FR24_MODE
+        value: disabled
+      - key: FR24_DAILY_CAP
+        value: "0"
+      - key: PER_TOKEN_DAILY_CAP
+        value: "0"
+      - key: OPENSKY_LICENSED
+        value: "false"
