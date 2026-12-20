@@ -1,7 +1,7 @@
 """Export hourly model assumptions and residuals for each airport queue."""
 import csv
 from air import arrival_check as ac
-
+from pathlib import Path
 
 def audit():
     for airport, terminal in ac.DESKS:
@@ -22,7 +22,7 @@ def audit():
 
 
 if __name__ == "__main__":
-    with open("capacity.csv", "w", newline="", encoding="utf-8") as output:
+    with open(Path(__file__).with_name("capacity.csv"), "w", newline="", encoding="utf-8") as output:
         writer = csv.writer(output, lineterminator="\n")
         writer.writerow(["Airport", "Terminal", "Queue", "Assumed maximum passengers per hour",
                          "Weekly load", "Status", *[f"{h:02}:00" for h in range(24)]])

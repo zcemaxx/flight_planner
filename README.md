@@ -20,8 +20,8 @@ Use Python 3.12 in a virtual environment. Run in the repository root.
 python -m pip install -r requirements.txt
 python validate_data.py
 python -m unittest discover -v
-python check_heathrow.py
-python audit_capacity.py
+python python -m air.check_heathrow
+python python -m air.audit_capacity
 python agent_connector.py
 ```
 
@@ -84,5 +84,5 @@ The Heathrow target is at least 95% of modelled staffed passengers waiting at mo
 ## Maintenance
 
 - `air/opensky_profile.py` builds five outputs for the existing weekly workflow. The source airport must match before a curated terminal can override an observed arrival. Failed downloads or incomplete airport grids stop publication. The aircraft database is optional and absent from the public repository. Refreshes without it can change the seat mix. Configure OpenSky credentials through secrets only.
-- `validate_data.py` checks source CSV keys, airport grids, times and numeric ranges. It cannot verify airline schedules. `audit_capacity.py` and `check_heathrow.py` regenerate the two root-level diagnostic CSVs. Rerun after refreshing or changing assumptions. The existing weekly workflow updates source profiles only.
-- To assess forecasts, copy observations.csv outside the repository. Record a frozen prediction, observed minutes from joining the queue to reaching service, and the indicated group fields. Leave unavailable predictions blank. Run `python assess_waits.py /path/to/private.csv`. Keep personal and journey records off GitHub.
+- `validate_data.py` checks source CSV keys, airport grids, times and numeric ranges. It cannot verify airline schedules. `audit_capacity.py` and `	python -m air.check_heathrow` regenerate the two root-level diagnostic CSVs. Rerun after refreshing or changing assumptions. The existing weekly workflow updates source profiles only.
+- To assess forecasts, copy air/observations.csv outside the repository. Record a frozen prediction, observed minutes from joining the queue to reaching service, and the indicated group fields. Leave unavailable predictions blank. Run `python -m air.assess_waits /path/to/private.csv`. Keep personal and journey records off GitHub.

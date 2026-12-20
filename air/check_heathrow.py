@@ -1,7 +1,7 @@
 """Run at repository root. Reports passenger-weighted queue estimates, not observations."""
 import csv
 from air import arrival_check as ac
-
+from pathlib import Path
 
 def check(terminal):
     args = ("LHR", terminal)
@@ -34,7 +34,7 @@ def check(terminal):
 
 if __name__ == '__main__':
     rows = [check(t) for t in ('T2', 'T3', 'T4', 'T5')]
-    with open('heathrow-results.csv', 'w', newline='') as f:
+    with open(Path(__file__).with_name('heathrow-results.csv'), 'w', newline='') as f:
         writer = csv.writer(f, lineterminator="\n")
         writer.writerow(['Terminal','Effective desks','Overall within 90 (%)',
                          'Top three hours within 90 (%)','Max 04:00 residual','Overall check'])

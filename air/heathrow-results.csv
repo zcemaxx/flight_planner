@@ -1,5 +1,5 @@
 Terminal,Effective desks,Overall within 90 (%),Top three hours within 90 (%),Max 04:00 residual,Overall check
-T2,19,96.29,97.69,0.0,PASS
-T3,23,97.87,96.56,0.0,PASS
-T4,27,95.53,94.69,0.0,PASS
-T5,24,99.41,99.38,0.0,PASS
+T2,19,95.12,99.83,0.0,PASS
+T3,23,96.77,98.67,0.0,PASS
+T4,27,89.8,90.3,0.0,REVIEW
+T5,24,91.71,100.0,0.0,REVIEW
