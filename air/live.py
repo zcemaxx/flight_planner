@@ -77,7 +77,8 @@ def lookup(flight, day, airport, baseline=None):
     if not choices:
         raise usage.SourceError("FR24", "no matching ETA or landing for this flight and date")
     state, time, delta = min(choices, key=lambda r: abs(r[2] or 0))
-    return dict(source="live (Flightradar24)", flight=flight, airport=airport, status=state,
+    source = "cached (Flightradar24, up to 15 min old)" if cached else "live (Flightradar24)"
+    return dict(source=source, flight=flight, airport=airport, status=state,
                 landing=time.isoformat(timespec="minutes"), timezone=zone.key, cached=cached,
                 change_min=delta, changed_15_min=abs(delta) >= 15 if anchor else None)
 

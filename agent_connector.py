@@ -37,10 +37,15 @@ MAX_FLIGHTS_TESTED = 20
 LABELS = {"live": "TfL journey and status, FR24 confirmed status or dated flight connector",
           "model": "border queue, scenario slack and pickup range", "estimate": "airport movement and bags",
           "historic": "observed flights only", "input": "traveller or ticket"}
-INSTRUCTIONS = """Use Triplanner for travellers or drivers. Plan only. Never book, price or calculate times yourself.
-Use find_flights before a flight connector. History is unverified. Pass dated connector offers to compare_itineraries.
-Only use flight_info for a confirmed flight with a local arrival date. Report source errors without inventing values.
-For a driver ask for missing date, bags, assistance and meeting-point walk. Follow the triplanner skill."""
+INSTRUCTIONS = """Plan trips and pickups only. Never book or calculate times yourself. Never infer nationality.
+Ask travellers for passport country or eGate use, purpose, address, deadline or hotel, departure city and date,
+party size and bags. If country and eGate use are withheld, leave both unset and state standard staffed queue.
+Recap and wait for confirmation before searching. Ask how to rank. Use find_flights before a flight connector.
+History is unverified. Compare dated offers via compare_itineraries. Never invent missing data or substitute web results.
+For drivers ask for flight, arrival date, terminal, bags, assistance and meeting-point walk. Use flight_info only for
+confirmed flights. Planning is public. Only fresh paid lookups require authorisation. Never request credentials in chat.
+If live status is unavailable, say so. Ask for a ticket time or passenger update to plan a clearly labelled scenario
+with plan_trip or predict_pickup. Never claim a schedule is a live observation."""
 
 
 class TriplannerServer(MCPServer):
@@ -174,7 +179,8 @@ def check_passport(nationality: str = "", airport: str = "LHR", egate: bool | No
 def flight_info(flight_number: str, date: str, scheduled_legs: list[tt.Leg] | None = None,
                 airport: str = "LHR", confirmed: bool = False, baseline_landing: str = "",
                 departure_local: str = "", origin: str = "") -> dict[str, object]:
-    """FR24 for a confirmed flight only. Date is scheduled local arrival YYYY-MM-DD.
+    """Confirmed flight only. Ticket lookup and cached status are public. Fresh FR24 calls need authorisation.
+    Date is scheduled local arrival YYYY-MM-DD. Never ask for a token in chat.
     Supply baseline_landing from ticket for movement checks, and departure_local + origin IATA
     for the hourly recheck start. Supplied scheduled_legs only look up tickets offline."""
     day = datetime.strptime(date, "%Y-%m-%d").date()
@@ -545,7 +551,7 @@ def line_status(lines: list[str] | None = None, date: str = "", airport: str = "
 
 def http_app():
     from starlette.middleware.base import BaseHTTPMiddleware
-    from starlette.responses import JSONResponse, PlainTextResponse
+    from starlette.responses import PlainTextResponse
 
     app = server.streamable_http_app(
         json_response=True, stateless_http=True,
@@ -559,11 +565,17 @@ def http_app():
             return await call_next(request)
         if request.url.path == "/internal/refresh" and request.method == "POST":
             return await refresh.handle(request)
-        auth = request.headers.get("authorization", "")
-        digest = hashlib.sha256(auth.removeprefix("Bearer ").encode()).hexdigest()
-        if not auth.startswith("Bearer ") or not any(hmac.compare_digest(digest, t) for t in tokens):
-            return JSONResponse({"source": "access", "reason": "tester token required"}, status_code=401)
-        reset = usage.tester.set(digest)
+        # Discovery and free tools stay available even when credentials are absent
+        # or stale. Only a verified identity can reserve provider credits.
+        identity = ""
+        headers = request.headers.getlist("authorization")
+        if len(headers) == 1:
+            scheme, _, value = headers[0].partition(" ")
+            if scheme.lower() == "bearer" and value:
+                digest = hashlib.sha256(value.encode()).hexdigest()
+                if any(hmac.compare_digest(digest, t) for t in tokens):
+                    identity = digest
+        reset = usage.tester.set(identity)
         try:
             return await call_next(request)
         finally:

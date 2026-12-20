@@ -1,5 +1,4 @@
-"""Optional HTTP smoke check. Never invokes FR24 or a flight-search connector."""
-import os
+"""Public HTTP smoke check. No credentials, FR24 or flight-search connector."""
 import sys
 from urllib.parse import urlsplit
 import requests
@@ -10,10 +9,7 @@ def main():
     parts = urlsplit(url)
     if parts.scheme != "https" and parts.hostname not in ("localhost", "127.0.0.1", "::1"):
         raise SystemExit("Use HTTPS for remote MCP")
-    token = os.environ.get("TRIPLANNER_TOKEN")
-    if not token:
-        raise SystemExit("Set TRIPLANNER_TOKEN in this terminal")
-    headers = {"Authorization": f"Bearer {token}", "Accept": "application/json, text/event-stream"}
+    headers = {"Accept": "application/json, text/event-stream"}
 
     def rpc(method, params):
         r = requests.post(url, json=dict(jsonrpc="2.0", id=1, method=method, params=params),
@@ -22,9 +18,12 @@ def main():
         return r.json()["result"]
 
     tools = rpc("tools/list", {})["tools"]
+    if {t["name"] for t in tools} != {"check_passport", "flight_info", "plan_trip", "predict_pickup",
+                                       "find_flights", "compare_itineraries", "line_status"}:
+        raise SystemExit("Incomplete Triplanner tool inventory")
     print("Tools", [t["name"] for t in tools])
     for name, arguments in [
-        ("check_passport", {"egate": True, "airport": "LHR"}),
+        ("check_passport", {"airport": "LHR"}),
         ("find_flights", {"origin": "Shanghai", "date": "2027-01-14"}),
         ("line_status", {"airport": "LGW", "lines": ["Gatwick Express"]}),
     ]:

@@ -6,7 +6,7 @@
       "url": "https://flight-planner-pf5y.onrender.com/mcp",
       "extensions": {
         "com.openai": {
-          "auth": {"type": "api_key", "headerScheme": "bearer"}
+          "auth": {"type": "none"}
         }
       }
     }

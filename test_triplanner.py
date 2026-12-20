@@ -146,30 +146,68 @@ class Transport(unittest.TestCase):
         self.day = datetime.now(timezone.utc).date().isoformat()
         self.args = dict(airport="LHR", flight_number="BA298", confirmed=True, date=self.day)
 
-    def call(self, tool, args, token="alpha"):
-        r = self.client.post("/mcp", headers={"Authorization": "Bearer " + token,
-             "Accept": "application/json, text/event-stream"}, json=dict(jsonrpc="2.0", id=1,
+    def call(self, tool, args, token=None):
+        headers = {"Accept": "application/json, text/event-stream"}
+        if token is not None:
+            headers["Authorization"] = "Bearer " + token
+        r = self.client.post("/mcp", headers=headers, json=dict(jsonrpc="2.0", id=1,
              method="tools/call", params=dict(name=tool, arguments=args)))
         self.assertEqual(r.status_code, 200)
         return r.json()["result"]["structuredContent"]
 
     def test_health_auth_and_date_question(self):
         self.assertEqual(self.client.get("/health").text, "ok")
-        self.assertEqual(self.client.post("/mcp").status_code, 401)
-        self.assertEqual(self.client.post("/mcp", headers={"Authorization": "Bearer unknown"}).status_code, 401)
         self.assertEqual(self.client.post("/internal/refresh").status_code, 403)
+        with patch.dict(os.environ, {"OPENSKY_LICENSED": "true", "REFRESH_TOKEN": "separate"}):
+            for headers in ({}, {"Authorization": "Bearer alpha"}):
+                self.assertEqual(self.client.post("/internal/refresh", headers=headers).status_code, 401)
         self.assertEqual(self.call("flight_info", {"flight_number": "BA298"})["source"], "input")
         self.assertEqual(self.call("flight_info", dict(self.args, confirmed=False))["source"], "input")
         self.request.assert_not_called()
 
-    def test_no_tokens_fail_closed(self):
+    def test_public_free_tools_and_ticket(self):
+        for token in (None, "unknown"):
+            self.assertEqual(self.call("check_passport", {}, token)["queue"], "Standard staffed queue assumed")
+        self.assertTrue(self.call("find_flights", {"origin": "Beijing", "date": self.day})["flights"])
+        legs = [dict(flight="BA298", origin="ORD", destination="LHR", terminal="T5", source="ticket",
+                     departure_local="2026-12-23 19:00", arrival_local="2026-12-24 09:00")]
+        ticket = self.call("flight_info", dict(flight_number="BA298", date="2026-12-24", scheduled_legs=legs))
+        self.assertEqual(ticket["matches"][0]["flight"], "BA298")
+        with patch.object(c.gp, "station_origin", return_value="fixture"), patch.object(
+                c.tfl, "journey", return_value={"journeys": [ride()]}), patch.object(
+                c.tfl, "line_status", side_effect=report):
+            plan = self.call("plan_trip", dict(airport="LHR", terminal="T2", landing="2026-12-24 05:00",
+                                               destination="London Bridge", arrive_by="10:00"))
+            self.assertEqual(plan["options"][0]["get_off_at"], "London Bridge")
+            self.assertEqual(self.call("line_status", {"airport": "LGW"})["avoid_lines"], ["gatwick-express"])
+        self.request.assert_not_called()
+
+    def test_only_valid_bearer_can_spend(self):
+        for token in (None, "wrong", "alpha-extra", "Bearer alpha"):
+            self.assertEqual(self.call("flight_info", self.args, token)["reason"], usage.PAID_AUTH_REQUIRED)
+        self.request.assert_not_called()
+        with usage.transaction() as db:
+            self.assertEqual(db.execute("SELECT count(*) FROM quotas").fetchone()[0], 0)
+            self.assertEqual(db.execute("SELECT count(*) FROM daily WHERE source='FR24'").fetchone()[0], 0)
+
+    def test_no_tokens_fail_closed_for_paid_calls_only(self):
         with patch.dict(os.environ, {"TESTER_TOKENS": ""}):
-            client = TestClient(c.http_app(), base_url="http://localhost:8000")
-            self.assertEqual(client.post("/mcp", headers={"Authorization": "Bearer alpha"}).status_code, 401)
+            with TestClient(c.http_app(), base_url="http://localhost:8000") as client:
+                with patch.object(self, "client", client):
+                    self.assertTrue(self.call("check_passport", {"egate": True})["egate_eligible"])
+                    self.assertEqual(self.call("flight_info", self.args, "alpha")["reason"], usage.PAID_AUTH_REQUIRED)
+        self.request.assert_not_called()
+
+    def test_disabled_fr24_does_not_block_planning(self):
+        with patch.dict(os.environ, {"FR24_MODE": "disabled"}):
+            self.assertEqual(self.call("flight_info", self.args)["reason"], "live status is not configured")
+            pickup = self.call("predict_pickup", dict(airport="LHR", terminal="T5", landing=self.day+" 10:00",
+                                                        exit_walk_min=8, border_queue_min=10))
+            self.assertIsNotNone(pickup["be_there"])
+        self.request.assert_not_called()
 
     def test_schema_and_connector_payload(self):
-        response = self.client.post("/mcp", headers={"Authorization": "Bearer alpha",
-            "Accept": "application/json, text/event-stream"},
+        response = self.client.post("/mcp", headers={"Accept": "application/json, text/event-stream"},
             json=dict(jsonrpc="2.0", id=3, method="tools/list"))
         tools = response.json()["result"]["tools"]
         self.assertEqual(len(tools), 7)
@@ -186,22 +224,27 @@ class Transport(unittest.TestCase):
 
     def test_failure_no_estimate(self):
         self.request.side_effect = requests.Timeout()
-        self.assertEqual(self.call("flight_info", self.args),
+        self.assertEqual(self.call("flight_info", self.args, "alpha"),
                          dict(source="FR24", reason="flight status unavailable"))
 
     def test_shared_cache_and_caps(self):
         self.request.return_value.json.return_value = {"data": [
             dict(flight="BA298", dest_iata="LHR", eta=self.day+"T09:30:00Z"),
             dict(flight="BA299", dest_iata="LHR", eta=self.day+"T11:30:00Z")]}
-        self.assertFalse(self.call("flight_info", self.args)["cached"])
+        self.assertFalse(self.call("flight_info", self.args, "alpha")["cached"])
+        cached = self.call("flight_info", self.args)
+        self.assertTrue(cached["cached"])
+        self.assertIn("cached", cached["source"])
         self.assertTrue(self.call("flight_info", self.args, "beta")["cached"])
         two = dict(self.args, flight_number="BA299")
-        limited = self.call("flight_info", two)
+        self.assertEqual(self.call("flight_info", two)["reason"], usage.PAID_AUTH_REQUIRED)
+        limited = self.call("flight_info", two, "alpha")
         self.assertEqual(limited["reason"], usage.LIMIT)
         self.assertIn(limited["fallback"]["source"], ["model", "historic"])
         self.assertFalse(self.call("flight_info", two, "beta")["cached"])
         with patch.dict(os.environ, {"PER_TOKEN_DAILY_CAP": "10"}), patch.object(live, "monotonic", return_value=10**13):
-            self.assertEqual(self.call("flight_info", self.args)["reason"], usage.LIMIT)
+            self.assertEqual(self.call("flight_info", self.args)["reason"], usage.PAID_AUTH_REQUIRED)
+            self.assertEqual(self.call("flight_info", self.args, "alpha")["reason"], usage.LIMIT)
         self.assertEqual(self.request.call_count, 2)
         with usage.transaction() as db:
             self.assertEqual(db.execute("SELECT calls, credits FROM daily WHERE source='FR24'").fetchone(), (2, 32))
@@ -213,7 +256,7 @@ class Transport(unittest.TestCase):
                 "json.return_value": {"data": [dict(flight="BA298", dest_icao="EGLL", flight_ended=True,
                                                      datetime_landed=self.day+"T09:30:00Z")]}})]
             result = self.call("flight_info", dict(self.args, baseline_landing=self.day+" 09:00",
-                                departure_local=self.day+" 01:00", origin="ORD"))
+                                departure_local=self.day+" 01:00", origin="ORD"), "alpha")
         self.assertTrue(result["changed_15_min"])
         self.assertEqual(result["status"], "landed")
         self.assertIn("19:00", result["recheck_start"])
@@ -225,7 +268,7 @@ class Transport(unittest.TestCase):
 
     def test_logs_redacted(self):
         with self.assertLogs("triplanner", "INFO") as logs:
-            self.call("check_passport", {"nationality": "Chinese"})
+            self.call("check_passport", {"nationality": "Chinese"}, "alpha")
         self.assertNotIn("Chinese", str(logs.output))
         self.assertNotIn("alpha", str(logs.output))
         self.assertEqual(set(json.loads(logs.records[0].getMessage())), {"tool", "airport", "outcome", "credits"})

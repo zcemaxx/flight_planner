@@ -8,6 +8,7 @@ import sqlite3
 tester = ContextVar("tester", default="")
 cost = ContextVar("cost", default=0)
 LIMIT = "live data limit reached today"
+PAID_AUTH_REQUIRED = "Authorisation required for a new paid FR24 request. Use a supplied landing time for free planning."
 
 
 class SourceError(Exception):
@@ -45,9 +46,10 @@ def record(source, *, calls=1, errors=0, credits=0, day=None):
 
 
 def reserve():
+    """Fail closed before every billable request, including a second status query."""
     day, who = today(), tester.get()
     if not who:
-        raise SourceError("access", "tester token required")
+        raise SourceError("FR24", PAID_AUTH_REQUIRED)
     with transaction() as db:
         total, personal = db.execute("SELECT coalesce(sum(calls),0), "
             "coalesce(sum(case when tester=? then calls end),0) FROM quotas WHERE day=?", (who, day)).fetchone()

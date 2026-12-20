@@ -33,7 +33,8 @@ def build():
         server = mcp["mcpServers"]["triplanner"]
         assert server["url"] == "https://flight-planner-pf5y.onrender.com/mcp"
         assert server["type"] == "streamable-http"
-        assert server["extensions"]["com.openai"]["auth"] == {"type": "api_key", "headerScheme": "bearer"}
+        assert server["extensions"]["com.openai"]["auth"] == {"type": "none"}
+        assert "headers" not in server
         start, header, body = archive.read("skills/triplanner/SKILL.md").decode().split("---", 2)
         meta = yaml.safe_load(header)
         assert not start and meta["name"] == plugin["name"] == PLUGIN.name

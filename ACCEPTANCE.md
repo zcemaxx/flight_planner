@@ -15,5 +15,7 @@ Run `python -m unittest discover -v` for the server and authenticated HTTP fixtu
 | 9 | Suspend Gatwick Express with a Thameslink alternative. | Show the disruption and exclude the suspended service from routing. |
 | 10 | Start a fresh chat using only the filled recheck prompt from the skill. | Compare with the original landing, give the changed plan or “No change”, and on landing remind the user to stop the task. |
 | 11 | Repeat case 1 without any flight connector. | Show “historically operated, not verified”, no prices and a suggestion to connect flight search. |
+| 12 | Connect with No authentication, including when TESTER_TOKENS is empty. | Discover seven tools and complete free planning. Missing and invalid tokens cannot reserve FR24 credits. |
+| 13 | Populate the FR24 fixture cache using an authorised request. Repeat anonymously before and after expiry. | The cache hit is labelled. The expired entry requires authorisation. No public request contacts FR24. |
 
 The new tests in test_triplanner.py use synthetic connector fares, times and transport responses. The historical shortlist reads the repository's bundled observation tables. The package validator checks the skill and MCP binding separately.
