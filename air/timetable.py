@@ -13,7 +13,9 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 
 ROOT = Path(__file__).resolve().parent
 UTC = timezone.utc
-LONDON = {"LHR": ("T2", "T3", "T4", "T5"), "LGW": ("N", "S")}
+from air.registry import ENABLED
+
+LONDON = {code: tuple(item["terminals"]) for code, item in ENABLED.items()}
 CONNECTION_TOLERANCE_MIN = 10
 CONNECTION_WINDOW = {"normal": (45, 240), "long": (240, 1440)}
 
@@ -108,59 +110,6 @@ class Leg(BaseModel):
         if self.destination in LONDON and self.terminal not in LONDON[self.destination]:
             raise ValueError("London arrival terminal required (T2–T5 or N/S)")
         return self
-
-
-def observations(number, day):
-    """FR24 Flight Summary Full. Sandbox records are never itinerary matches."""
-    import os
-    import requests
-    from datetime import timedelta
-    flight = key(number)
-    if not re.fullmatch(r"[A-Z0-9]{2,3}[0-9]{1,4}[A-Z]?", flight):
-        raise ValueError("Enter one airline flight number")
-    token = os.getenv("FR24_API_TOKEN", "").strip().strip("\"'").strip()
-    if token.lower().startswith("bearer "):
-        token = token[7:].strip()
-    mode = os.getenv("FR24_MODE", "sandbox").strip().lower()
-    result = dict(matches=[], observations=[], source="FR24 Flight Summary Full", mode=mode)
-    now = datetime.now(UTC)
-    if day and day > (now + timedelta(hours=14)).date():
-        return dict(result, note="Future flight. Supply dated scheduled legs.")
-    if not token or mode not in ("sandbox", "production"):
-        return dict(result, note="Configure FR24_API_TOKEN and FR24_MODE on the server.")
-    end = min(now, datetime(day.year, day.month, day.day, tzinfo=UTC) + timedelta(hours=36)) if day else now
-    start = end - timedelta(days=4)
-    try:
-        response = requests.get("https://fr24api.flightradar24.com/api/flight-summary/full",
-            headers={"Authorization":"Bearer "+token, "Accept-Version":"v1",
-                     "Accept":"application/json","User-Agent":"flight-planner/1.0 (MCP)"},
-            params={"flights":flight, "limit":10, "flight_datetime_from":start.strftime("%Y-%m-%dT%H:%M:%S"),
-                    "flight_datetime_to":end.strftime("%Y-%m-%dT%H:%M:%S")}, timeout=15)
-        response.raise_for_status()
-        rows = response.json()["data"]
-        if not isinstance(rows,list):
-            raise ValueError()
-    except (requests.RequestException, ValueError, KeyError, TypeError):
-        return dict(result, note="FR24 unavailable. Check the server token and API access.")
-    if mode == "sandbox":
-        return dict(result, sample_count=len(rows), note="Sandbox sample only. No verified flight matches.")
-    for row in rows:
-        if not isinstance(row,dict) or key(row.get("flight") or "") != flight:
-            continue
-        dest = row.get("dest_iata_actual") or row.get("dest_iata")
-        if dest not in airports() or not row.get("datetime_landed"):
-            continue
-        try:
-            dt = datetime.fromisoformat(row["datetime_landed"].replace("Z","+00:00"))
-            if dt.tzinfo is None:
-                dt = dt.replace(tzinfo=UTC)
-            arrival = dt.astimezone(ZoneInfo(airports()[dest]["tz"]))
-        except (ValueError, AttributeError, KeyError):
-            continue
-        if not day or arrival.date() == day:
-            result["observations"].append(dict(flight=flight, origin=row.get("orig_iata"),
-                destination=dest, landed_local=arrival.isoformat()))
-    return dict(result, note="Observed landings only. Supply scheduled legs for connections.")
 
 
 def schedules(supplied=None):

@@ -1,0 +1,11 @@
+{
+  "iata": "LGW", "icao": "EGKK", "name": "Gatwick", "enabled": true,
+  "timezone": "Europe/London", "country": "GB",
+  "terminals": {
+    "N": {"alias": "North", "desks": 30, "egates": 25},
+    "S": {"alias": "South", "desks": 15, "egates": 25}
+  },
+  "ground": "TfL", "status": "TfL",
+  "lines": ["gatwick-express", "southern", "thameslink"],
+  "taxi_min": 10, "pickup_margin_min": 15
+}

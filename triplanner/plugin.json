@@ -1,0 +1,30 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "triplanner",
+  "version": "1.0.0",
+  "description": "Plan Heathrow and Gatwick arrivals, compare dated flight offers and time airport pickups.",
+  "author": {"name": "Triplanner"},
+  "repository": "https://github.com/zcemaxx/flight_planner",
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "Triplanner",
+        "shortDescription": "London arrivals and pickups",
+        "longDescription": "Compare flights from your travel connector, check a meeting deadline and plan onward travel or a pickup from Heathrow or Gatwick. Requires a Triplanner tester token.",
+        "developerName": "Triplanner",
+        "category": "Travel",
+        "logo": "./assets/day.svg",
+        "composerIcon": "./assets/day.svg",
+        "logoDark": "./assets/night.svg",
+        "composerIconDark": "./assets/night.svg",
+        "brandColor": "#063D48",
+        "brandColorDark": "#8AEAD2",
+        "defaultPrompt": [
+          "Help my family get from Shanghai to our London hotel.",
+          "When should I meet BA298 at Heathrow?",
+          "Can I reach London Bridge by 10 am on Thursday from Beijing?"
+        ]
+      }
+    }
+  }
+}

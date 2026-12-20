@@ -16,3 +16,9 @@ stop_structure_*.xml
 .ipynb_checkpoints/
 __pycache__/
 .vscode/
+.venv/
+dist/
+*.sqlite3*
+.env.*
+!.env.example
+air/history.csv

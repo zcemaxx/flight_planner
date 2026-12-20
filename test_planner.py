@@ -52,7 +52,8 @@ class Planner(unittest.TestCase):
 
     def test_pickup_after_midnight(self):
         result=c.predict_pickup("LGW","South","2026-12-19 23:40","Indian",True,10,5)
-        self.assertEqual(result["pickup_london"],"2026-12-20T00:20")
+        self.assertEqual(result["steps"][1]["step"], "Taxi to stand")
+        self.assertEqual(result["pickup_london"],"2026-12-20T00:30+00:00")
         self.assertFalse(any("station" in s["step"] for s in result["steps"]))
 
     def test_no_pickup_walk(self):

@@ -1,0 +1,13 @@
+{
+  "iata": "LHR", "icao": "EGLL", "name": "Heathrow", "enabled": true,
+  "timezone": "Europe/London", "country": "GB",
+  "terminals": {
+    "T2": {"desks": 19, "egates": 15},
+    "T3": {"desks": 23, "egates": 15},
+    "T4": {"desks": 27, "egates": 10},
+    "T5": {"desks": 24, "egates": 24}
+  },
+  "ground": "TfL", "status": "TfL",
+  "lines": ["elizabeth", "piccadilly", "heathrow-express"],
+  "taxi_min": 10, "pickup_margin_min": 15
+}

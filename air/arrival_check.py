@@ -16,6 +16,9 @@ from math import isfinite
 from functools import lru_cache
 import json
 import pandas as pd
+if __name__ == "__main__":
+    import sys
+    sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 P = lambda name: os.path.join(BASE_DIR, name)
@@ -31,30 +34,23 @@ PER_DESK_PER_HOUR = 30   # passengers one officer processes per hour
 # Effective desk equivalents at full throughput. Heathrow values target 95% of
 # staffed passengers waiting <=90 minutes on the 7-13 Dec 2026 profile.
 # Physical desk counts remain unverified. Gatwick assumptions are unchanged.
-DESKS = {
-    ("LHR", "T2"): 19,
-    ("LHR", "T3"): 23,
-    ("LHR", "T4"): 27,
-    ("LHR", "T5"): 24,
-    ("LGW", "N"): 30,
-    ("LGW", "S"): 15,
-}
+from air.registry import ENABLED, capacities
+
+DESKS = capacities("desks")
 # Provisional effective throughput fractions, London local time.
 NORMAL, ENHANCED, FULL = 0.70, 0.85, 1.0
 EARLIEST_FULL_HOUR = 7
 RESET_HOUR = 4
 
 # eGates: capacity = gates installed x share open x passengers per gate per minute x 60
-EGATES = {("LHR", "T2"): 15, ("LHR", "T3"): 15, ("LHR", "T4"): 10, ("LHR", "T5"): 24,    # ICIBI inspection, Feb 2021
-          ("LGW", "N"): 25, ("LGW", "S"): 25}
+EGATES = capacities("egates")
 #https://assets.publishing.service.gov.uk/government/uploads/system/uploads/attachment_data/file/1045688/An_inspection_of_ePassport_gates_June_2020_to_January_2021.pdf
 EGATE_PER_MIN = 3        # passengers one gate clears per minute (about 20 s each)
 
 SLOT_MIN = 10
 
-TERMINAL_NAME = {("LGW", "N"): "Gatwick North", ("LGW", "S"): "Gatwick South",
-                 ("LHR", "T2"): "Heathrow T2", ("LHR", "T3"): "Heathrow T3",
-                 ("LHR", "T4"): "Heathrow T4", ("LHR", "T5"): "Heathrow T5"}
+TERMINAL_NAME = {(ap, term): ENABLED[ap]["name"] + " " + ENABLED[ap]["terminals"][term].get("alias", term)
+                 for ap, term in DESKS}
 
 
 # ---------------------------------------------------------------- tables
@@ -81,8 +77,8 @@ def data():
     lh = _read("long_haul_flights.csv")
     # Only flights landing in London feed the queue model. First legs to a hub (destination_icao
     # such as OMDB) are used by agent_connector.py for connections; a blank destination means London.
-    if "destination_icao" in lh.columns:
-        lh = lh[lh.destination_icao.str.strip().str.upper().isin(["", "EGLL", "EGKK"])].copy()
+    destinations = {v["icao"]: code for code, v in ENABLED.items()}
+    lh = lh[lh.destination_icao.str.strip().str.upper().isin(destinations)].copy()
     sa, sc, term, eg = _read("seats_by_airline.csv"), _read("seats_by_aircraft.csv"), _read("terminals.csv"), \
         _read("egate_countries.csv")
     airline_seats = {(r.airline_icao.upper(), r.typecode.upper()): float(r.seats)
@@ -91,7 +87,7 @@ def data():
     lh["seats"] = [airline_seats.get((a, t), type_seats.get(t, DEFAULT_SEATS))
                    for a, t in zip(lh.airline_icao.str.upper(), lh.typecode.str.upper())]
     lh["minute"] = pd.to_numeric(lh.typical_arrival_local.map(_minute), errors="coerce")
-    lh["airport"] = lh.terminal.map(lambda t: "LGW" if t in ("N", "S") else "LHR")
+    lh["airport"] = lh.destination_icao.map(destinations)
     lh["per_week"] = pd.to_numeric(lh.flights_per_week, errors="coerce").fillna(7).clip(upper=7)
     # Weekdays each flight landed in the profile week (flight_days.csv, written by opensky_profile.py).
     # Unseen flights are candidates with unconfirmed days, never confirmed departures.
@@ -462,7 +458,7 @@ def check_flights(flights, passport, sort_by="queue", top=5, window=WINDOW_MIN):
         place = TERMINAL_NAME.get((ap, term), f"{ap} {term or '(terminal unknown)'}")
         out = {"option": f.get("option"), "flight": f["flight"], "price_gbp": f.get("price_gbp"),
                "duration_h": f.get("duration_h"), "stops": f.get("stops"), "lands": f"{place} {t:%a %H:%M}"}
-        if ap not in ("LHR", "LGW") or term is None:
+        if ap not in ENABLED or term is None:
             out.update(est_queue="no queue data", _q=None, people_ahead=None, nearby=[],
                        summary=f"No queue estimate: {'terminal unknown' if term is None else 'airport not covered'}.")
             rows.append(out)

@@ -1,9 +1,9 @@
 """Weekly refresh: download recent arrivals from OpenSky and save the hourly pattern.
 
-Run by you (with a .env file) or by GitHub Actions (with repository secrets):
-    python opensky_profile.py
+Run on the licensed host with provider keys in its environment:
+    python -m air.opensky_profile
 
-Output (safe to commit, no login inside):
+Output (only publish privately under an appropriate agreement):
     hourly_profile.csv       average international arrivals per airport, terminal, weekday and hour
     hourly_profile_meta.json when it was made, which days it covers, coverage figures
 
@@ -18,7 +18,10 @@ import statistics
 if __package__:
     from . import timetable
 else:
-    import timetable
+    import sys
+    from pathlib import Path
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+    from air import timetable
 import os
 import time
 from datetime import datetime, timedelta, timezone
@@ -52,7 +55,10 @@ OPENSKY_CLIENT_SECRET = os.environ.get("OPENSKY_CLIENT_SECRET", "")
 TOKEN_URL = "https://auth.opensky-network.org/auth/realms/opensky-network/protocol/openid-connect/token"
 API_URL = "https://opensky-network.org/api"
 
-AIRPORTS = {"LHR": "EGLL", "LGW": "EGKK"}   # our code -> ICAO code used by OpenSky
+from air.registry import ENABLED, capacities
+import usage
+
+AIRPORTS = {ap: config["icao"] for ap, config in ENABLED.items()}
 # Connecting hubs: downloaded only to list first legs (flights landing there), never used for the queue profile
 HUBS = {"OMDB": "Asia/Dubai", "OTHH": "Asia/Qatar", "OMAA": "Asia/Dubai",          # Dubai, Doha, Abu Dhabi
         "VHHH": "Asia/Hong_Kong", "WSSS": "Asia/Singapore"}                         # Hong Kong, Singapore
@@ -148,9 +154,14 @@ def _fetch_flights(kind, airport_icao, day):
         with open(path) as f:
             return json.load(f)
     begin = int(datetime(day.year, day.month, day.day, tzinfo=timezone.utc).timestamp())
-    r = requests.get(f"{API_URL}/flights/{kind}",
-                     params={"airport": airport_icao, "begin": begin, "end": begin + 86400},
-                     headers={"Authorization": f"Bearer {get_token()}"}, timeout=60)
+    try:
+        r = requests.get(f"{API_URL}/flights/{kind}",
+                         params={"airport": airport_icao, "begin": begin, "end": begin + 86400},
+                         headers={"Authorization": f"Bearer {get_token()}"}, timeout=60)
+    except requests.RequestException:
+        usage.record("OpenSky", errors=1)
+        raise
+    usage.record("OpenSky", errors=r.status_code not in (200, 404))
     if r.status_code == 404:          # no flights found
         flights = []
     elif r.status_code == 429:
@@ -397,7 +408,7 @@ def process_flights(raw, airport, assign_terminal, share_lookup,
     row_desk = rows.map(lambda r: r["desk_share"] if isinstance(r, dict) else None)
     df.loc[row_terminal.notna(), "terminal"] = row_terminal[row_terminal.notna()]
     df.loc[row_desk.notna(), "desk_share"] = row_desk[row_desk.notna()].astype(float)
-    allowed = ("N", "S") if airport == "LGW" else ("T2", "T3", "T4", "T5")
+    allowed = tuple(ENABLED[airport]["terminals"])
     df.loc[~df.terminal.isin(allowed), "terminal"] = "unknown"
     arrival_icao = AIRPORTS[airport]
     df["distance_km"] = [distance_km(o, arrival_icao) for o in df.origin]
@@ -713,6 +724,16 @@ def write_flight_starter(min_per_week=3, min_km=0, hubs=False, save=True):
 
 
 # ---------------------------------------------------------------- main
+def append_last_seen(table, actuals):
+    last_seen = {}
+    for cs, target, instant in actuals:
+        zone = ZoneInfo(HUBS[target]) if target in HUBS else LONDON
+        key = (cs, target)
+        last_seen[key] = max(last_seen.get(key, ""), instant.astimezone(zone).date().isoformat())
+    table["last_seen"] = [last_seen[(r.callsign, getattr(r, "airport", None) or r.hub_icao)]
+                          for r in table.itertuples()]
+
+
 def write_flight_days(days, fetch=fetch_arrivals, save=True):
     """For every callsign in long_haul_flights.csv: on which weekdays it landed in the cached days,
     and its typical flight time. Weekday is the London date of landing. Saved to flight_days.csv.
@@ -744,6 +765,7 @@ def write_flight_days(days, fetch=fetch_arrivals, save=True):
             for (cs, ap), wds in sorted(seen.items())]
     table = pd.DataFrame(rows, columns=["callsign", "airport", "landings", "days_seen",
                                         "median_flight_min", "departure_seen_share"])
+    append_last_seen(table, actuals)
     timetable.append_delay_stats(table, actuals, "airport")
     if save:
         table.to_csv(FLIGHT_DAYS_CSV, index=False)
@@ -797,6 +819,7 @@ def write_hub_arrivals(days, fetch=fetch_arrivals, save=True):
                      "typical_arrival_local": f"{m // 60:02d}:{m % 60:02d}"})
     table = pd.DataFrame(rows, columns=["callsign", "hub_icao", "origin_icao", "landings", "days_seen",
                                         "typical_arrival_local"])
+    append_last_seen(table, actuals)
     timetable.append_delay_stats(table, actuals, "hub_icao")
     if save:
         table.to_csv(HUB_ARRIVALS_CSV, index=False)
@@ -962,9 +985,9 @@ def build_profile(n_days=N_DAYS, fetch=fetch_arrivals, fetch_dep=None):
                          for ap, icao in AIRPORTS.items() for d in days], ignore_index=True)
     profile = hourly_profile(flights)
     slots = slot_profile(flights)
-    expected = {("LHR", f"T{i}") for i in range(2, 6)} | {("LGW", "N"), ("LGW", "S")}
-    if (set(slots.index.droplevel([2, 3])) != expected or len(slots) != 6 * 7 * 144
-            or len(profile) != 6 * 7 * 24):
+    expected = set(capacities("desks"))
+    if (set(slots.index.droplevel([2, 3])) != expected or len(slots) != len(expected) * 7 * 144
+            or len(profile) != len(expected) * 7 * 24):
         raise ValueError("Incomplete London profile. Retaining the previous snapshot.")
     flight_days, not_seen = write_flight_days(days, checked_fetch, save=False)
     hub_arrivals = write_hub_arrivals(days, checked_fetch, save=False)
