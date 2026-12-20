@@ -61,7 +61,11 @@ CARGO_AIRLINES = {"FDX", "UPS", "CKS", "GTI", "AHK", "DHX", "DHK", "HKC", "CSS",
                   "ABW", "GEC", "MPH", "CTJ", "AIH", "NCA", "TAY", "ICV", "BCS",
                   # checked on flightradar24 (freighter aircraft): Skyway, RGA-Black Stone, My Indo, Asia Pacific,
                   # Air Atlanta Europe, Terra Avia, SkyGuard
-                  "XKY", "RGM", "MYU", "MGE", "AAE", "TVR", "SGA"}
+                  "XKY", "RGM", "MYU", "MGE", "AAE", "TVR", "SGA",
+                  # VIP charter only, no scheduled passenger flights: Royal Jet
+                  "ROJ"}
+# Single callsigns checked on flightradar24 as freighters at airlines that fly both (Qatar Cargo 777F)
+CARGO_CALLSIGNS = {"QTR19A", "QTR31K", "QTR44R"}
 # Cargo flight numbers at airlines that fly both (callsign digits), e.g. QTR8xxx, CPA0xx and CPA3xxx 747 freighters
 CARGO_FLIGHT_RANGES = {"QTR": [(8000, 8999)], "CPA": [(1, 99), (3000, 3999)], "CAL": [(5000, 6999)],
                        "EVA": [(6000, 6999)], "KAL": [(8000, 9999)], "UAE": [(9800, 9899)], "MAS": [(6000, 6999)],
@@ -757,16 +761,22 @@ def write_hub_arrivals(days, fetch=fetch_arrivals, save=True):
     """Every flight landing at the HUBS in the cached days: usual landing time (hub local time),
     weekdays (hub local date) and origin airport when OpenSky saw the take-off on most days.
     Origins OpenSky cannot place (mainland China, mostly) stay blank: add those first legs
-    to long_haul_flights.csv by hand. Saved to hub_arrivals.csv for historical analysis only."""
+    to long_haul_flights.csv by hand. An origin already in the current hub_arrivals.csv (filled by hand from
+    flightradar24) is kept when OpenSky cannot place it. Saved to hub_arrivals.csv for historical analysis only."""
     order = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+    kept = {}                                          # (callsign, hub) -> origin already in the file
+    if os.path.exists(HUB_ARRIVALS_CSV):
+        for r in pd.read_csv(HUB_ARRIVALS_CSV, dtype=str, keep_default_na=False).itertuples():
+            kept[(r.callsign, r.hub_icao)] = r.origin_icao
     seen = {}
     actuals = []
     for hub, tz_name in HUBS.items():
         tz = ZoneInfo(tz_name)
+        bad_arr, _ = mirror_records(hub)               # departures OpenSky also logged as landings
         for d in days:
             for x in fetch(hub, d):
                 cs = (x.get("callsign") or "").replace(" ", "").upper()
-                if not cs or not x.get("lastSeen"):
+                if not cs or not x.get("lastSeen") or (cs, x["lastSeen"]) in bad_arr:
                     continue
                 t = datetime.fromtimestamp(x["lastSeen"], tz)
                 actuals.append((cs, hub, t.astimezone(timezone.utc)))
@@ -779,6 +789,8 @@ def write_hub_arrivals(days, fetch=fetch_arrivals, save=True):
         origins = [o for _, _, o in obs if o and o != hub]
         top = max(sorted(set(origins)), key=origins.count) if origins else ""
         origin = top if top and origins.count(top) > len(obs) / 2 else ""
+        if not origin and kept.get((cs, hub), "") in AIRPORT_DB:
+            origin = kept[(cs, hub)]
         m = _usual_minute([mi for _, mi, _ in obs])
         rows.append({"callsign": cs, "hub_icao": hub, "origin_icao": origin, "landings": len(obs),
                      "days_seen": " ".join(w for w in order if w in {wd for wd, _, _ in obs}),
@@ -794,7 +806,7 @@ def write_hub_arrivals(days, fetch=fetch_arrivals, save=True):
 def is_cargo(callsign):
     """Cargo airline, or a cargo flight number at an airline that flies both (CARGO_FLIGHT_RANGES)."""
     airline, digits = callsign[:3], callsign[3:]
-    if airline in CARGO_AIRLINES:
+    if airline in CARGO_AIRLINES or callsign in CARGO_CALLSIGNS:
         return True
     return digits.isdigit() and any(lo <= int(digits) <= hi for lo, hi in CARGO_FLIGHT_RANGES.get(airline, []))
 
@@ -866,7 +878,9 @@ def write_hub_departures(days, fetch=fetch_departures, aircraft_types=None, save
     """Every passenger flight leaving the DEPARTURE_HUBS in the cached days, to any destination:
     usual take-off time (hub local time), weekdays (hub local date), destination when OpenSky saw the
     landing on most days, guessed flight number, airline, aircraft type and distance.
-    Destinations OpenSky cannot place stay blank. Saved to hub_departures.csv."""
+    Destinations OpenSky cannot place stay blank, unless the current hub_departures.csv already has a flight
+    number or destination for that callsign (filled by hand from flightradar24): those are kept.
+    Saved to hub_departures.csv."""
     order = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
     aircraft_types = aircraft_types or {}
     seen = {}
@@ -884,11 +898,17 @@ def write_hub_departures(days, fetch=fetch_departures, aircraft_types=None, save
                                                        aircraft_types.get((x.get("icao24") or "").lower(), "")))
     _, db_airlines = load_aircraft_names_and_airlines()
     iata = airline_iata_codes(db_airlines)
+    kept = {}                                          # (callsign, hub) -> (flight number, destination) already in the file
+    if os.path.exists(HUB_DEPARTURES_CSV):
+        for r in pd.read_csv(HUB_DEPARTURES_CSV, dtype=str, keep_default_na=False).itertuples():
+            kept[(r.callsign, r.hub_icao)] = (r.flight_number, r.destination_icao)
+    def number(cs, hub):
+        return guess_flight_number(cs, iata) or kept.get((cs, hub), ("", ""))[0]
     # two callsigns for one flight number (e.g. Qatar changing callsigns by day) are one flight: merge them,
     # named by the callsign seen most
     by_flight = {}
     for (cs, hub), obs in seen.items():
-        by_flight.setdefault((guess_flight_number(cs, iata) or cs, hub), []).append((cs, obs))
+        by_flight.setdefault((number(cs, hub) or cs, hub), []).append((cs, obs))
     seen = {}
     for (_, hub), group in by_flight.items():
         group.sort(key=lambda x: -len(x[1]))
@@ -904,11 +924,13 @@ def write_hub_departures(days, fetch=fetch_departures, aircraft_types=None, save
         dests = [o for _, _, o, _ in obs if o and o != hub and o in AIRPORT_DB]   # 'CN-0445' etc. are not airports
         top = max(sorted(set(dests)), key=dests.count) if dests else ""
         dest = top if top and dests.count(top) > len(obs) / 2 else ""
+        if not dest and kept.get((cs, hub), ("", ""))[1] in AIRPORT_DB:
+            dest = kept[(cs, hub)][1]
         if dest[:2] == hub[:2]:
             continue                                   # same-country flight
         km = distance_km(hub, dest) if dest else None
         m = _usual_minute([mi for _, mi, _, _ in obs])
-        rows.append({"callsign": cs, "flight_number": guess_flight_number(cs, iata), "airline_icao": cs[:3],
+        rows.append({"callsign": cs, "flight_number": number(cs, hub), "airline_icao": cs[:3],
                      "hub_icao": hub, "destination_icao": dest, "distance_km": round(km) if km is not None else "",
                      "departures": len(obs), "days_seen": " ".join(w for w in order if w in {o[0] for o in obs}),
                      "typical_departure_local": f"{m // 60:02d}:{m % 60:02d}",
