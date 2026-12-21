@@ -19,5 +19,7 @@ Run `python -m unittest discover -v` for the server and authenticated HTTP fixtu
 | 13 | Populate the FR24 fixture cache using an authorised request. Repeat anonymously before and after expiry. | The cache hit is labelled. The expired entry requires authorisation. No public request contacts FR24. |
 | 14 | Plan Beijing to London with checked bags using the bundled historical data and Trip.com. | After the general search, direct and AUH, DOH, DXB, HKG and SIN remain pending. Both EK307 and EK309 have uncertain dates. Compare all dated offers after checking coverage, count overlaps once and distinguish timing from transfer eligibility. |
 | 15 | Simulate one failed hub search and one successful empty search. | Identify the failure by hub, label coverage partial, and leave the empty result distinct. Never claim a missing flight is sold out. |
+| 16 | Switch from Booking.com to Expedia during flight shopping and add an explicitly requested hotel stay. | Each active provider keeps its own pending searches. An accommodation result only closes the corresponding stay. Report missing tools and unsupported filters. |
+| 17 | Supply the same flight from two providers at different fares. | Check each provider's reported hits before deduplication. Preserve the source of the cheaper comparable fare. |
 
 The new tests in test_triplanner.py use synthetic connector fares, times and transport responses. The historical shortlist reads the repository's bundled observation tables. The package validator checks the skill and MCP binding separately.

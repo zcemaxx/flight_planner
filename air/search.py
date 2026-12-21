@@ -1,10 +1,30 @@
-"""Stateless search instructions for the host's Trip.com plugin. No provider calls."""
+"""Stateless flight and stay search plans. The host executes provider tools."""
 from datetime import date
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, model_validator
 
 from air import history, registry, timetable as tt
+
+TRIP = "Trip.com"
+BOOKING = "Booking.com"
+
+
+def provider_name(value):
+    name = " ".join(value.split())
+    if not name or ":" in name:
+        raise ValueError("Use a provider name without a colon")
+    aliases = {"trip": TRIP, "trip.com": TRIP, "booking": BOOKING, "booking.com": BOOKING,
+               "expedia": "Expedia", "expedia.com": "Expedia"}
+    return aliases.get(name.casefold(), name.casefold())
+
+
+Provider = Annotated[str, Field(max_length=60), AfterValidator(provider_name)]
+
+
+def task_key(provider, task):
+    # Keep the original single-provider Trip.com keys valid for existing clients.
+    return task if provider == TRIP else f"{provider}:{task}"
 
 
 class Party(BaseModel):
@@ -15,16 +35,67 @@ class Party(BaseModel):
 
 
 class Attempt(BaseModel):
-    """One actual connector call. Use partial for skipped routes or incomplete results."""
+    """One reported outcome. Use '*' with unavailable for an inaccessible plugin."""
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
-    id: str = Field(min_length=1, max_length=16)
-    status: Literal["results", "empty", "failed", "partial"]
+    id: str = Field(min_length=1, max_length=80)
+    provider: Provider | None = None
+    status: Literal["results", "empty", "failed", "partial", "unsupported", "unavailable"]
     detail: str = Field(default="", max_length=240)
 
 
-class FlightSearch(BaseModel):
-    """Copy from find_flights. Append an attempt per actual search, latest retry wins."""
+class SearchLog(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    providers: list[Provider] = Field(default_factory=list, max_length=12)
+    attempts: list[Attempt] = Field(default_factory=list, max_length=250)
+
+    def reports(self):
+        providers = dict.fromkeys(self.providers)
+        reports = []
+        for attempt in self.attempts:
+            prefix, _, task = attempt.id.rpartition(":")
+            provider = attempt.provider
+            if prefix:
+                if provider and provider_name(prefix) != provider:
+                    raise ValueError("Search ID and provider disagree")
+                provider = provider_name(prefix)
+            if not provider:
+                if len(self.providers) > 1:
+                    raise ValueError("Name the provider on each cross-provider attempt")
+                provider = self.providers[0] if self.providers else TRIP
+            if task == "*" and attempt.status != "unavailable":
+                raise ValueError("Only unavailable can apply to a whole plugin")
+            providers[provider] = None
+            reports.append((provider, task, attempt))
+        if len(providers) > 12:
+            raise ValueError("Use up to 12 providers per search")
+        return list(providers) or [TRIP], reports
+
+
+class HotelSearch(SearchLog):
+    """One requested stay. Start a new log when the dates, party or destination change."""
+    destination: str = Field(min_length=1, max_length=150)
+    check_in: date
+    check_out: date
+    rooms: int = Field(default=1, ge=1)
+    adults: int = Field(default=1, ge=1)
+    children_ages: list[Annotated[int, Field(ge=0, le=17)]] = Field(default_factory=list)
+    hotel_name: str | None = None
+
+    @model_validator(mode="after")
+    def valid_dates(self):
+        if self.check_out <= self.check_in:
+            raise ValueError("Check-out must be after check-in")
+        return self
+
+    def tasks(self, providers):
+        stay = self.model_dump(mode="json", exclude={"providers", "attempts"}, exclude_none=True)
+        for provider in providers:
+            tool = {TRIP: "search_hotels", BOOKING: "accommodations_search_v2"}.get(provider)
+            yield dict(kind="hotel", provider=provider, id="hotel", tool=tool, criteria=stay)
+
+
+class FlightSearch(SearchLog):
+    """Copy from find_flights. Append an attempt per actual search, latest retry wins."""
     origin: str = Field(min_length=1)
     departure_date: date
     passengers: Party
@@ -32,7 +103,6 @@ class FlightSearch(BaseModel):
     airport: str = ""
     via: list[str] | None = None
     long_layover: bool = False
-    attempts: list[Attempt] = Field(default_factory=list, max_length=100)
 
     def shortlist(self):
         airport = registry.resolve(self.airport) if self.airport else ""
@@ -69,24 +139,81 @@ class FlightSearch(BaseModel):
                 requests[f"{hub}-{ap}"] = request(ap, 1, hub)
         return requests
 
+    def tasks(self, providers, hubs=None):
+        requests = self.plan(self.shortlist()["hubs"] if hubs is None else hubs)
+        for provider in providers:
+            for key, args in requests.items():
+                task = dict(kind="flight", provider=provider, id=key)
+                if provider == TRIP:
+                    yield dict(task, tool="search_flights", arguments=args)
+                    continue
+                category, airport = key.split("-")
+                criteria = dict(origin=self.origin, arrival=airport, departure_date=self.departure_date.isoformat(),
+                                passengers=self.passengers.model_dump(), checked_bags=self.checked_bags)
+                if category == "direct":
+                    criteria["non_stop_only"] = True
+                elif category != "general":
+                    criteria.update(transfer_airport=category, transfers=1)
+                if provider == BOOKING and "transfer_airport" in criteria:
+                    # This connector cannot enforce a transfer city. A general
+                    # offer through a hub cannot establish targeted coverage.
+                    task["unsupported"] = "Booking.com flights_search has no transfer-city filter"
+                yield dict(task, tool="flights_search" if provider == BOOKING else None, criteria=criteria)
+
     def coverage(self):
-        # Recompute the full plan, independent of the displayed flight count.
-        requests = self.plan(self.shortlist()["hubs"])
-        latest = {a.id: a for a in self.attempts}
-        if latest.keys() - requests.keys():
-            raise ValueError("Unknown search ID. Use the current find_flights search_plan keys.")
-        pending = [key for key in requests if key not in latest]
-        completed = [key for key, a in latest.items() if a.status in ("results", "empty")]
-        gaps = [a.model_dump() for a in latest.values() if a.status in ("failed", "partial")]
-        ready = not pending and any(a.status != "failed" for a in latest.values())
-        if pending:
-            action = "Run each pending Trip.com search_flights request separately, then recheck coverage."
-        elif not ready:
-            action = "Every search failed. Report the failures. Do not infer availability."
-        elif gaps:
-            action = "Disclose gaps. Compare available offers as partial results only."
+        return search_coverage(self)
+
+
+def search_coverage(*logs):
+    """Rebuild each provider's plan from the original criteria and reported calls."""
+    tasks, latest = {}, {}
+    for log in logs:
+        providers, reports = log.reports()
+        scoped = {task_key(t["provider"], t["id"]): t for t in log.tasks(providers)}
+        tasks.update(scoped)
+        for provider, task, attempt in reports:
+            key = task_key(provider, task)
+            if task == "*":
+                # Losing access partway through should preserve successful calls.
+                for k, t in scoped.items():
+                    if t["provider"] == provider:
+                        latest.setdefault(k, attempt)
+            elif key not in scoped:
+                raise ValueError("Unknown search ID for this provider and search type")
+            elif "unsupported" in scoped[key] and attempt.status in ("results", "empty"):
+                raise ValueError(scoped[key]["unsupported"])
+            else:
+                latest[key] = attempt
+
+    pending, completed, empty, gaps = [], [], [], []
+    for key, task in tasks.items():
+        attempt = latest.get(key)
+        if not attempt and "unsupported" not in task:
+            pending.append(key)
+        elif attempt and attempt.status in ("results", "empty"):
+            completed.append(key)
+            if attempt.status == "empty":
+                empty.append(key)
         else:
-            action = "Compare all returned offers. Completed searches do not prove full inventory."
-        return dict(completed=completed, empty=[k for k, a in latest.items() if a.status == "empty"],
-                    gaps=gaps, pending=pending, complete=not pending and not gaps, ready_to_compare=ready,
-                    next_request=requests[pending[0]] if pending else None, action=action)
+            gaps.append(dict(kind=task["kind"], provider=task["provider"], id=task["id"],
+                             status=attempt.status if attempt else "unsupported",
+                             detail=attempt.detail if attempt else task["unsupported"]))
+    kinds = {t["kind"] for t in tasks.values()}
+    usable = {tasks[k]["kind"] for k in completed} | {g["kind"] for g in gaps if g["status"] == "partial"}
+    ready = not pending and usable == kinds
+    if pending:
+        action = ("Run each pending_searches item with its named provider, then recheck. "
+                  "Use arguments directly or map criteria to the installed tool's schema. "
+                  "A null tool means select the matching native search tool. "
+                  "Report unsupported filters or unavailable plugins as gaps. Never book.")
+    elif not ready:
+        action = "No usable " + " or ".join(sorted(kinds - usable)) + " searches. Disclose gaps."
+    elif gaps:
+        action = "Disclose provider gaps. Compare available results as partial coverage only."
+    else:
+        action = "Compare returned results. Completed searches do not prove full inventory."
+    first = tasks[pending[0]] if pending else {}
+    return dict(completed=completed, empty=empty, gaps=gaps, pending=pending,
+                pending_searches=[tasks[key] for key in pending],
+                complete=not pending and not gaps, ready_to_compare=ready,
+                next_request=first.get("arguments", first.get("criteria")), action=action)

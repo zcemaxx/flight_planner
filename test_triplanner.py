@@ -342,6 +342,78 @@ class Transport(unittest.TestCase):
         self.assertEqual(self.call("compare_itineraries", dict(args, party_size=1))["source"], "input")
         self.request.assert_not_called()
 
+    def test_switch_providers_and_keep_hotel_work_separate(self):
+        found = self.call("find_flights", dict(origin="Beijing", airport="LHR", date="2026-12-23",
+                          via=["DXB"], providers=["Booking.com"], checked_bags=True))
+        self.assertEqual(set(found["search_plan"]), {"Booking.com:general-LHR", "Booking.com:direct-LHR"})
+        search = found["search"]
+        search["attempts"] = [dict(id="general-LHR", provider="booking", status="results"),
+                              dict(id="general-LHR", provider="Expedia", status="empty")]
+        hotel = dict(destination="London", check_in="2026-12-24", check_out="2026-12-26", adults=2,
+                     providers=["Booking.com", "Expedia"],
+                     attempts=[dict(id="hotel", provider="Expedia", status="results")])
+        review = self.call("check_search_coverage", dict(search=search, hotel=hotel))
+        self.assertFalse(review["ready_to_compare"])
+        self.assertEqual(set(review["pending"]), {"Booking.com:direct-LHR", "Expedia:direct-LHR",
+                                                 "Expedia:DXB-LHR", "Booking.com:hotel"})
+        self.assertEqual(review["gaps"][0]["status"], "unsupported")
+        self.assertEqual(review["gaps"][0]["id"], "DXB-LHR")
+        jobs = {(j["provider"], j["id"]): j for j in review["pending_searches"]}
+        self.assertEqual(jobs["Booking.com", "hotel"]["tool"], "accommodations_search_v2")
+        self.assertEqual(jobs["Booking.com", "hotel"]["criteria"]["adults"], 2)
+        self.assertEqual(jobs["Booking.com", "direct-LHR"]["tool"], "flights_search")
+        self.assertTrue(jobs["Booking.com", "direct-LHR"]["criteria"]["non_stop_only"])
+        self.assertTrue(jobs["Booking.com", "direct-LHR"]["criteria"]["checked_bags"])
+        self.assertIsNone(jobs["Expedia", "DXB-LHR"]["tool"])
+        self.assertEqual(jobs["Expedia", "DXB-LHR"]["criteria"]["transfer_airport"], "DXB")
+        self.assertNotIn("Trip.com", str(review))
+        search["attempts"].append(dict(id="Booking.com:direct-LHR", status="empty"))
+        search["attempts"].append(dict(id="*", provider="expedia.com", status="unavailable"))
+        hotel["attempts"].append(dict(id="hotel", provider="Booking.com", status="empty"))
+        done = self.call("check_search_coverage", dict(search=search, hotel=hotel))
+        self.assertEqual(done["pending"], [])
+        self.assertTrue(done["ready_to_compare"])
+        self.assertFalse(done["complete"])
+        self.assertIn("Expedia:general-LHR", done["empty"])
+        self.assertIn("Expedia:hotel", done["completed"])
+        self.assertEqual(sum(g["status"] == "unavailable" for g in done["gaps"]), 2)
+        self.request.assert_not_called()
+
+    def test_hotel_only_and_other_native_plugins(self):
+        hotel = dict(destination="London", check_in="2026-12-24", check_out="2026-12-27",
+                     providers=["Expedia", "Trip.com", "Other Travel"])
+        review = self.call("check_search_coverage", dict(hotel=hotel))
+        self.assertEqual(set(review["pending"]), {"Expedia:hotel", "hotel", "other travel:hotel"})
+        self.assertTrue(all(job["kind"] == "hotel" for job in review["pending_searches"]))
+        hotel["attempts"] = [dict(id="hotel", provider=p, status="results") for p in hotel["providers"]]
+        self.assertTrue(self.call("check_search_coverage", dict(hotel=hotel))["complete"])
+        self.assertEqual(self.call("check_search_coverage", dict(hotel=dict(hotel,
+                         check_out=hotel["check_in"])))["source"], "input")
+        hotel["attempts"] = [dict(id="direct-LHR", provider="Expedia", status="empty")]
+        self.assertEqual(self.call("check_search_coverage", dict(hotel=hotel))["source"], "input")
+        self.request.assert_not_called()
+
+    def test_cross_provider_hits_checked_before_deduplication(self):
+        search = self.call("find_flights", dict(origin="Beijing", date="2026-12-23", airport="LHR",
+                           via=["DXB"], providers=["Trip.com", "Booking.com"]))["search"]
+        search["attempts"] = [dict(id=task, provider=p, status="results") for p in search["providers"]
+                              for task in ("general-LHR", "direct-LHR")]
+        search["attempts"].append(dict(id="DXB-LHR", provider="Trip.com", status="empty"))
+        offer = dict(flights="CA937", origin="PEK", airport="LHR", terminal="T2", fare=550,
+                     departure_local="2026-12-23 14:30", landing_london="2026-12-23 17:50", provider="Trip.com")
+        args = dict(search=search, itineraries=[offer], destination="London Bridge", currency="USD")
+        bad = self.call("compare_itineraries", args)
+        self.assertIn("Booking.com:direct-LHR", bad["reason"])
+        args["itineraries"].append(dict(offer, provider="Booking.com", fare=530))
+        with patch.object(c.gp, "plan", return_value=dict(options=[dict(meets_buffer=True, slack_min=None)],
+                          airside=[], destination_matched="London Bridge", alternative_places=[], verdict="OK")) as plan:
+            answer = self.call("compare_itineraries", args)
+            self.assertEqual(plan.call_count, 1)
+        self.assertEqual(answer["summary"]["duplicates_removed"], 1)
+        self.assertEqual(answer["results"][0]["provider"], "Booking.com")
+        self.assertEqual(answer["results"][0]["fare"], 530)
+        self.request.assert_not_called()
+
     def test_failure_no_estimate(self):
         self.request.side_effect = requests.Timeout()
         self.assertEqual(self.call("flight_info", self.args, "alpha"),

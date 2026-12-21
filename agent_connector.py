@@ -27,7 +27,7 @@ sys.path[:0] = [str(ROOT / "air"), str(ROOT / "ground")]
 import usage
 import refresh
 from air import history, live, registry, timetable as tt
-from air.search import FlightSearch, Party
+from air.search import FlightSearch, HotelSearch, Party, Provider, TRIP, search_coverage, task_key
 import arrival_check as ac
 import ground_plan as gp
 import services
@@ -42,12 +42,15 @@ LABELS = {"live": "TfL journey and status, FR24 confirmed status or dated flight
 INSTRUCTIONS = """Plan trips and pickups only. Never book or calculate times yourself. Never infer nationality.
 Ask travellers for passport country or eGate use, purpose, address, deadline or hotel, departure city and date,
 party size and bags. If country and eGate use are withheld, leave both unset and state standard staffed queue.
-Recap and wait for confirmation before searching. Ask how to rank. Call find_flights first with origin, departure
-date, passengers and checked_bags. History is unverified. Run EVERY search_plan entry with Trip.com search_flights.
-Append each actual outcome to search.attempts. Call check_search_coverage and finish pending searches before
-compare_itineraries with the same search and all supported dated offers. Only direct or one-transfer itineraries
-are supported. Report partial coverage, failures and omitted routes. Show the best five
-when available, total unique offers and gaps. Never send passport data to Trip.com, invent data or substitute web results.
+Recap and wait for confirmation before searching. Ask how to rank. For flight shopping call find_flights with
+origin, departure date, passengers, checked_bags and selected providers. History is unverified.
+After ANY flight or requested hotel search (Booking.com, Expedia, Trip.com or another plugin), call
+check_search_coverage with all active logs. Record provider, id and outcome in the correct attempts list.
+Run each pending_searches item via its provider's native search tool and recheck until none remain.
+Use only selected providers. Report unavailable plugins and unsupported filters. Never invent a call.
+Pass the same flight search and dated offers with provider labels to compare_itineraries. Only direct or
+one-transfer trips are supported. Disclose gaps. Show the best five when available and total unique offers.
+Never send passport data to travel plugins, invent data or substitute web results.
 For drivers ask for flight, arrival date, terminal, bags, assistance and meeting-point walk. Use flight_info only for
 confirmed flights. Planning is public. Only fresh paid lookups require authorisation. Never request credentials in chat.
 If live status is unavailable, say so. Ask for a ticket time or passenger update to plan a clearly labelled scenario
@@ -242,22 +245,27 @@ def find_flights(origin: str, date: str, destination: str = "", arrive_by: str =
                  late_margin_min: int = LATE_MARGIN_MIN, via: list[str] | None = None,
                  long_layover: bool = False, buffer_min: int = 15,
                  scheduled_legs: list[tt.Leg] | None = None, depart_after_local: str = "",
-                 egate: bool | None = None, passengers: Party | None = None) -> dict[str, object]:
+                 egate: bool | None = None, passengers: Party | None = None,
+                 providers: list[Provider] | None = None) -> dict[str, object]:
     """Start shopping with the origin city or IATA, local departure date YYYY-MM-DD, passengers
     (default one adult) and checked_bags. Omit airport for all covered arrivals. No live calls.
-    Run every search_plan entry separately via Trip.com search_flights. Then check_search_coverage.
+    Name the selected flight providers (default Trip.com). Use check_search_coverage for any provider.
     Legacy scheduled_legs mode instead tests supplied legs by arrival date and requires a deadline."""
     if not origin.strip():
         raise ValueError("Supply departure city or airport")
     day = datetime.strptime(date, "%Y-%m-%d").date()
     if scheduled_legs is None:
         search = FlightSearch(origin=origin, departure_date=day, passengers=passengers or Party(),
-                              checked_bags=checked_bags, airport=airport, via=via, long_layover=long_layover)
+                              checked_bags=checked_bags, airport=airport, via=via, long_layover=long_layover,
+                              providers=providers or [TRIP])
         historic = search.shortlist()
-        return dict(search=search.model_dump(mode="json"), search_plan=search.plan(historic["hubs"]),
-                    instructions="Call Trip.com search_flights once per search_plan key using its arguments. "
-                    "Append {id: key, status: results|empty|failed|partial, detail: any issue} to search.attempts "
-                    "per actual call. Check coverage after general searches and again before comparing. "
+        tasks = search.tasks(search.providers, historic["hubs"])
+        plan = {task_key(t["provider"], t["id"]): t.get("arguments", t) for t in tasks if "unsupported" not in t}
+        return dict(search=search.model_dump(mode="json"), search_plan=plan,
+                    instructions="Run general queries with each selected provider. Plain arguments are for Trip.com "
+                    "search_flights. Map other providers' criteria to their native tools. Append provider, id, "
+                    "status and any error detail to search.attempts after each query. Call check_search_coverage "
+                    "after any flight or hotel plugin, run pending_searches and recheck before comparing. "
                     "Disclose and omit offers with multiple transfers or unsupported airports. Never infer an empty "
                     "search from a failure or an omitted route. If no connector, show unpriced history only.",
                     passport_assumption=_assumption(passport, egate), **historic)
@@ -349,12 +357,16 @@ def find_flights(origin: str, date: str, destination: str = "", arrive_by: str =
 
 
 @_tool
-def check_search_coverage(search: FlightSearch) -> dict[str, object]:
-    """Check reported Trip.com calls against the origin's full plan. Copy search from find_flights,
-    appending attempts with the exact plan id (e.g. general-LHR, DXB-LGW), status and any error detail.
-    Use results or empty only for successful calls, partial for incomplete coverage, failed for errors.
-    Run pending searches then recheck. No network calls or stored sessions."""
-    return search.coverage()
+def check_search_coverage(search: FlightSearch | None = None, hotel: HotelSearch | None = None) -> dict[str, object]:
+    """Check after any Trip.com, Booking.com, Expedia or other connected travel search. Supply the
+    flight search from find_flights and/or a requested hotel stay with providers and dates.
+    Append provider, id (general-LHR, DXB-LGW or hotel), status and issue detail in each log.
+    Use results or empty for success, partial for incomplete results, failed for errors,
+    unsupported for missing filters or id '*' with unavailable for an inaccessible provider.
+    Execute pending_searches via their native plugins, then recheck. No network calls or stored sessions."""
+    if not search and not hotel:
+        raise ValueError("Supply a flight search, a hotel stay or both")
+    return search_coverage(*(log for log in (search, hotel) if log is not None))
 
 
 class Schedule(BaseModel):
@@ -367,6 +379,7 @@ class Schedule(BaseModel):
     landing_london: str
     origin: str = ""
     fare: float = Field(ge=0)
+    provider: Provider | None = None
     hub: str | None = None
     hub_arrival_local: str | None = None
     hub_departure_local: str | None = None
@@ -403,7 +416,8 @@ def compare_itineraries(itineraries: list[Schedule], destination: str, arrive_by
                         party_size: int = 1, avoid_lines: list[str] | None = None,
                         search: FlightSearch | None = None) -> dict[str, object]:
     """For shopping, pass search with all attempts from check_search_coverage. Compare up to 42 unique
-    offers together. Omit search only for a standalone comparison. Supply origin IATA, the requested local
+    offers together. Name each offer's provider when combining plugins. Omit search only for a standalone
+    comparison. Supply origin IATA, the requested local
     departure_date and shortlist flight strings ('AA1 BA2' for a connection). Use total party fares
     including bags, one currency. Provide dated airport-local times. Deadline is optional for holidays.
     Use an empty list only after a successful connector search with no matches."""
@@ -439,21 +453,29 @@ def compare_itineraries(itineraries: list[Schedule], destination: str, arrive_by
     queue = _queue(passport, egate)
     goal = _when(arrive_by) if arrive_by else None
     dated = [i for i in itineraries if not departure_date or i.departure_local[:10] == departure_date]
-    candidates = _unique_offers(dated)
     if search:
         # A reported hit must contribute a dated candidate for that airport
         # and category. One offer can legitimately occur in several searches.
         supplied = set()
-        for item in candidates:
+        providers, _ = search.reports()
+        hits = set(coverage["completed"]) - set(coverage["empty"])
+        usable = hits | {task_key(g["provider"], g["id"]) for g in coverage["gaps"] if g["status"] == "partial"}
+        for item in dated:
+            if not item.provider and len(providers) > 1:
+                raise ValueError("Specify the provider of each offer for a multi-provider search")
+            provider = item.provider or providers[0]
+            if provider not in providers:
+                raise ValueError("Report the provider's searches before including its offers")
             airport = _airport(item.airport)
             category = item.hub.upper() if item.hub else "direct"
-            supplied.update((f"general-{airport}", f"{category}-{airport}"))
-        hits = set(coverage["completed"]) - set(coverage["empty"])
+            matches = {task_key(provider, f"general-{airport}"), task_key(provider, f"{category}-{airport}")}
+            if not matches & usable:
+                raise ValueError(f"No matching reported offer from {provider} for {airport}")
+            supplied.update(matches)
         if hits - supplied:
             raise ValueError("Include matching dated offers or correct the reported outcomes for "
                              + ", ".join(sorted(hits - supplied)))
-        if candidates and not hits and not any(g["status"] == "partial" for g in coverage["gaps"]):
-            raise ValueError("Offers supplied for an empty search. Check the reported attempts.")
+    candidates = _unique_offers(dated)
     limit = MAX_SHOPPING_OFFERS if search else MAX_FLIGHTS_TESTED
     if len(candidates) > limit:
         raise ValueError(f"Compare at most {limit} unique offers per call. Split into batches.")
