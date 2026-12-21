@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Triplanner · London arrival</title>
+<style>
+:root{color-scheme:light dark;--paper:#fff;--ink:#11393f;--faint:#556c70;--stroke:#cedcdd;--quiet:#f0f8f6;--accent:#006859;--cta:#063d48;--on:#fff;--ring:#18ad94;font:15px/1.4 "Segoe UI",system-ui,sans-serif;color:var(--ink)}
+*{box-sizing:border-box}body,h1,h2,p{margin:0}body.demo{background:#edf3f2;min-height:100vh;display:grid;align-content:center;padding:24px 12px}main{margin:auto;width:100%;max-width:620px;overflow:hidden;background:var(--paper);border:1px solid var(--stroke);border-radius:22px}.demo main{box-shadow:0 16px 42px #13394113}
+header{background:#063d48;position:relative;color:white;padding:19px 24px 23px;overflow:hidden}
+header svg.scene{position:absolute;right:0;bottom:0;width:50%;height:auto;pointer-events:none}
+.brand{color:#91eed5;font-weight:650;font-size:14px;display:flex;align-items:center;gap:7px}
+h1{font-size:clamp(22px,4vw,27px);line-height:1.2;letter-spacing:-.8px;font-weight:600;position:relative;margin-top:8px}
+form,section{padding:20px 24px;display:grid;gap:15px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:15px;align-items:end;min-width:0}
+label,.label,legend{font-size:13px;font-weight:600;display:block;min-width:0}
+input,button,select,textarea{font:inherit;color:inherit}
+input:not([type=checkbox],[type=radio]),select,textarea,.stepper,.choices{width:100%;min-width:0;margin-top:6px;border-radius:11px;border:1px solid var(--stroke);background:var(--paper);font-size:15px;font-weight:400;height:44px;padding:0 12px}
+button,select,input[type=date],input[type=time],input[type=checkbox],.choices label{cursor:pointer}button{border:0;background:transparent}
+input[type=checkbox]{width:17px;height:17px;accent-color:var(--accent);margin:0}.check{display:flex;align-items:center;gap:9px;font-weight:500;font-size:14px}
+input:hover,select:hover,.stepper:hover{border-color:var(--accent)}:focus-visible,.choices label:has(:focus-visible){outline:3px solid var(--ring);outline-offset:2px}
+.stepper,.choices{display:flex;align-items:center;padding:0;justify-content:space-between}
+.stepper button{height:100%;width:44px;font-size:22px;color:var(--accent);border-radius:10px}.stepper button:disabled{opacity:.36;cursor:default}.stepper button:enabled:hover{background:var(--quiet)}
+fieldset{margin:0;padding:0;min-width:0;border:none}legend{padding:0}.choices{gap:4px;padding:3px}
+.choices label{display:grid;place-items:center;flex:1;height:100%;border-radius:8px;font-weight:500;font-size:14px;color:var(--faint);position:relative}
+.choices input{position:absolute;opacity:0;width:1px;height:1px}.choices label:hover{background:var(--quiet)}
+.choices label:has(:checked){background:var(--quiet);box-shadow:inset 0 0 0 1.5px var(--accent);color:var(--accent);font-weight:600}
+.hint{color:var(--faint);font-size:13px;font-weight:400}.datebox{padding:12px 14px;background:var(--quiet);border-radius:12px;display:grid;gap:9px}
+.datebox p{font-size:14px}.datebox b{color:var(--accent);font-weight:650}
+.primary{background:var(--cta);color:var(--on);width:100%;font-size:15px;font-weight:600;min-height:48px;display:flex;align-items:center;justify-content:center;gap:10px;border-radius:12px}
+.primary:hover{filter:brightness(1.17)}.primary:disabled{cursor:wait;opacity:.6}
+.secondary{border:1px solid var(--stroke);padding:10px;border-radius:10px;font-weight:600}
+.foot{margin-top:-6px;text-align:center;font-size:12px;color:var(--faint)}.demo .foot{font-size:13px}
+#details{white-space:pre-line;overflow-wrap:anywhere}#reply{height:132px;padding:10px}h2{font-size:20px;font-weight:600}
+[hidden]{display:none!important}#extra{display:grid;gap:10px}
+@media(max-width:520px){header,form,section{padding:16px}header svg.scene{right:-40px;opacity:.85;width:56%}form{gap:12px}.row{gap:10px}input:not([type=checkbox],[type=radio]),select{font-size:14px;padding:0 8px}.wide{grid-template-columns:1fr}h1{font-size:22px}.stepper button{width:33px}.stepper{font-size:14px}}
+@media(max-width:370px){header svg.scene{right:-65px}.stepper button{width:28px}.stepper{font-size:13px}form,section{padding:12px}.row{gap:8px}.choices label{font-size:13px}}
+@media(prefers-color-scheme:dark){:root{--paper:#11282c;--ink:#edf6f6;--faint:#b0c7c9;--stroke:#405a60;--quiet:#1b3a3a;--accent:#8aead2;--cta:#8aead2;--on:#08343b}body.demo{background:#0d1b1e}}
+</style>
+</head>
+<body>
+<main>
+<header>
+<svg class="scene" viewBox="0 0 310 116" aria-hidden="true">
+ <circle fill="#ffdab1" cx="246" cy="63" r="36"/>
+ <g fill="none" stroke="#88d8c3" stroke-width="1.2"><path d="M9 28Q90 -11 167 32" stroke-dasharray="3 5"/>
+ <circle cx="126" cy="80" r="28"/><circle cx="126" cy="80" r="28" stroke-width="4" stroke-dasharray="3 8"/>
+ <path d="M98 80h56m-28-28v56m-20-48 40 40m-40 0 40-40m-30 53 10-33 11 33"/></g>
+ <path fill="#b1f1de" d="m167 31 9 1-3-10 4 2 7 10 9 4q4 3-3 3l-9-2-11 6-4-1 8-8-7-3z"/>
+ <path fill="#277074" d="M30 116V96h13v-7h10v9h6V80h17v16h10V73h9v28h48V76h9v14h10V68h12v27h6l10-67 5 73h6V87h8v-9h18v19h40V83h15v13h9V81h18v35z"/>
+ <g stroke="#93dfcf" stroke-width="1.5" fill="none"><path d="M181 100q38-5 49-36h42q10 29 38 32m-80-29q20 24 42 0m-42-7h42M187 102h123"/></g>
+ <g fill="#092f3c"><path id="tower" d="M220 111V67h-2v-4h2V54l3-8 2 8v5h2l4-15 5 15h2v-5l2-8 3 8v9h2v4h-2v44z"/>
+ <use href="#tower" x="41"/><path d="M13 116v-9h70v-5h18v5h28V94h17v12h24V94h12v12h128v10z"/></g>
+ <path fill="none" stroke="#82d9c0" stroke-width="2" d="M224 70v6m7-6v6m7-6v6m27-6v6m7-6v6m7-6v6m-48 9v9m41-9v9m-116 19h29m58 0h19m23 0h21"/>
+</svg>
+<div class="brand"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M10 4Q12-2 14 4v5l9 5v3l-9-3v5l3 2v2l-5-1-5 1v-2l3-2v-5l-9 3v-3l9-5z"/></svg>Triplanner</div>
+<h1>London arrival</h1>
+</header>
+<form autocomplete="off">
+<div class="row wide">
+<label>Flying from<input id="origin" required maxlength="100" placeholder="City or airport"></label>
+<label>London destination<input id="destination" required maxlength="160" placeholder="Address, place or postcode"></label>
+</div>
+<div class="row" id="deadline">
+<label>Arrive by · London time<input id="day" type="date" required></label>
+<label>Time at destination<input id="time" type="time" required></label>
+</div>
+<div class="datebox">
+<p id="window" aria-live="polite"></p>
+<label class="check"><input type="checkbox" id="fixed">I have a fixed departure date</label>
+<label id="fixedField" hidden>Departure date at origin<input type="date" id="depart"></label>
+<label class="check" id="noGoalField" hidden><input type="checkbox" id="noGoal">No arrival deadline</label>
+</div>
+<div class="row">
+<div><span class="label">Travellers</span><div class="stepper"><button type="button" id="less" aria-label="Remove adult">−</button><output id="adults"></output><button type="button" id="more" aria-label="Add adult">+</button></div></div>
+<fieldset><legend>Checked bags</legend><div class="choices"><label><input type="radio" name="bags" value="yes" required>Yes</label><label><input type="radio" name="bags" value="no">No</label></div></fieldset>
+</div>
+<details id="family"><summary class="hint" style="cursor:pointer">Children and infants</summary>
+<div class="row"><label>Children<input id="children" type="number" min="0" value="0" required></label><label>Infants<input id="infants" type="number" min="0" value="0" required></label></div></details>
+<div class="row wide">
+<label>UK passport control<select id="border"><option value="">Unsure · staffed queue</option><option value="staffed">Staffed queue</option><option value="egate">I can use eGates</option></select></label>
+<label>Sort flights by<select id="rank"><option value="arrival_day">Arrive on the day</option><option value="cost">Lowest fare</option><option value="duration">Shortest flight time</option><option value="connections">Fewest connections</option><option value="deadline">Most time to spare</option></select></label>
+</div>
+<button type="submit" class="primary" id="confirm"><span>Confirm and search</span><svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 10h14m-6-6 6 6-6 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg></button>
+<p class="foot" id="foot">Sends these details to your chat. No booking or payment.</p>
+</form>
+<section hidden aria-live="polite" id="done">
+<h2 id="title" tabindex="-1"></h2><p id="details"></p>
+<div class="datebox" id="example" hidden></div>
+<label id="manual" hidden>Copy this into the conversation<textarea readonly id="reply"></textarea></label>
+<button class="secondary" id="edit">Edit details</button>
+</section>
+</main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id), form=document.querySelector('form');
+const preview=window===parent, fixed=$('fixed'), noGoal=$('noGoal'), day=$('day'), rank=$('rank');
+const fmt=new Intl.DateTimeFormat('en-GB',{weekday:'short',day:'numeric',month:'short',timeZone:'UTC'});
+function dateLabel(value,offset=0) {
+  const d=new Date(value+'T00:00:00Z');
+  d.setUTCDate(d.getUTCDate()+offset);
+  return fmt.format(d);
+}
+let adults=1, dirty=false, busy=false;
+function refresh(){
+  $('less').disabled=adults<=1;
+  $('adults').value=adults+(adults===1?' adult':' adults');
+  $('fixedField').hidden=$('noGoalField').hidden=!fixed.checked;
+  $('depart').disabled=!fixed.checked;
+  $('depart').required=fixed.checked;
+  if(!fixed.checked) noGoal.checked=false;
+  $('deadline').hidden=day.disabled=$('time').disabled=noGoal.checked;
+  for(const opt of rank.options) opt.disabled=noGoal.checked && ['arrival_day','deadline'].includes(opt.value);
+  if(rank.selectedOptions[0]?.disabled) rank.value='cost';
+  const box=$('window');
+  const text=fixed.checked ? ($('depart').value ? dateLabel($('depart').value) : 'Choose a local departure date')
+    : day.value ? dateLabel(day.value,-1)+' and '+dateLabel(day.value) : 'Includes flights after midnight';
+  const strong=document.createElement('b');
+  strong.textContent=text;
+  box.replaceChildren('Departures · ',strong);
+}
+function fill(data){
+  if(!data || dirty) return;
+  for(const key of ['origin','destination']) $(key).value=data[key]||'';
+  const when=data.arrive_by||'';
+  day.value=when.slice(0,10); $('time').value=when.slice(11,16);
+  fixed.checked=!!data.departure_date; $('depart').value=data.departure_date||'';
+  noGoal.checked=fixed.checked && !when;
+  const people=data.passengers||{};
+  adults=people.adults||1;
+  for(const key of ['children','infants']) $(key).value=people[key]||0;
+  $('family').open=!!(people.children||people.infants);
+  if(typeof data.checked_bags==='boolean') form.elements.bags.value=data.checked_bags?'yes':'no';
+  $('border').value=data.egate===true?'egate':data.egate===false?'staffed':'';
+  rank.value=data.rank_by||'arrival_day';
+  refresh();
+}
+$('more').onclick=()=>{dirty=true;adults++;refresh()};
+$('less').onclick=()=>{dirty=true;adults=Math.max(1,adults-1);refresh()};
+form.oninput=e=>{dirty=true; e.target.setCustomValidity('');refresh()};
+form.addEventListener('invalid',e=>{if(e.target.closest('details')) $('family').open=true},true);
+$('edit').onclick=()=>{form.hidden=false;$('done').hidden=true;$('origin').focus()};
+function confirmation(){
+  const who=[adults+(adults===1?' adult':' adults')];
+  for(const key of ['children','infants']) if(+$(key).value) who.push(key+' '+$(key).value);
+  return ['Confirmed Triplanner search from '+$('origin').value.trim()+' to '+$('destination').value.trim()+'.',
+    noGoal.checked ? 'No deadline.' : 'Reach the destination by '+day.value+' '+$('time').value+' London time.',
+    fixed.checked ? 'Fixed departure '+$('depart').value+' at origin.' : 'Flexible departure. Search both local dates including after midnight.',
+    who.join(', ')+'. Checked bags '+form.elements.bags.value+'. '+$('border').selectedOptions[0].text+'.',
+    'Priority — '+rank.selectedOptions[0].text+'.'].join(' ');
+}
+function finish(title,details,manual=false){
+  form.hidden=true; $('done').hidden=false; $('title').textContent=title;
+  $('details').textContent=details; $('manual').hidden=!manual; $('reply').value=confirmation();
+  $('example').hidden=!preview||!day.value||fixed.checked;
+  if(!$('example').hidden) $('example').textContent='Midnight example · For a 02:25 flight on '+dateLabel(day.value)+', plan to go to the airport the evening of '+dateLabel(day.value,-1)+'. The ticket date is '+dateLabel(day.value)+'. This is a timing example only.';
+  $('title').focus();
+}
+let next=0, hostOrigin, initialized=false;
+const waiting=new Map();
+function send(message){ parent.postMessage({jsonrpc:'2.0',...message},hostOrigin||'*') }
+function request(method,params){
+  return new Promise((resolve,reject)=>{
+    const id=++next;
+    const timer=setTimeout(()=>{waiting.delete(id);reject(new Error('No response'))},12000);
+    waiting.set(id,response=>{
+      clearTimeout(timer);waiting.delete(id);
+      if(response.error || response.result?.isError) reject(new Error('Request failed'));
+      else resolve(response.result);
+    });
+    send({id,method,params});
+  });
+}
+form.onsubmit=async e=>{
+  e.preventDefault();
+  if(busy) return;
+  for(const key of ['origin','destination']){
+    if(!$(key).value.trim()){ $(key).setCustomValidity('Enter a place.'); $(key).reportValidity(); return }
+  }
+  dirty=true;
+  const text=confirmation();
+  if(preview){finish('Search preview',text+'\n\nPreview only. Nothing was sent.');return}
+  busy=$('confirm').disabled=true;
+  try{
+    if(initialized) await request('ui/message',{role:'user',content:[{type:'text',text}]});
+    else if(window.openai?.sendFollowUpMessage) await window.openai.sendFollowUpMessage({prompt:text});
+    else throw new Error('No host bridge');
+    finish('Sent to chat',text);
+  }catch{
+    finish('Check your chat', 'If your confirmation didn’t appear, paste the details below to continue.',true);
+  }finally{busy=$('confirm').disabled=false}
+};
+if(preview){
+  document.body.classList.add('demo');
+  $('confirm').querySelector('span').textContent='Preview search';
+  $('foot').textContent='Interactive prototype · Your details stay on this device';
+  fill({origin:'Shanghai',destination:'Borough Market',arrive_by:'2026-12-24 10:00',checked_bags:true});
+}else{
+  refresh();
+  window.addEventListener('message',event=>{
+    const m=event.data;
+    if(event.source!==parent || (hostOrigin && event.origin!==hostOrigin) || m?.jsonrpc!=='2.0') return;
+    if(waiting.has(m.id) && !m.method){
+      if(!hostOrigin && event.origin!=='null') hostOrigin=event.origin;
+      waiting.get(m.id)(m);
+    }else if(m.method==='ui/notifications/tool-result') fill(m.params?.structuredContent);
+    else if(m.method==='ui/notifications/tool-input') fill(m.params?.arguments);
+  });
+  const resize=()=>send({method:'ui/notifications/size-changed',params:{height:Math.ceil(document.body.getBoundingClientRect().height)}});
+  request('ui/initialize',{appInfo:{name:'triplanner',version:'1.4.0'},appCapabilities:{},protocolVersion:'2026-01-26'})
+    .then(()=>{
+      initialized=true; send({method:'ui/notifications/initialized'});
+      new ResizeObserver(resize).observe(document.body);
+    }).catch(()=>fill(window.openai?.toolOutput||window.openai?.toolInput));
+}
+</script>
+</body>
+</html>

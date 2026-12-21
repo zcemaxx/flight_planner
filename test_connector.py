@@ -18,10 +18,21 @@ def main():
         return r.json()["result"]
 
     tools = rpc("tools/list", {})["tools"]
-    if {t["name"] for t in tools} != {"check_passport", "flight_info", "plan_trip", "predict_pickup",
+    if {t["name"] for t in tools} != {"show_traveller_form", "check_passport", "flight_info", "plan_trip", "predict_pickup",
                                        "find_flights", "check_search_coverage", "compare_itineraries", "line_status"}:
         raise SystemExit("Incomplete Triplanner tool inventory")
     print("Tools", [t["name"] for t in tools])
+    form = next(t for t in tools if t["name"] == "show_traveller_form")
+    ui = rpc("resources/read", {"uri": form["_meta"]["ui"]["resourceUri"]})["contents"][0]
+    assert ui["mimeType"] == "text/html;profile=mcp-app" and "ui/message" in ui["text"]
+    criteria = {"origin": "Shanghai", "arrive_by": "2026-12-24 10:00"}
+    intake = rpc("tools/call", dict(name="show_traveller_form", arguments=criteria))["structuredContent"]
+    assert not intake["departure_date"] and intake["checked_bags"] is None
+    flexible = rpc("tools/call", dict(name="find_flights", arguments=criteria))["structuredContent"]
+    for day in ("2026-12-23", "2026-12-24"):
+        for route in ("direct-LGW", "DXB-LHR", "AUH-LHR", "DOH-LHR"):
+            assert day + "/" + route in flexible["search_plan"]
+    print("Traveller form and two-day search plan OK")
     for name, arguments in [
         ("check_passport", {"airport": "LHR"}),
         ("find_flights", {"origin": "Shanghai", "date": "2027-01-14"}),

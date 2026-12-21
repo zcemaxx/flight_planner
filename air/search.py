@@ -1,5 +1,5 @@
 """Stateless flight and stay search plans. The host executes provider tools."""
-from datetime import date
+from datetime import date, timedelta
 from typing import Annotated, Literal
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, model_validator
@@ -98,11 +98,31 @@ class FlightSearch(SearchLog):
     """Copy from find_flights. Append an attempt per actual search, latest retry wins."""
     origin: str = Field(min_length=1)
     departure_date: date
+    # Set only for a flexible departure. The first day is the London deadline
+    # date, the second is the previous calendar date, both searched at origin.
+    arrival_deadline: str = ""
     passengers: Party
     checked_bags: bool
     airport: str = ""
     via: list[str] | None = None
     long_layover: bool = False
+
+    @model_validator(mode="after")
+    def valid_window(self):
+        if self.arrival_deadline:
+            deadline = tt.local(self.arrival_deadline, "LHR")
+            if deadline.date() != self.departure_date:
+                raise ValueError("Keep the original deadline date for a flexible search")
+        return self
+
+    def dates(self):
+        if self.arrival_deadline:
+            return (self.departure_date, self.departure_date - timedelta(days=1))
+        return (self.departure_date,)
+
+    def query_id(self, day, category, airport):
+        key = f"{category}-{airport}"
+        return f"{day}/{key}" if self.arrival_deadline else key
 
     def shortlist(self):
         airport = registry.resolve(self.airport) if self.airport else ""
@@ -115,9 +135,9 @@ class FlightSearch(SearchLog):
         # and LGW in one query can fill every result slot with the first one.
         arrivals = [registry.resolve(self.airport)] if self.airport else sorted(registry.ENABLED)
 
-        def request(airport, transfers=None, hub=None):
+        def request(day, airport, transfers=None, hub=None):
             segment = dict(departLocations=[{"name": self.origin}], arriveLocations=[{"name": airport}],
-                           departDate=self.departure_date.strftime("%Y%m%d"))
+                           departDate=day.strftime("%Y%m%d"))
             args = dict(tripType="oneWay", locale="en-US", segments=[segment],
                         passengers=self.passengers.model_dump())
             filters = {}
@@ -131,12 +151,16 @@ class FlightSearch(SearchLog):
                 args["preferences"] = {"transferCount": {"filter": {"values": [transfers]}}}
             return args
 
-        requests = {f"general-{ap}": request(ap) for ap in arrivals}
-        if not self.long_layover:
-            requests.update({f"direct-{ap}": request(ap, 0) for ap in arrivals})
-        for hub, airports in hubs.items():
-            for ap in airports:
-                requests[f"{hub}-{ap}"] = request(ap, 1, hub)
+        requests = {}
+        for day in self.dates():
+            for ap in arrivals:
+                if not self.long_layover:
+                    requests[self.query_id(day, "direct", ap)] = request(day, ap, 0)
+                requests[self.query_id(day, "general", ap)] = request(day, ap)
+        for day in reversed(self.dates()):
+            for hub, airports in hubs.items():
+                for ap in airports:
+                    requests[self.query_id(day, hub, ap)] = request(day, ap, 1, hub)
         return requests
 
     def tasks(self, providers, hubs=None):
@@ -147,8 +171,9 @@ class FlightSearch(SearchLog):
                 if provider == TRIP:
                     yield dict(task, tool="search_flights", arguments=args)
                     continue
-                category, airport = key.split("-")
-                criteria = dict(origin=self.origin, arrival=airport, departure_date=self.departure_date.isoformat(),
+                day, _, route = key.rpartition("/")
+                category, airport = route.split("-")
+                criteria = dict(origin=self.origin, arrival=airport, departure_date=day or self.departure_date.isoformat(),
                                 passengers=self.passengers.model_dump(), checked_bags=self.checked_bags)
                 if category == "direct":
                     criteria["non_stop_only"] = True

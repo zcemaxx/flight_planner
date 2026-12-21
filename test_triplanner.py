@@ -271,7 +271,21 @@ class Transport(unittest.TestCase):
         response = self.client.post("/mcp", headers={"Accept": "application/json, text/event-stream"},
             json=dict(jsonrpc="2.0", id=3, method="tools/list"))
         tools = response.json()["result"]["tools"]
-        self.assertEqual(len(tools), 8)
+        self.assertEqual(len(tools), 9)
+        form = next(t for t in tools if t["name"] == "show_traveller_form")
+        uri = form["_meta"]["ui"]["resourceUri"]
+        response = self.client.post("/mcp", headers={"Accept": "application/json, text/event-stream"},
+            json=dict(jsonrpc="2.0", id=4, method="resources/read", params=dict(uri=uri)))
+        ui = response.json()["result"]["contents"][0]
+        self.assertEqual(ui["mimeType"], "text/html;profile=mcp-app")
+        for text in ("ui/message", "Confirm and search", "ui/initialize", "ui/notifications/tool-result"):
+            self.assertIn(text, ui["text"])
+        prefill = self.call("show_traveller_form", dict(origin="Shanghai", destination="London Bridge",
+                            arrive_by="2026-12-24 10:00"))
+        self.assertEqual(prefill["departure_date"], "")
+        self.assertIsNone(prefill["egate"])
+        self.assertIsNone(prefill["checked_bags"])
+        self.assertEqual(prefill["destination"], "London Bridge")
         self.assertIn("check_search_coverage", {t["name"] for t in tools})
         self.assertTrue(all(t["annotations"]["readOnlyHint"] for t in tools))
         offer = dict(flights="ZZ1", origin="PVG", airport="LHR", terminal="T2",
@@ -283,6 +297,68 @@ class Transport(unittest.TestCase):
         self.assertEqual(result["recommended"], "ZZ1")
         self.assertEqual(result["results"][0]["duration_min"], 890)
         self.assertIsNone(result["results"][0]["slack_min"])
+
+    def test_flexible_dates_and_hubs(self):
+        args = dict(origin="Shanghai", arrive_by="2026-12-24 10:00", checked_bags=True)
+        found = self.call("find_flights", args)
+        plan = found["search_plan"]
+        self.assertEqual(set(found["departure_dates"]), {"2026-12-23", "2026-12-24"})
+        for day in found["departure_dates"]:
+            for key in ("DXB-LHR", "AUH-LHR", "DOH-LGW", "direct-LGW"):
+                self.assertEqual(plan[day+"/"+key]["segments"][0]["departDate"], day.replace("-", ""))
+        fixed = self.call("find_flights", dict(args, date="2026-12-23"))
+        self.assertEqual(fixed["departure_dates"], ["2026-12-23"])
+        self.assertIn("direct-LGW", fixed["search_plan"])
+        self.assertEqual(self.call("find_flights", dict(args, arrive_by="2027-01-01 10:00"))["departure_dates"],
+                         ["2027-01-01", "2026-12-31"])
+        search = found["search"]
+        hits = {"2026-12-23/direct-LGW", "2026-12-24/direct-LGW", "2026-12-23/DOH-LHR"}
+        search["attempts"] = [dict(id=k, status="results" if k in hits else "empty") for k in plan]
+        search["attempts"].append(dict(id="2026-12-23/DXB-LGW", status="failed", detail="timeout"))
+        wed = dict(origin="PVG", flights="CA847", airport="LGW", terminal="N", fare=400,
+                   departure_local="2026-12-23 02:25", landing_london="2026-12-23 07:10")
+        thu = dict(wed, departure_local="2026-12-24 02:25", landing_london="2026-12-24 07:10", fare=500)
+        doh = dict(origin="PVG", flights="QR869 QR103", airport="LHR", terminal="T4", fare=450,
+                   departure_local="2026-12-23 18:20", landing_london="2026-12-24 05:55",
+                   hub="DOH", hub_arrival_local="2026-12-23 23:50", hub_departure_local="2026-12-24 01:20")
+        compare = dict(search=search, itineraries=[wed, doh], destination="SE1 1TL", checked_bags=True)
+        self.assertIn("2026-12-24/direct-LGW", self.call("compare_itineraries", compare)["reason"])
+        compare["itineraries"].append(thu)
+        def route(ap, terminal, landing, *args, **kwargs):
+            return dict(options=[dict(meets_buffer=True, slack_min=44, arrive="09:16",
+                        arrive_date=landing.date().isoformat())], airside=[], destination_matched=None,
+                        alternative_places=[], verdict="OK")
+        with patch.object(c.gp, "plan", side_effect=route):
+            result = self.call("compare_itineraries", compare)
+            pick = result["recommended_offer"]
+            self.assertEqual(pick["departure_local"], "2026-12-24 02:25")
+            self.assertIn("Wed 23 Dec 2026", pick["midnight_reminder"])
+            self.assertEqual(pick["arrive_date"], "2026-12-24")
+            self.assertEqual(result["summary"]["unique_offers"], 3)
+            hubs = result["hub_outcomes"]
+            self.assertEqual(hubs["DOH"]["best"]["status"], "review")
+            self.assertEqual(hubs["DXB"]["searches"]["2026-12-23/DXB-LGW"], "failed")
+            self.assertEqual(hubs["AUH"]["searches"]["2026-12-23/AUH-LHR"], "empty")
+            cheap = self.call("compare_itineraries", dict(compare, rank_by="cost"))
+            self.assertEqual(cheap["recommended_offer"]["departure_local"], wed["departure_local"])
+        self.request.assert_not_called()
+
+    def test_tight_arrival_cannot_win_and_landing_deadline_is_local(self):
+        wed = dict(origin="PVG", flights="CA847", airport="LGW", terminal="N", fare=500,
+                   departure_local="2026-12-23 02:25", landing_london="2026-12-23 07:10")
+        thu = dict(wed, departure_local="2026-12-24 02:25", landing_london="2026-12-24 07:10", fare=300)
+        late = dict(thu, flights="ZZ100", landing_london="2026-12-24 10:40")
+        def route(ap, terminal, landing, *args, **kwargs):
+            return dict(options=[dict(meets_buffer=landing.day==23, slack_min=4,
+                        arrive_date=landing.date().isoformat())], airside=[], destination_matched=None,
+                        alternative_places=[], verdict="Tight")
+        with patch.object(c.gp, "plan", side_effect=route) as plan:
+            result = self.call("compare_itineraries", dict(itineraries=[wed,thu,late], destination="SE1 1TL",
+                               arrive_by="2026-12-24 10:00"))
+            self.assertEqual(plan.call_count, 2)
+            self.assertFalse(result["recommended_offer"]["arrival_day_match"])
+            self.assertEqual(result["recommended_offer"]["departure_local"], wed["departure_local"])
+            self.assertEqual(result["summary"]["excluded"], 2)
 
     def test_trip_search_coverage_over_mcp(self):
         found = self.call("find_flights", dict(origin="Beijing", date="2026-12-23",
