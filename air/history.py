@@ -4,6 +4,7 @@ import json
 from collections import defaultdict
 from datetime import date, datetime, timedelta, timezone
 from functools import lru_cache
+from itertools import zip_longest
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -28,25 +29,29 @@ def rows(path):
         yield from csv.DictReader(stream)
 
 
-def last_date(row, days, zone):
+def last_seen_window(row, days, zone):
+    """Bounds for the latest local observation, including legacy weekday-only rows."""
     if row.get("last_seen"):
-        return date.fromisoformat(row["last_seen"])
-    # Legacy reports only stored weekday sets. Use dates that are uniquely
-    # identified inside the observed UTC window, never the CSV access date.
+        exact = date.fromisoformat(row["last_seen"])
+        return exact, exact
     start, end = (datetime.fromisoformat(d).replace(tzinfo=timezone.utc) for d in days)
     first = start.astimezone(zone).date()
     last = (end + timedelta(days=1, seconds=-1)).astimezone(zone).date()
     possible = [first + timedelta(days=i) for i in range((last - first).days + 1)]
     names = "Mon Tue Wed Thu Fri Sat Sun".split()
-    matching = [d for d in possible if names[d.weekday()] in row["days_seen"].split()]
-    if not matching:
+    # A seven-day UTC sample can span two local Fridays. A weekday set
+    # proves each named day occurred, but a median clock cannot pick a Friday.
+    seen = set(row["days_seen"].split())
+    earliest = {}
+    latest = None
+    for day in possible:
+        name = names[day.weekday()]
+        if name in seen:
+            earliest.setdefault(name, day)
+            latest = day
+    if not earliest or earliest.keys() != seen:
         return None
-    if matching[-1] - matching[0] >= timedelta(days=7):
-        # The boundary weekday can belong to either end. Only use the
-        # later date if the observation count proves both ends were seen.
-        if int(row["landings"]) != len(matching):
-            return None
-    return matching[-1]
+    return max(earliest.values()), latest
 
 
 def snapshot(folder=ROOT):
@@ -64,10 +69,13 @@ def snapshot(folder=ROOT):
         if seen.get("origin_icao") and seen["origin_icao"] != route["origin_icao"]:
             continue
         zone = tt.airports()[dest]["tz"]
-        day = last_date(seen, days, ZoneInfo(zone))
-        if day:
+        window = last_seen_window(seen, days, ZoneInfo(zone))
+        if window:
+            lower, upper = window
             yield dict(flight=tt.key(route["flight_number"]), origin=origin, destination=dest,
-                       terminal=route["terminal"], last_seen=day.isoformat(), timezone=zone,
+                       terminal=route["terminal"], timezone=zone,
+                       last_seen=upper.isoformat() if lower == upper else "",
+                       last_seen_from=lower.isoformat(), last_seen_to=upper.isoformat(),
                        typical_arrival_local=seen.get("typical_arrival_local") or route["typical_arrival_local"])
 
 
@@ -76,8 +84,17 @@ def merged(folder):
     path = folder / "history.csv"
     for leg in [*(rows(path) if path.exists() else ()), *snapshot(folder)]:
         key = leg["origin"], leg["destination"], leg["flight"]
-        if key not in records or records[key]["last_seen"] <= leg["last_seen"]:
+        # Older history.csv files only have exact last_seen values.
+        leg.setdefault("last_seen_from", leg["last_seen"])
+        leg.setdefault("last_seen_to", leg["last_seen"])
+        prior = records.get(key)
+        if not prior or prior["last_seen_to"] <= leg["last_seen_to"]:
             records[key] = leg
+        if prior:
+            combined = records[key]
+            combined["last_seen_from"] = max(prior["last_seen_from"], leg["last_seen_from"])
+            if combined["last_seen_from"] == combined["last_seen_to"]:
+                combined["last_seen"] = combined["last_seen_to"]
     return list(records.values())
 
 
@@ -96,6 +113,10 @@ def database():
     return merged(ROOT)
 
 
+def interleave(groups):
+    return [item for row in zip_longest(*groups) for item in row if item]
+
+
 def shortlist(origin, travel_day, airport="", via=None, long_layover=False, limit=20, today=None):
     today = today or datetime.now(timezone.utc).date()
     firsts = defaultdict(list)
@@ -108,13 +129,26 @@ def shortlist(origin, travel_day, airport="", via=None, long_layover=False, limi
             firsts[dest].append(leg)
 
     def annotate(leg):
-        last = date.fromisoformat(leg["last_seen"])
+        lower = date.fromisoformat(leg.get("last_seen_from") or leg["last_seen"])
+        upper = date.fromisoformat(leg.get("last_seen_to") or leg["last_seen"])
         flags = []
-        if (today - last).days > 28:
+        if lower != upper:
+            flags.append("uncertain last observation date")
+        if (today - upper).days > 28:
             flags.append("last seen more than 28 days ago")
-        if season(last) != season(travel_day):
+        elif (today - lower).days > 28:
+            flags.append("possibly more than 28 days old")
+        if season(lower) != season(upper):
+            flags.append("uncertain IATA season")
+        elif season(upper) != season(travel_day):
             flags.append("different IATA season")
-        return dict(leg, flags=flags)
+        result = dict(leg, flags=flags)
+        if result["last_seen"]:
+            result.pop("last_seen_from", None)
+            result.pop("last_seen_to", None)
+        else:
+            result["last_seen"] = None
+        return result
 
     options = []
     for last in finals:
@@ -124,17 +158,30 @@ def shortlist(origin, travel_day, airport="", via=None, long_layover=False, limi
         else:
             for first in firsts[last["origin"]]:
                 options.append([annotate(first), annotate(last)])
-    options.sort(key=lambda legs: (any(l["flags"] for l in legs), len(legs),
+    options.sort(key=lambda legs: (any(l["flags"] for l in legs),
                                    legs[0]["flight"][:2] != legs[-1]["flight"][:2],
-                                   -min(date.fromisoformat(l["last_seen"]).toordinal() for l in legs)))
+                                   -min(date.fromisoformat(l["last_seen"] or l["last_seen_from"]).toordinal()
+                                        for l in legs)))
+    # Preserve hub coverage before applying the display limit. A busy hub
+    # can otherwise fill every remaining slot with similar combinations.
+    direct = []
+    by_hub = defaultdict(lambda: defaultdict(list))
+    for legs in options:
+        if len(legs) == 1:
+            direct.append(legs)
+        else:
+            by_hub[legs[-1]["origin"]][legs[0]["flight"]].append(legs)
+    ranked = direct + interleave(interleave(inbound.values()) for inbound in by_hub.values())
     results = []
-    for legs in options[:limit]:
+    for legs in ranked[:limit]:
         end = legs[-1]
         results.append(dict(flights=" ".join(l["flight"] for l in legs), origin=legs[0]["origin"],
                             hub=end["origin"] if len(legs) > 1 else None, airport=end["destination"],
                             terminal=end["terminal"], legs=legs, status=LABEL,
                             hint="Check transfer and minimum time" if len(legs) > 1 else "Direct"))
-    return dict(flights=results, origin=origin, departure_date=travel_day.isoformat(),
+    hubs = {hub: sorted({leg["destination"] for leg in finals if leg["origin"] == hub})
+            for hub in sorted(by_hub)}
+    return dict(flights=results, hubs=hubs, origin=origin, departure_date=travel_day.isoformat(),
                 source="historic", status=LABEL, latest_that_works=None, truncated=len(options) > limit,
                 note="Only the individual legs were observed. Verify dates, times, transfers, terminals and "
                      "fares with a connected flight search. Connect one if unavailable.")

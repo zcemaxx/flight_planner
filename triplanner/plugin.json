@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "triplanner",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Plan Heathrow and Gatwick arrivals, compare dated flight offers and time airport pickups.",
   "author": {"name": "Triplanner"},
   "repository": "https://github.com/zcemaxx/flight_planner",

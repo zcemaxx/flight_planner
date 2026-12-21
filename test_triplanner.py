@@ -6,6 +6,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import Mock, patch
+from zoneinfo import ZoneInfo
 
 from starlette.testclient import TestClient
 import requests
@@ -52,7 +53,7 @@ class Trips(unittest.TestCase):
             self.assertEqual(len(result["results"]), 5)
             self.assertTrue(all(r["verified"] and r["fare"] > 0 and r["duration_min"] > 0
                                 and r["border_queue_min"] >= 0 for r in result["results"]))
-            self.assertEqual(result["missing"], [dict(flights=found[5]["flights"], status="not found for this date")])
+            self.assertEqual(result["missing"], [dict(flights=found[5]["flights"], status="not in supplied offers")])
             self.assertEqual(result["recommended"], found[3 if criterion == "connections" else 4]["flights"])
             if criterion == "cost":
                 self.assertTrue(result["results"][0]["shortest"])
@@ -119,6 +120,66 @@ class Trips(unittest.TestCase):
         self.assertEqual(history.season(date(2026, 10, 25)), "W26")
         stale = history.shortlist("PVG", date(2027, 1, 30), today=date(2027, 1, 30))
         self.assertIn("last seen more than 28 days ago", stale["flights"][0]["legs"][0]["flags"])
+        self.journey.assert_not_called()
+
+    def test_beijing_hubs_and_uncertain_observations(self):
+        day = date(2026, 12, 23)
+        limited = history.shortlist("Beijing", day, limit=1)
+        self.assertTrue(limited["truncated"])
+        self.assertEqual(set(limited["hubs"]), {"AUH", "DOH", "DXB", "HKG", "SIN"})
+        self.assertEqual(limited["hubs"]["DXB"], ["LGW", "LHR"])
+        found = history.shortlist("Beijing", day)
+        legs = {f["legs"][0]["flight"]: f["legs"][0] for f in found["flights"] if f["hub"] == "DXB"}
+        for number in ("EK307", "EK309"):
+            self.assertIsNone(legs[number]["last_seen"])
+            self.assertIn("uncertain last observation date", legs[number]["flags"])
+            self.assertEqual(legs[number]["last_seen_to"], "2026-12-18")
+        self.assertEqual(legs["EK307"]["last_seen_from"], "2026-12-15")
+        self.assertEqual(legs["EK309"]["last_seen_from"], "2026-12-16")
+        self.assertTrue(all(item["status"] == history.LABEL for item in found["flights"]))
+
+    def test_legacy_history_merge_and_new_exact_observation(self):
+        week = ["2026-12-11", "2026-12-17"]
+        zone = ZoneInfo("Asia/Dubai")
+        exact = date(2026, 12, 16)
+        self.assertEqual(history.last_seen_window({"days_seen": "Tue Wed"}, week, zone), (exact, exact))
+        self.assertIsNone(history.last_seen_window({"days_seen": ""}, week, zone))
+        self.assertEqual(history.last_seen_window({"last_seen": "2026-12-16"}, week, zone), (exact, exact))
+        folder = Path(self.enterContext(TemporaryDirectory()))
+        path = folder / "history.csv"
+        path.write_text("flight,origin,destination,terminal,timezone,typical_arrival_local,last_seen\n"
+                        "EK307,PEK,DXB,T3,Asia/Dubai,05:26,2026-12-05\n", encoding="utf-8")
+        leg = next(row for row in history.snapshot() if row["flight"] == "EK307")
+        with patch.object(history, "snapshot", return_value=[leg]):
+            history.write_snapshot(folder)
+        saved, = history.rows(path)
+        self.assertEqual(saved["last_seen"], "")
+        self.assertEqual(saved["last_seen_to"], "2026-12-18")
+        newer = dict(leg, last_seen="2026-12-22", last_seen_from="2026-12-22", last_seen_to="2026-12-22")
+        with patch.object(history, "snapshot", return_value=[newer]):
+            history.write_snapshot(folder)
+        self.assertEqual(next(history.rows(path))["last_seen"], "2026-12-22")
+
+    def test_search_scope_and_failed_calls(self):
+        result = c.find_flights("Beijing", "2026-12-23", airport="LGW", via=["Dubai"], long_layover=True)
+        self.assertEqual(set(result["search_plan"]), {"general-LGW", "DXB-LGW"})
+        dubai = result["search_plan"]["DXB-LGW"]
+        self.assertEqual(dubai["segments"][0]["arriveLocations"], [{"name": "LGW"}])
+        self.assertEqual(dubai["filters"], {"transferCities": ["Dubai"]})
+        record = result["search"]
+        record["attempts"] = [dict(id=k, status="failed", detail="timeout") for k in result["search_plan"]]
+        check = c.check_search_coverage(c.FlightSearch(**record))
+        self.assertFalse(check["complete"])
+        self.assertFalse(check["ready_to_compare"])
+        self.assertEqual(len(check["gaps"]), 2)
+        record["attempts"].append(dict(id="general-LGW", status="empty"))
+        check = c.check_search_coverage(c.FlightSearch(**record))
+        self.assertEqual(check["empty"], ["general-LGW"])
+        self.assertEqual([gap["id"] for gap in check["gaps"]], ["DXB-LGW"])
+        self.assertFalse(check["complete"])
+        record["attempts"].append(dict(id="unknown", status="results"))
+        with self.assertRaises(c.ToolError):
+            c.check_search_coverage(c.FlightSearch(**record))
         self.journey.assert_not_called()
 
     def test_spring_clock_and_repeat(self):
@@ -210,7 +271,8 @@ class Transport(unittest.TestCase):
         response = self.client.post("/mcp", headers={"Accept": "application/json, text/event-stream"},
             json=dict(jsonrpc="2.0", id=3, method="tools/list"))
         tools = response.json()["result"]["tools"]
-        self.assertEqual(len(tools), 7)
+        self.assertEqual(len(tools), 8)
+        self.assertIn("check_search_coverage", {t["name"] for t in tools})
         self.assertTrue(all(t["annotations"]["readOnlyHint"] for t in tools))
         offer = dict(flights="ZZ1", origin="PVG", airport="LHR", terminal="T2",
                      departure_local="2026-12-23 22:10", landing_london="2026-12-24 05:00", fare=1400)
@@ -221,6 +283,64 @@ class Transport(unittest.TestCase):
         self.assertEqual(result["recommended"], "ZZ1")
         self.assertEqual(result["results"][0]["duration_min"], 890)
         self.assertIsNone(result["results"][0]["slack_min"])
+
+    def test_trip_search_coverage_over_mcp(self):
+        found = self.call("find_flights", dict(origin="Beijing", date="2026-12-23",
+            passengers=dict(adults=1, children=1), checked_bags=True, passport="Chinese"))
+        plan, search = found["search_plan"], found["search"]
+        self.assertEqual(set(plan), {"general-LHR", "general-LGW", "direct-LHR", "direct-LGW",
+                                     "DXB-LHR", "DXB-LGW", "AUH-LHR", "DOH-LHR", "DOH-LGW",
+                                     "HKG-LHR", "SIN-LHR", "SIN-LGW"})
+        self.assertNotIn("Chinese", json.dumps([plan, search]))
+        for key, args in plan.items():
+            self.assertEqual(args["segments"], [dict(departLocations=[{"name": "Beijing"}],
+                arriveLocations=[{"name": key.split("-")[1]}], departDate="20261223")])
+            self.assertEqual(args["passengers"], dict(adults=1, children=1, infants=0))
+            self.assertTrue(args["filters"]["hasCheckedBaggage"])
+        self.assertEqual(plan["direct-LGW"]["preferences"]["transferCount"]["filter"]["values"], [0])
+        self.assertEqual(plan["DXB-LHR"]["preferences"]["transferCount"]["filter"]["values"], [1])
+        self.assertEqual(plan["DXB-LHR"]["filters"]["transferCities"], ["Dubai"])
+        self.assertEqual(plan["AUH-LHR"]["filters"]["transferCities"], ["Abu Dhabi"])
+        search["attempts"].append(dict(id="general-LHR", status="results"))
+        check = self.call("check_search_coverage", dict(search=search))
+        self.assertEqual(set(check["pending"]), set(plan) - {"general-LHR"})
+        self.assertFalse(check["ready_to_compare"])
+        self.assertEqual(check["next_request"], plan[check["pending"][0]])
+        direct = dict(origin="PEK", flights="CA937", airport="LHR", terminal="T2", fare=1100,
+                      departure_local="2026-12-23 14:30", landing_london="2026-12-23 17:50")
+        def connection(flights, origin, hub, depart, arrive, onward, land, fare):
+            return dict(origin=origin, flights=flights, airport="LHR", terminal="T3", fare=fare,
+                        departure_local="2026-12-23 "+depart, landing_london=land,
+                        hub=hub, hub_arrival_local=arrive, hub_departure_local=onward)
+        offers = [direct, connection("EY889 EY061", "PKX", "AUH", "20:00", "2026-12-24 01:05",
+                  "2026-12-24 02:45", "2026-12-24 06:40", 760),
+                  connection("HU7167 GS7965", "PEK", "CKG", "08:15", "2026-12-23 11:00",
+                  "2026-12-23 15:00", "2026-12-23 19:00", 736)]
+        args = dict(search=search, itineraries=offers, destination="The Shard", arrive_by="2026-12-24 10:00",
+                    currency="USD", party_size=2, checked_bags=True)
+        blocked = self.call("compare_itineraries", args)
+        self.assertIsNone(blocked["recommended"])
+        self.assertIn("DXB-LHR", blocked["coverage"]["pending"])
+        hits = {"direct-LHR", "AUH-LHR", "DXB-LHR"}
+        search["attempts"].extend(dict(id=k, status="results" if k in hits else "empty")
+                                  for k in plan if k != "general-LHR")
+        missing = self.call("compare_itineraries", args)
+        self.assertEqual(missing["source"], "input")
+        self.assertIn("DXB-LHR", missing["reason"])
+        offers.extend([dict(direct, fare=1080), dict(offers[1], flights="EY889 + EY61"),
+                       connection("EK307 EK001", "PEK", "DXB", "00:40", "2026-12-23 05:30",
+                                  "2026-12-23 07:45", "2026-12-23 11:40", 964)])
+        self.assertTrue(self.call("check_search_coverage", dict(search=search))["complete"])
+        with patch.object(c.gp, "plan", return_value=dict(options=[dict(meets_buffer=True, slack_min=45)],
+                          airside=[], destination_matched="The Shard", alternative_places=[], verdict="OK")) as route:
+            result = self.call("compare_itineraries", args)
+            self.assertEqual(route.call_count, 4)
+        self.assertEqual(result["recommended"], "CA937")
+        self.assertEqual(result["results"][0]["fare"], 1080)
+        self.assertEqual(result["summary"], dict(unique_offers=4, duplicates_removed=2, eligible=1,
+                         review=3, excluded=0, unavailable=0, different_date=0, meets_buffer=4))
+        self.assertEqual(self.call("compare_itineraries", dict(args, party_size=1))["source"], "input")
+        self.request.assert_not_called()
 
     def test_failure_no_estimate(self):
         self.request.side_effect = requests.Timeout()

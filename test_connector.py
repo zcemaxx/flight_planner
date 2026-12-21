@@ -19,7 +19,7 @@ def main():
 
     tools = rpc("tools/list", {})["tools"]
     if {t["name"] for t in tools} != {"check_passport", "flight_info", "plan_trip", "predict_pickup",
-                                       "find_flights", "compare_itineraries", "line_status"}:
+                                       "find_flights", "check_search_coverage", "compare_itineraries", "line_status"}:
         raise SystemExit("Incomplete Triplanner tool inventory")
     print("Tools", [t["name"] for t in tools])
     for name, arguments in [
@@ -31,6 +31,11 @@ def main():
         if result.get("isError"):
             raise SystemExit(result["content"][0]["text"])
         print(name, result["content"][0]["text"][:500])
+        if name == "find_flights":
+            historic = result["structuredContent"]
+            check = rpc("tools/call", dict(name="check_search_coverage", arguments={"search": historic["search"]}))
+            if check.get("isError") or set(check["structuredContent"]["pending"]) != set(historic["search_plan"]):
+                raise SystemExit("Search plan and coverage do not agree")
 
 
 if __name__ == "__main__":
