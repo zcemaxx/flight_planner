@@ -22,3 +22,5 @@ dist/
 .env.*
 !.env.example
 air/history.csv
+air/fr24_cache/
+air/auh_landing_events.csv
