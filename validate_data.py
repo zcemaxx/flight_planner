@@ -19,6 +19,8 @@ KEYS = {
     'terminals': 'airport airline_icao',
     'split_routes': 'airport airline_icao origin_icao',
     'connecting_ratio': 'airport airline_icao origin_country period',
+    'auh_flight_transfers': 'flight_number origin_icao',
+    'auh_origin_channels': 'origin_icao',
     'airport_walk_times': 'airport terminal',
 }
 
@@ -55,6 +57,11 @@ def validate():
             require(frame.typical_arrival_local.str.fullmatch(r'(?:[01]?\d|2[0-3]):[0-5]\d').all(),
                     f'Invalid arrival time in {name}')
         tables[name] = frame
+    from air import auh_mix
+    auh_mix.shares(auh_mix.FLIGHTS, ('flight_number', 'origin_icao'), 'connect_share')
+    auh_mix.shares(auh_mix.ORIGINS, ('origin_icao',), 'desk_share')
+    require(set(tables['auh_flight_transfers'].origin_icao) <= set(tables['auh_origin_channels'].origin_icao),
+            'Missing AUH origin channel assumption')
     walk = tables['airport_walk_times']
     valid = set(capacities('desks'))
     require(set(zip(walk.airport, walk.terminal)) == valid, 'Invalid terminal coverage')

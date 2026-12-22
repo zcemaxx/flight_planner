@@ -18,6 +18,14 @@ def journey(start="08:34", end="09:12"):
 
 
 class Planner(unittest.TestCase):
+    def test_singapore_airlines_check_in_defaults_are_provisional(self):
+        assign = op.make_terminal_lookup(*op.load_terminal_tables())
+        for origin, default in (("RJAA", "T2"), ("ZSPD", "T3")):
+            self.assertEqual(assign("SIN", "SIA", origin), "unknown")
+            self.assertEqual(assign("SIN", "SIA", origin, allow_provisional=True), default)
+        self.assertEqual(assign("SIN", "TGW", "ZSPD"), "T1")
+        self.assertEqual(assign("SIN", "TNU", "WIII"), "T4")
+
     def setUp(self):
         self.enterContext(patch.object(c.gp, "station_origin", return_value="mock"))
         self.enterContext(patch.object(c.tfl, "journey",

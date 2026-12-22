@@ -1,1 +1,4 @@
 ﻿airport,airline_icao,origin_country,connect_share,period,source,notes
+DXB,*,*,0.47,2025,https://www.oag.com/hubfs/OAG%20webinar%20-SE%20Asia%20Mar26.pdf#page=7,Airport-wide connecting traffic share used as a proxy for airside transfers
+DOH,*,*,0.74,2025,https://www.oag.com/hubfs/OAG%20webinar%20-SE%20Asia%20Mar26.pdf#page=7,Airport-wide connecting traffic share used as a proxy for airside transfers
+AUH,*,*,0.54,2025,https://www.oag.com/hubfs/OAG%20webinar%20-SE%20Asia%20Mar26.pdf#page=7,Airport-wide connecting traffic share used as a proxy for airside transfers

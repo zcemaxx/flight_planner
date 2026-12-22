@@ -9,6 +9,7 @@ from zoneinfo import ZoneInfo
 import requests
 
 from air.registry import ENABLED
+from air.hubs import HUBS
 from air import timetable as tt
 import usage
 
@@ -16,6 +17,13 @@ _cache = {}
 _lock = Lock()
 UTC = timezone.utc
 BASE = "https://fr24api.flightradar24.com/api/"
+
+
+def airport_config(airport):
+    if airport in HUBS:
+        data = tt.airports()[airport]
+        return {"timezone": data["tz"], "icao": data["icao"]}
+    return ENABLED[airport]
 
 
 def instant(value):
@@ -50,7 +58,7 @@ def lookup(flight, day, airport, baseline=None):
     flight = tt.key(flight)
     if not re.fullmatch(r"[A-Z0-9]{2,3}[0-9]{1,4}[A-Z]?", flight):
         raise ValueError("Enter one confirmed flight number")
-    zone = ZoneInfo(ENABLED[airport]["timezone"])
+    zone = ZoneInfo(airport_config(airport)["timezone"])
     anchor = tt.local(baseline, airport) if baseline else None
     if anchor and anchor.date() != day:
         raise ValueError("Use the scheduled local arrival date for the baseline")
@@ -84,7 +92,8 @@ def lookup(flight, day, airport, baseline=None):
 
 
 def query(flight, day, airport, now, token):
-    zone = ZoneInfo(ENABLED[airport]["timezone"])
+    config = airport_config(airport)
+    zone = ZoneInfo(config["timezone"])
     params = {"flights": flight, "limit": 4}
     records = []
     for state, path, field in [("in flight", "live/flight-positions/full", "eta"),
@@ -98,7 +107,7 @@ def query(flight, day, airport, now, token):
                 continue
             destination = (row.get("dest_iata_actual") or row.get("dest_icao_actual") or
                            row.get("dest_iata") or row.get("dest_icao"))
-            if destination not in (airport, ENABLED[airport]["icao"]) or not row.get(field):
+            if destination not in (airport, config["icao"]) or not row.get(field):
                 continue
             try:
                 local = instant(row[field]).astimezone(zone)

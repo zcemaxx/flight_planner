@@ -423,3 +423,84 @@ AUH,WZZ,W6,Wizz Air,none,A,
 AUH,FJL,9P,Fly Jinnah,none,A,Not in the AUH directory; seen landing at Abu Dhabi in OpenSky data
 AUH,CFG,DE,Condor,none,A,Not in the AUH directory; seen landing at Abu Dhabi in OpenSky data
 HKG,*,,All airlines,,T1,"All arrivals use T1; T2 opened in May 2026 for check-in only, its own concourse (T2C) is expected by the end of 2027"
+SIN,SIA,SQ,Singapore Airlines,Star Alliance,T3,"Provisional check-in defaults only. Main terminal; T2 routes go in split_routes.csv (South East Asia, Bangladesh, Maldives, Nepal, Sri Lanka, Japan, South Korea); arrival terminal is set about 2 hours before landing and can be T1, T2 or T3"
+SIN,TGW,TR,Scoot,none,T1,
+SIN,AXM,AK,AirAsia,none,T4,
+SIN,AIQ,FD,Thai AirAsia,none,T4,
+SIN,CES,MU,China Eastern,Sky Team,T3,
+SIN,CSH,FM,Shanghai Airlines,Sky Team,T3,
+SIN,IGO,6E,IndiGo,none,T2,Was T1 in the Feb 2024 Changi list; T2 in current schedules
+SIN,CCA,CA,Air China,Star Alliance,T1,
+SIN,MAS,MH,Malaysia Airlines,One World,T2,
+SIN,QFA,QF,Qantas,One World,T1,
+SIN,VJC,VJ,VietJet Air,none,T4,
+SIN,CPA,CX,Cathay Pacific Airways,One World,T4,
+SIN,CXA,MF,Xiamen Airlines,Sky Team,T1,
+SIN,GIA,GA,Garuda Indonesia,Sky Team,T3,
+SIN,TNU,8B,TransNusa,none,T4,Moved to T4 from 1 Sep 2026 (Changi announcement)
+SIN,AIC,AI,Air India,Star Alliance,T2,
+SIN,AXB,IX,Air India Express,none,T2,
+SIN,CAL,CI,China Airlines,Sky Team,T3,
+SIN,CEB,5J,Cebu Pacific,none,T4,
+SIN,CSN,CZ,China Southern,none,T1,
+SIN,HVN,VN,Vietnam Airlines,Sky Team,T3,
+SIN,THY,TK,Turkish Airlines,Star Alliance,T1,
+SIN,BTK,ID,Batik Air (Indonesia),none,T4,Moved from T3 on 11 Nov 2025
+SIN,MXD,OD,Batik Air Malaysia,none,T4,Moved from T3 on 11 Nov 2025
+SIN,TLM,SL,Thai Lion Air,none,T4,Moved from T3 on 11 Nov 2025
+SIN,CHH,HU,Hainan Airlines,none,T4,
+SIN,MMA,8M,Myanmar Airways International,none,T2,
+SIN,UBA,UB,Myanmar National Airlines,none,T2,
+SIN,PAL,PR,Philippine Airlines,none,T2,
+SIN,THA,TG,Thai Airways,Star Alliance,T2,Was T1 in the Feb 2024 Changi list; T2 in current schedules
+SIN,UAE,EK,Emirates,none,T1,
+SIN,DKH,HO,Juneyao Air,none,T4,
+SIN,KAL,KE,Korean Air,Sky Team,T4,
+SIN,AAR,OZ,Asiana Airlines,Star Alliance,T3,
+SIN,ANA,NH,ANA,Star Alliance,T2,
+SIN,AJX,NQ,Air Japan,none,T2,
+SIN,ANZ,NZ,Air New Zealand,Star Alliance,T3,
+SIN,BAW,BA,British Airways,One World,T1,
+SIN,BKP,PG,Bangkok Airways,none,T1,
+SIN,CSZ,ZH,Shenzhen Airlines,Star Alliance,T1,
+SIN,CDG,SC,Shandong Airlines,none,T1,
+SIN,EVA,BR,EVA Air,Star Alliance,T3,
+SIN,JAL,JL,Japan Airlines,One World,T1,
+SIN,JST,JQ,Jetstar Airways,none,T2,Moved from T4 on 21 Jan 2026
+SIN,QTR,QR,Qatar Airways,One World,T1,
+SIN,AFR,AF,Air France,Sky Team,T1,
+SIN,KLM,KL,KLM - Royal Dutch Airlines,Sky Team,T1,
+SIN,FIN,AY,Finnair,One World,T1,
+SIN,ALK,UL,SriLankan Airlines,One World,T3,
+SIN,CDC,GJ,Loong Air,none,T4,
+SIN,CHB,PN,West Air,none,T4,
+SIN,CQH,9C,Spring Airlines,none,T4,
+SIN,JYH,AQ,9 Air,none,T4,
+SIN,GCR,GS,Tianjin Airlines,none,T4,
+SIN,CSC,3U,Sichuan Airlines,none,T2,
+SIN,CTV,QG,Citilink,none,T3,
+SIN,DLH,LH,Lufthansa,Star Alliance,T2,
+SIN,SWR,LX,Swiss International Airlines,Star Alliance,T2,
+SIN,UAL,UA,United Airlines,Star Alliance,T2,
+SIN,ACA,AC,Air Canada,Star Alliance,T2,
+SIN,ETH,ET,Ethiopian Airline,Star Alliance,T2,
+SIN,ETD,EY,Etihad Airways,none,T2,
+SIN,OMA,WY,Oman Air,none,T2,
+SIN,GFA,GF,Gulf Air,none,T3,
+SIN,SVA,SV,Saudia,Sky Team,T3,
+SIN,JJA,7C,Jeju Air,none,T4,
+SIN,TWB,TW,T'way Air,none,T2,Was T3 in the Feb 2024 Changi list; T2 in current schedules
+SIN,RBA,BI,Royal Brunei Airlines,none,T2,
+SIN,UBG,BS,US-Bangla Airlines,none,T3,
+SIN,BBC,BG,Biman Bangladesh Airlines,none,T3,
+SIN,AMU,NX,Air Macau,none,T2,
+SIN,APJ,MM,Peach,none,T2,
+SIN,SJX,JX,Starlux,none,T2,Was T1 in the Feb 2024 Changi list; T2 in current schedules
+SIN,PAS,IP,Pelita Air,none,T4,
+SIN,ANG,PX,Air Niugini,none,T1,
+SIN,FJI,FJ,Fiji Airways,none,T1,
+SIN,TZP,ZG,ZIPAIR,none,T1,From the Feb 2024 Changi list - verify
+SIN,ACI,SB,Aircalin,none,T3,From the Feb 2024 Changi list - verify
+SIN,CQN,OQ,Chongqing Airlines,none,T1,From the Feb 2024 Changi list - verify
+SIN,DRK,KB,Drukair,none,T3,From the Feb 2024 Changi list - verify
+SIN,KME,KR,Cambodia Airways,none,T1,From the Feb 2024 Changi list - verify

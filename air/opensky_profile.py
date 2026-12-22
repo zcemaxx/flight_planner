@@ -59,7 +59,7 @@ from air.registry import ENABLED, capacities
 import usage
 
 AIRPORTS = {ap: config["icao"] for ap, config in ENABLED.items()}
-# Connecting hubs: downloaded only to list first legs (flights landing there), never used for the queue profile
+# Hub arrivals also feed the separate Gulf queue model. London profiles stay UK-only.
 HUBS = {"OMDB": "Asia/Dubai", "OTHH": "Asia/Qatar", "OMAA": "Asia/Dubai",          # Dubai, Doha, Abu Dhabi
         "VHHH": "Asia/Hong_Kong", "WSSS": "Asia/Singapore"}                         # Hong Kong, Singapore
 # Cargo airlines: no passengers to connect, so left out of the hub starter rows
@@ -218,7 +218,11 @@ def make_terminal_lookup(terminals, split_routes):
     main = {(r.airport, r.airline_icao): r.terminal for r in terminals.itertuples()}
     split = {(r.airport, r.airline_icao, r.origin_icao): r.terminal for r in split_routes.itertuples()}
 
-    def assign(airport, airline, origin):
+    def assign(airport, airline, origin, *, allow_provisional=False):
+        # SQ check-in routes cannot determine a Changi arrival terminal.
+        # Only use those defaults when explicitly modelling a provisional scenario.
+        if airport == "SIN" and airline == "SIA" and not allow_provisional:
+            return "unknown"
         # airline "*" in terminals.csv: every airline at that airport (e.g. HKG, where all arrivals use T1)
         return split.get((airport, airline, origin)) or main.get((airport, airline)) or main.get((airport, "*"), "unknown")
     return assign

@@ -132,7 +132,7 @@ def pair(legs, origin, day, via, airport="", long_layover=False):
         if matches(first.origin, origin) and any(matches(first.destination, h) for h in via):
             firsts.setdefault(first.destination, []).append(first)
     for last in legs:
-        if last.destination not in LONDON or (airport and airport != last.destination):
+        if (airport and airport != last.destination) or (not airport and last.destination not in LONDON):
             continue
         if last.arrival.date() != day:
             continue

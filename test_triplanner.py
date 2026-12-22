@@ -45,7 +45,7 @@ class Trips(unittest.TestCase):
                              hub_departure_local="2026-12-23 22:00", minimum_connection_min=70)
             offers.append(c.Schedule(flights=item["flights"], airport=item["airport"], terminal=item["terminal"],
                 origin=item["origin"], departure_local=f"2026-12-23 {14+i:02}:00",
-                landing_london="2026-12-24 04:40", fare=2000-100*i, **extra))
+                landing_london="2026-12-24 04:40", fare=2000-100*i, fare_scope="party_total", **extra))
         for criterion in ("cost", "duration", "connections", "deadline"):
             result = c.compare_itineraries(offers, "hotel", "2026-12-24 11:00", checked_bags=True, egate=False,
                 party_size=4, departure_date="2026-12-23", rank_by=criterion,
@@ -86,9 +86,132 @@ class Trips(unittest.TestCase):
             (c.line_status, dict(airport="MAN"))]:
             result = fn(**args)
             self.assertEqual(result["reason"], "not covered yet")
-            self.assertEqual(set(result["covered_airports"]), {"LGW", "LHR"})
+            coverage = {"LGW", "LHR"}
+            if fn in (c.find_flights, c.flight_info, c.predict_pickup):
+                coverage.update({"DXB", "DOH", "AUH", "HKG", "SIN"})
+            self.assertEqual(set(result["covered_airports"]), coverage)
         self.journey.assert_not_called()
         self.status.assert_not_called()
+
+    def test_airport_exit_and_landing_deadlines_without_ground_transport(self):
+        arrival = c.Schedule(origin="PVG", airport="LGW", terminal="N", flights="EX1",
+                             departure_local="2026-12-24 02:25", landing_local="2026-12-24 07:10", fare=400)
+        args = dict(itineraries=[arrival], destination="  ", arrive_by="2026-12-24 08:00", checked_bags=True)
+        with patch.object(c.gp, "border_queue", return_value=(15, "staffed desks", "model")) as queue:
+            landing = c.compare_itineraries(**args)
+            queue.assert_not_called()
+            self.assertEqual(landing["mode"], "flights_only")
+            self.assertEqual(landing["recommended_offer"]["slack_min"], 35)
+            self.assertIsNone(landing["passport_assumption"])
+            self.assertIn("Wed 23 Dec", landing["recommended_offer"]["midnight_reminder"])
+            self.assertNotIn("route", landing["results"][0])
+            exit_plan = c.compare_itineraries(**args, mode="airport_arrival", exit_walk_min=12)
+            row, = exit_plan["results"]
+            self.assertEqual(row["status"], "excluded")
+            self.assertGreater(row["exit_local"], "2026-12-24T08:00")
+            self.assertEqual(row["border_queue_min"], 15)
+            self.assertEqual(row["airside"][-1]["minutes"], 12)
+            self.assertNotIn("station", str(row["airside"]))
+            self.assertNotIn("route", row)
+            queue.assert_called_once()
+        with self.assertRaises(c.ToolError):
+            c.compare_itineraries(**args, mode="door_to_door")
+        self.journey.assert_not_called()
+
+    def test_other_cities_keep_local_time_but_have_no_demo_recommendations(self):
+        with patch.object(c.history, "shortlist", side_effect=AssertionError), patch.object(
+                c.gp, "airside", side_effect=AssertionError):
+            form = c.show_traveller_form(destination_city="Paris", egate=True, arrive_by="2026-03-29 01:30")
+            self.assertEqual(form["mode"], "flights_only")
+            self.assertIsNone(form["egate"])
+            self.assertEqual(c.show_traveller_form(airport="ORY")["destination_city"], "Paris")
+            found = c.find_flights("Shanghai", destination_city="Paris", arrive_by="2026-12-24 09:00",
+                                   via=["HKG"], mode="flights_only")
+            self.assertEqual(found["reason"], "not covered yet")
+            self.assertNotIn("search_plan", found)
+            offer = c.Schedule(origin="PVG", airport="CDG", flights="EX1", fare=400,
+                               departure_local="2026-12-24 02:00", landing_local="2026-12-24 08:00+01:00")
+            result = c.compare_itineraries([offer], destination_city="Paris", arrive_by="2026-12-24 09:00")
+            self.assertIsNone(result["recommended_offer"])
+            self.assertIsNone(result["recommended"])
+            self.assertEqual(result["results"][0]["status"], "excluded")
+            self.assertEqual(result["results"][0]["duration_min"], 13*60)
+            self.assertEqual(result["results"][0]["arrival_timezone"], "Europe/Paris")
+            self.assertNotIn("landing_london", result["results"][0])
+            ny = c.find_flights("Paris", date="2026-12-24", destination_city="New York", airport="EWR")
+            self.assertEqual(ny["reason"], "not covered yet")
+            self.assertNotIn("search_plan", ny)
+            with self.assertRaises(c.ToolError):
+                c.compare_itineraries([offer], destination_city="Paris", mode="airport_arrival")
+            with self.assertRaises(c.ToolError):
+                c.find_flights("Paris", date="2026-12-24", destination_city="New York", airport="LHR")
+        self.journey.assert_not_called()
+
+    def test_coming_soon_arrivals_cannot_be_selected_for_shopping(self):
+        expected = {"LHR", "LGW"}
+        for code in ("STN", "LTN", "LCY", "SEN"):
+            with self.subTest(airport=code):
+                prefill = c.show_traveller_form(airport=code, arrive_by="2026-12-24 10:00")
+                self.assertEqual(prefill["destination_city"], "London")
+                self.assertEqual(prefill["airport"], code)
+                self.assertEqual(set(prefill["supported_airports"]), expected)
+                found = c.find_flights("Shanghai", date="2026-12-24", airport=code)
+                self.assertEqual(found["reason"], "not covered yet")
+                self.assertNotIn("search_plan", found)
+        for code in ("LHR", "LGW", ""):
+            found = c.find_flights("Shanghai", date="2026-12-24", airport=code)
+            selected = {code} if code else expected
+            self.assertEqual({k.split("-")[-1] for k in found["search_plan"]}, selected)
+            self.assertTrue(all(r["airport"] in selected for r in found["flights"]))
+        self.journey.assert_not_called()
+
+    def test_coming_soon_arrivals_cannot_win_or_hide_a_supported_flight(self):
+        def flight(code, fare):
+            return c.Schedule(flights="EX"+code, origin="PVG", airport=code, terminal="T2",
+                              departure_local="2026-12-24 02:00", landing_local="2026-12-24 07:00", fare=fare)
+        blocked = ["STN", "LTN", "LCY", "SEN"]
+        unsupported = [flight(code, 1) for code in blocked]
+        empty = c.compare_itineraries(unsupported)
+        self.assertIsNone(empty["recommended"])
+        self.assertIsNone(empty["recommended_offer"])
+        self.assertFalse(empty["results"])
+        for code in ("LHR", "LGW"):
+            result = c.compare_itineraries(unsupported + [flight(code, 1000)])
+            self.assertEqual(result["recommended_offer"]["airport"], code)
+            self.assertEqual([r["airport"] for r in result["results"]], [code])
+            self.assertEqual(set(result["skipped_airports"]), set(blocked))
+        found = c.find_flights("Shanghai", date="2026-12-23", airport="LGW", via=["DXB"])
+        record = found["search"]
+        record["attempts"] = [dict(id=k, status="results" if k == "DXB-LGW" else "empty")
+                              for k in found["search_plan"]]
+        dubai = c.Schedule(flights="EX10 EX11", origin="PVG", airport="LGW", fare=800,
+                           departure_local="2026-12-23 18:00", landing_local="2026-12-24 07:00",
+                           hub="DXB", hub_arrival_local="2026-12-23 23:00",
+                           hub_departure_local="2026-12-24 00:30", minimum_connection_min=60)
+        result = c.compare_itineraries(unsupported + [dubai], search=c.FlightSearch(**record))
+        self.assertEqual(result["recommended_offer"]["airport"], "LGW")
+        self.assertEqual(result["hub_outcomes"]["DXB"]["best"]["flights"], "EX10 EX11")
+        self.journey.assert_not_called()
+
+    def test_add_address_without_rescheduling_or_losing_hubs(self):
+        found = c.find_flights("Shanghai", date="2026-12-23", mode="flights_only", via=["ATH"], airport="LHR")
+        self.assertIn("ATH-LHR", found["search_plan"])
+        record = found["search"]
+        record["attempts"] = [dict(id=k, status="results" if k == "ATH-LHR" else "empty")
+                              for k in found["search_plan"]]
+        flight = c.Schedule(origin="PVG", airport="LHR", terminal="T2", flights="EX1 EX2", fare=700,
+                            hub="ATH", minimum_connection_min=50, departure_local="2026-12-23 12:00",
+                            hub_arrival_local="2026-12-23 19:20", hub_departure_local="2026-12-23 21:00",
+                            landing_local="2026-12-24 05:00")
+        args = dict(search=c.FlightSearch(**record), itineraries=[flight], arrive_by="2026-12-24 11:00")
+        initial = c.compare_itineraries(**args)
+        self.journey.assert_not_called()
+        self.assertEqual(initial["mode"], "flights_only")
+        later = c.compare_itineraries(**args, destination="London Bridge")
+        self.assertEqual(later["mode"], "door_to_door")
+        self.assertEqual(later["coverage"], initial["coverage"])
+        self.assertEqual(later["hub_outcomes"]["ATH"]["best"]["arrive"], "09:20")
+        self.journey.assert_called()
 
     def test_withheld_and_midnight(self):
         result = c.predict_pickup("LGW", "North", "2026-12-23 23:55", checked_bags=True, exit_walk_min=10,
@@ -226,6 +349,183 @@ class Transport(unittest.TestCase):
         self.assertEqual(self.call("flight_info", dict(self.args, confirmed=False))["source"], "input")
         self.request.assert_not_called()
 
+    def test_international_shopping_and_chauffeur_pickup(self):
+        examples = [("DXB", "Dubai", "T3", "+04:00"), ("AUH", "Abu Dhabi", "A", "+04:00"),
+                    ("DOH", "Doha", "Main", "+03:00"), ("HKG", "Hong Kong", "T1", "+08:00"),
+                    ("SIN", "Singapore", "T4", "+08:00")]
+        with patch.object(c.gp, "airside", side_effect=AssertionError("UK airside")), patch.object(
+                c.gp, "plan", side_effect=AssertionError("TfL")), patch.object(
+                c.ac, "egate_check", side_effect=AssertionError("UK passport model")):
+            for code, city, terminal, offset in examples:
+                with self.subTest(code=code):
+                    criteria = dict(origin="Shanghai", destination_city=city, mode="airport_arrival",
+                                    arrive_by="2026-12-25 02:00", checked_bags=True)
+                    form = self.call("show_traveller_form", dict(criteria, egate=True))
+                    self.assertEqual(form["supported_airports"], [code])
+                    self.assertEqual(form["mode"], "airport_arrival")
+                    modelled = code in ("DXB", "AUH", "DOH")
+                    self.assertIs(form["egate"], True if modelled else None)
+                    self.assertEqual(form["public_transport"], "Coming soon")
+                    found = self.call("find_flights", dict(criteria, via=["BKK"]))
+                    self.assertEqual(found["arrival_airports"], [code])
+                    self.assertTrue(any(f["airport"] == code and not f["hub"] for f in found["flights"]))
+                    self.assertNotIn("LHR", found["arrival_airports"])
+                    self.assertEqual(len(found["departure_dates"]), 2)
+                    for key, args in found["search_plan"].items():
+                        self.assertEqual(args["segments"][0]["arriveLocations"], [{"name": code}])
+                        self.assertTrue(key.endswith("-"+code))
+                    record = found["search"]
+                    self.assertIn("2026-12-24/BKK-"+code, found["search_plan"])
+                    hits = {"2026-12-24/direct-"+code, "2026-12-24/BKK-"+code}
+                    record["attempts"] = [dict(id=k, status="results" if k in hits else "empty")
+                                          for k in found["search_plan"]]
+                    self.assertTrue(self.call("check_search_coverage", {"search":record})["complete"])
+                    direct = dict(airport=code, origin="PVG", terminal=terminal, flights="EX12", fare=150,
+                                  departure_local="2026-12-24 10:00", landing_local="2026-12-24 23:30")
+                    via = dict(direct, hub="BKK", hub_arrival_local="2026-12-24 14:00", fare=250,
+                               hub_departure_local="2026-12-24 16:00", minimum_connection_min=65,
+                               flights="EX13 EX14")
+                    compared = self.call("compare_itineraries", dict(search=record, checked_bags=True,
+                                         itineraries=[direct,via], passport="GB", exit_walk_min=12))
+                    self.assertEqual(compared["recommended_offer"]["airport"], code)
+                    self.assertEqual(compared["hub_outcomes"]["BKK"]["eligible"], 1)
+                    self.assertEqual(compared["public_transport"], "Coming soon")
+                    self.assertIsNone(compared["passport_assumption"])
+                    row = compared["results"][0]
+                    if modelled:
+                        q = row["immigration"]
+                        self.assertEqual(q["channel"], "staffed")
+                        self.assertTrue(q["channel_assumed"])
+                        border = "00:25" if code == "DXB" else "00:20"
+                        self.assertEqual(q["border_local"], "2026-12-25T"+border+offset)
+                        clear = datetime.fromisoformat(q["border_local"]) + timedelta(minutes=q["clearance_min"])
+                        bags = datetime.fromisoformat("2026-12-25T00:30"+offset)
+                        pickup = max(clear + timedelta(minutes=5), bags) + timedelta(minutes=12)
+                        self.assertEqual(row["pickup_local"], pickup.isoformat(timespec="minutes"))
+                    else:
+                        self.assertEqual(row["immigration"]["status"], "provisional")
+                        expected_clock = {"HKG":"00:57", "SIN":"00:52"}
+                        self.assertEqual(row["pickup_local"], "2026-12-25T"+expected_clock[code]+offset)
+                    self.assertTrue(row["pickup_local"].endswith(offset))
+                    self.assertTrue(row["arrival_day_match"])
+                    self.assertEqual(row["assumptions"]["exit_walk_min"], 12)
+                    self.assertNotIn("route", row)
+                    self.assertNotIn("landing_london", row)
+                    timed = self.call("predict_pickup", dict(airport=code, terminal=terminal,
+                                      landing=direct["landing_local"], passport="GB", checked_bags=True))
+                    self.assertEqual(timed["source"], "estimate")
+                    self.assertEqual(timed["range_local"][0], timed["be_there"])
+                    self.assertLess(timed["be_there"], timed["pickup_local"])
+                    self.assertLess(timed["pickup_local"], timed["range_local"][1])
+                    self.assertTrue(timed["pickup_local"].endswith(offset))
+                    self.assertNotIn("pickup_london", timed)
+                    self.assertNotIn("passport_assumption", timed)
+                    for tool, params in [("line_status", {}), ("plan_trip",dict(terminal=terminal,
+                            destination="Hotel", landing=direct["landing_local"])),
+                            ("find_flights",dict(origin="PVG",date="2026-12-24", mode="door_to_door"))]:
+                        blocked = self.call(tool, dict(params, airport=code))
+                        self.assertEqual(blocked["public_transport"], "Coming soon")
+                    leg = dict(flight="EX12", origin="PVG", destination=code, terminal=terminal,
+                               departure_local=direct["departure_local"], arrival_local=direct["landing_local"],
+                               source="sample ticket")
+                    ticket = self.call("flight_info", dict(airport=code, flight_number="EX12",
+                                       date="2026-12-24", scheduled_legs=[leg]))
+                    self.assertEqual(ticket["matches"][0]["destination"], code)
+                    legacy = self.call("find_flights", dict(origin="Shanghai", airport=code,
+                            date="2026-12-24", scheduled_legs=[leg], arrive_by=criteria["arrive_by"],
+                            mode="airport_arrival"))
+                    self.assertTrue(legacy["latest_that_works"]["pickup_local"].endswith(offset))
+                    self.assertEqual(legacy["latest_that_works"]["immigration"]["status"],
+                                     "uncalibrated" if modelled else "provisional")
+                    self.assertEqual(self.call("flight_info",dict(self.args,airport=code))["reason"],
+                                     usage.PAID_AUTH_REQUIRED)
+        self.request.assert_not_called()
+
+    def test_hub_pickup_allowances_and_missing_terminal(self):
+        args = dict(airport="SIN",landing="2026-12-24 23:35",checked_bags=True,taxi_min=0,
+                    border_queue_min=0,deplane_min=10,border_walk_min=5,bags_ready_min=40,exit_walk_min=5)
+        pickup = self.call("predict_pickup", args)
+        self.assertFalse(pickup["terminal_confirmed"])
+        self.assertEqual(pickup["pickup_local"], "2026-12-25T00:20+08:00")
+        self.assertEqual(pickup["range_margin_min"], 30)
+        self.assertEqual(pickup["steps"][-2]["minutes"], 25)
+        no_bags = self.call("predict_pickup", dict(args, terminal="Terminal 2", checked_bags=False,
+                            assistance=True, assistance_min=10))
+        self.assertEqual(no_bags["terminal"], "T2")
+        self.assertEqual(no_bags["pickup_local"], "2026-12-25T00:05+08:00")
+        self.assertEqual(no_bags["range_margin_min"], 20)
+        for changed in [dict(terminal="T9"),dict(border_queue_min=-1),dict(assistance=True),
+                        dict(landing="2026-12-24 23:35+04:00")]:
+            self.assertEqual(self.call("predict_pickup",dict(args,**changed))["source"],"input")
+        self.request.assert_not_called()
+
+    def test_hub_status_to_pickup_uses_arrival_local_date(self):
+        day = datetime.now(timezone.utc).astimezone(ZoneInfo("Asia/Dubai")).date()
+        previous = (day - timedelta(days=1)).isoformat()
+        self.request.return_value.json.return_value = {"data":[
+            dict(flight="EK303", dest_icao="OMDB", eta=previous+"T20:20:00Z")]}
+        args = dict(flight_number="EK303", airport="DXB", confirmed=True, date=day.isoformat(),
+                    baseline_landing=day.isoformat()+" 00:00")
+        self.assertEqual(self.call("flight_info", args)["reason"], usage.PAID_AUTH_REQUIRED)
+        self.request.assert_not_called()
+        status = self.call("flight_info", args, "alpha")
+        self.assertEqual(status["landing"], day.isoformat()+"T00:20+04:00")
+        self.assertEqual(status["change_min"], 20)
+        self.assertTrue(self.call("flight_info", args)["cached"])
+        pickup = self.call("predict_pickup", dict(airport="DXB", terminal="T3", landing=status["landing"]))
+        self.assertEqual(pickup["immigration"]["border_local"], day.isoformat()+"T01:00+04:00")
+        expected = datetime.fromisoformat(status["landing"]) + timedelta(
+            minutes=50 + pickup["immigration"]["clearance_min"])
+        self.assertEqual(pickup["pickup_local"], expected.isoformat(timespec="minutes"))
+        self.assertEqual(self.request.call_count, 1)
+
+    def test_gulf_channel_survives_search_without_sending_it_to_providers(self):
+        found = self.call("find_flights", dict(origin="PVG", airport="AUH", date="2026-12-24",
+                          mode="airport_arrival", egate=True, providers=["Trip.com", "Booking.com"]))
+        self.assertNotIn("egate", json.dumps(found["search_plan"]))
+        search = found["search"]
+        self.assertIs(search["egate"], True)
+        search["attempts"] = [dict(id=k, provider="Booking.com" if k.startswith("Booking.com:") else "Trip.com",
+                                   status="results" if k=="direct-AUH" else "empty")
+                              for k in found["search_plan"]]
+        offer = dict(airport="AUH", flights="EX12", fare=250, provider="Trip.com", origin="PVG",
+                     departure_local="2026-12-24 08:00", landing_local="2026-12-24 12:00")
+        compare = dict(search=search, itineraries=[offer])
+        result = self.call("compare_itineraries", compare)
+        self.assertEqual(result["recommended_offer"]["immigration"]["processing_seconds"], 20)
+        row = result["results"][0]
+        self.assertIsNone(row["terminal"])
+        self.assertFalse(row["terminal_confirmed"])
+        self.assertEqual(row["immigration"]["channel"], "eGate")
+        self.assertEqual(row["immigration"]["terminal"], "A")
+        updated = self.call("compare_itineraries", dict(compare, egate=False))
+        self.assertEqual(updated["recommended_offer"]["immigration"]["channel"], "staffed")
+        self.assertFalse(updated["recommended_offer"]["immigration"]["channel_assumed"])
+        self.request.assert_not_called()
+
+    def test_gulf_queue_changes_deadline_and_unavailable_model_is_not_recommended(self):
+        offer = dict(airport="DXB", origin="PVG", flights="EX103", terminal="T3", fare=120,
+                     departure_local="2026-12-23 18:00", landing_local="2026-12-24 00:50")
+        args = dict(itineraries=[offer], mode="airport_arrival", arrive_by="2026-12-24 01:55",
+                    buffer_min=0, late_margin_min=0)
+        def estimate(ap, terminal, at_border, egate):
+            self.assertEqual(at_border.isoformat(timespec="minutes"), "2026-12-24T01:30+04:00")
+            return dict(status="uncalibrated", channel="eGate" if egate else "staffed",
+                        clearance_min=1 if egate else 21)
+        with patch.object(c.gulf_queue, "estimate", side_effect=estimate):
+            desk = self.call("compare_itineraries", args)
+            self.assertIsNone(desk["recommended_offer"])
+            self.assertEqual(desk["results"][0]["slack_min"], -6)
+            gate = self.call("compare_itineraries", dict(args, egate=True))
+            self.assertEqual(gate["recommended_offer"]["slack_min"], 14)
+        with patch.object(c.gulf_queue, "estimate", side_effect=c.gulf_queue.QueueUnavailable("overload")):
+            result = self.call("compare_itineraries", args)
+            self.assertIsNone(result["recommended_offer"])
+            self.assertEqual(result["results"][0]["status"], "unavailable")
+            self.assertEqual(result["errors"][0]["source"], "border model")
+            self.assertEqual(self.call("compare_itineraries", dict(args, mode="flights_only"))["recommended"], "EX103")
+        self.request.assert_not_called()
+
     def test_public_free_tools_and_ticket(self):
         for token in (None, "unknown"):
             self.assertEqual(self.call("check_passport", {}, token)["queue"], "Standard staffed queue assumed")
@@ -280,6 +580,10 @@ class Transport(unittest.TestCase):
         self.assertEqual(ui["mimeType"], "text/html;profile=mcp-app")
         for text in ("ui/message", "Confirm and search", "ui/initialize", "ui/notifications/tool-result"):
             self.assertIn(text, ui["text"])
+        for text in ("Coming soon", "All supported airports", "LHR LGW STN LTN LCY SEN"):
+            self.assertIn(text, ui["text"])
+        self.assertEqual(self.call("show_traveller_form", dict(airport="LTN"))["supported_airports"],
+                         ["LGW", "LHR"])
         prefill = self.call("show_traveller_form", dict(origin="Shanghai", destination="London Bridge",
                             arrive_by="2026-12-24 10:00"))
         self.assertEqual(prefill["departure_date"], "")
@@ -341,6 +645,66 @@ class Transport(unittest.TestCase):
             self.assertEqual(hubs["AUH"]["searches"]["2026-12-23/AUH-LHR"], "empty")
             cheap = self.call("compare_itineraries", dict(compare, rank_by="cost"))
             self.assertEqual(cheap["recommended_offer"]["departure_local"], wed["departure_local"])
+        self.request.assert_not_called()
+
+    def test_widget_and_all_27_offers_without_a_hotel(self):
+        def rpc(method, **params):
+            response = self.client.post("/mcp", headers={"Accept": "application/json, text/event-stream"},
+                json=dict(jsonrpc="2.0", id=1, method=method, params=params))
+            return response.json()["result"]
+        tools = {t["name"]: t for t in rpc("tools/list")["tools"]}
+        compare = tools["compare_itineraries"]
+        self.assertNotIn("destination", compare["inputSchema"]["required"])
+        uri = compare["_meta"]["ui"]["resourceUri"]
+        self.assertNotEqual(uri, tools["show_traveller_form"]["_meta"]["ui"]["resourceUri"])
+        widget, = rpc("resources/read", uri=uri)["contents"]
+        self.assertEqual(widget["mimeType"], "text/html;profile=mcp-app")
+        self.assertIn("hub_outcomes", widget["text"])
+        self.assertIn("ui/notifications/tool-result", widget["text"])
+        found = self.call("find_flights", dict(origin="Shanghai", date="2026-12-24", checked_bags=True,
+                          passengers=dict(adults=2, children=1), mode="flights_only"))
+        search = found["search"]
+        args = dict(search=search, party_size=3, checked_bags=True, itineraries=[])
+        pending = self.call("compare_itineraries", args)
+        self.assertEqual(pending["hub_outcomes"]["DXB"]["searches"]["DXB-LHR"], "pending")
+        search["attempts"] = [dict(id=k, status="results" if k in
+                              {"general-LHR", "direct-LHR", "DXB-LHR", "DOH-LHR", "HKG-LHR"} else "empty")
+                              for k in found["search_plan"]]
+        search["attempts"].append(dict(id="SIN-LGW", status="failed", detail="timeout"))
+        first = self.call("check_search_coverage", dict(search=search))
+        self.assertEqual([r["id"] for r in first["retry_searches"]], ["SIN-LGW"])
+        search["attempts"].append(dict(id="SIN-LGW", status="failed", detail="timeout again"))
+        self.assertEqual(self.call("check_search_coverage", dict(search=search))["retry_searches"], [])
+        offers = args["itineraries"]
+        for i in range(27):
+            offer = dict(origin="PVG", airport="LHR", flights=f"EX{i+100}",
+                         departure_local="2026-12-24 11:10", landing_local="2026-12-25 06:30",
+                         fare=1100+i, fare_scope="party_total")
+            if i >= 6:
+                hub = ["DXB", "DOH", "HKG", "ATH"][i % 4]
+                offer.update(flights=offer["flights"]+" EX999", hub=hub,
+                             hub_arrival_local="2026-12-24 21:30", hub_departure_local="2026-12-24 23:20",
+                             minimum_connection_min=None if hub == "HKG" else 60)
+                if hub == "ATH":
+                    offer.update(minimum_connection_min=180)
+            offers.append(offer)
+        offers.append(dict(offers[0], fare=80, fare_scope="per_person"))
+        offers[4].update(fare=70, fare_scope="unknown")
+        result = self.call("compare_itineraries", args)
+        self.assertEqual(result["summary"]["unique_offers"], 27)
+        self.assertEqual(result["summary"]["duplicates_removed"], 1)
+        self.assertTrue(all(not r["hub"] for r in result["results"][:5]))
+        self.assertEqual(result["recommended_offer"]["fare"], 1100)
+        self.assertEqual(result["recommended_offer"]["fare_scope"], "party_total")
+        self.assertTrue(all(not r.get("route") for r in result["results"]))
+        hubs = result["hub_outcomes"]
+        self.assertEqual(set(hubs), {"AUH", "DXB", "DOH", "HKG", "SIN", "ATH"})
+        self.assertEqual(hubs["DXB"]["best"]["status"], "eligible")
+        self.assertEqual(hubs["HKG"]["best"]["status"], "review")
+        self.assertEqual(hubs["ATH"]["best"]["status"], "excluded")
+        self.assertEqual(hubs["SIN"]["searches"]["SIN-LGW"], "failed")
+        self.assertEqual(hubs["AUH"]["searches"]["AUH-LHR"], "empty")
+        self.assertEqual(len(self.call("compare_itineraries", dict(args, search=None))["results"]), 27)
         self.request.assert_not_called()
 
     def test_tight_arrival_cannot_win_and_landing_deadline_is_local(self):

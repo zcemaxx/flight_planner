@@ -1,13 +1,71 @@
 """Stateless flight and stay search plans. The host executes provider tools."""
 from datetime import date, timedelta
+from functools import lru_cache
 from typing import Annotated, Literal
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, model_validator
 
-from air import history, registry, timetable as tt
+from air import history, hubs as international, registry, timetable as tt
 
 TRIP = "Trip.com"
 BOOKING = "Booking.com"
+Mode = Literal["flights_only", "airport_arrival", "door_to_door"]
+LONDON_AIRPORTS = {"LHR": "Heathrow", "LGW": "Gatwick", "STN": "Stansted", "LTN": "Luton",
+                   "LCY": "London City", "SEN": "Southend"}
+LONDON_ARRIVALS = frozenset({"LHR", "LGW"}).intersection(registry.ENABLED)
+SUPPORTED_ARRIVALS = LONDON_ARRIVALS.union(international.HUBS)
+
+# City names in the IATA data can include namesakes and small airfields.
+# Only London has ground routes and a border queue model.
+CITY_AIRPORTS = {
+    "paris": ("CDG", "ORY"), "new york": ("JFK", "EWR", "LGA"),
+    "tokyo": ("HND", "NRT"), "shanghai": ("PVG", "SHA"), "beijing": ("PEK", "PKX"),
+    "sydney": ("SYD",), "madrid": ("MAD",), "rome": ("FCO", "CIA"),
+}
+
+
+def london(city):
+    return tt.plain(city) in {"london", "lon", "london, uk"}
+
+
+def london_code(value):
+    """Recognise display-only airports too, without enabling them in the registry."""
+    name = tt.plain(value).removesuffix(" airport")
+    for code, label in LONDON_AIRPORTS.items():
+        if name in {code.lower(), label.lower(), "london " + label.lower()}:
+            return code
+    return ""
+
+
+@lru_cache(maxsize=256)
+def _city_codes(city):
+    if hub := international.code_for(city):
+        return (hub,)
+    if city in CITY_AIRPORTS:
+        return CITY_AIRPORTS[city]
+    if city.upper() in tt.airports() and len(city) == 3:
+        return (city.upper(),)
+    return tuple(sorted(k for k, v in tt.airports().items() if tt.plain(v["city"]) == city))
+
+
+def arrival_airports(city, airport=""):
+    if london(city):
+        if not LONDON_ARRIVALS:
+            raise registry.Uncovered()
+        if airport:
+            code = registry.resolve(airport)
+            if code not in LONDON_ARRIVALS:
+                raise registry.Uncovered()
+            return (code,)
+        return tuple(sorted(LONDON_ARRIVALS))
+    codes = _city_codes(tt.plain(city)) if city.strip() else ()
+    if airport:
+        if airport.upper() not in codes:
+            raise ValueError("Choose an arrival airport in the destination city")
+        return (airport.upper(),)
+    if not codes or len(codes) > 4 or len({tt.airports()[c]["tz"] for c in codes}) != 1:
+        raise ValueError("Specify a destination airport IATA code to identify this city")
+    return codes
 
 
 def provider_name(value):
@@ -97,20 +155,26 @@ class HotelSearch(SearchLog):
 class FlightSearch(SearchLog):
     """Copy from find_flights. Append an attempt per actual search, latest retry wins."""
     origin: str = Field(min_length=1)
+    destination_city: str = Field(default="London", min_length=1, max_length=100)
+    mode: Mode | None = None
     departure_date: date
-    # Set only for a flexible departure. The first day is the London deadline
+    # Set only for a flexible departure. The first day is the destination deadline
     # date, the second is the previous calendar date, both searched at origin.
     arrival_deadline: str = ""
     passengers: Party
     checked_bags: bool
+    egate: bool | None = None  # Local pickup preference, excluded from provider requests.
     airport: str = ""
     via: list[str] | None = None
     long_layover: bool = False
 
     @model_validator(mode="after")
     def valid_window(self):
+        codes = arrival_airports(self.destination_city, self.airport)
+        if not london(self.destination_city) and self.mode == "door_to_door":
+            raise ValueError("Local public transport is Coming soon. Choose flights_only or airport_arrival.")
         if self.arrival_deadline:
-            deadline = tt.local(self.arrival_deadline, "LHR")
+            deadline = tt.local(self.arrival_deadline, codes[0])
             if deadline.date() != self.departure_date:
                 raise ValueError("Keep the original deadline date for a flexible search")
         return self
@@ -125,15 +189,27 @@ class FlightSearch(SearchLog):
         return f"{day}/{key}" if self.arrival_deadline else key
 
     def shortlist(self):
-        airport = registry.resolve(self.airport) if self.airport else ""
-        return history.shortlist(self.origin, self.departure_date, airport, self.via, self.long_layover)
+        arrivals = arrival_airports(self.destination_city, self.airport)
+        if not SUPPORTED_ARRIVALS.issuperset(arrivals):
+            raise registry.Uncovered()
+        result = history.shortlist(self.origin, self.departure_date, arrivals[0] if len(arrivals) == 1 else "",
+                                   self.via, self.long_layover)
+        for place in self.via or []:
+            if not place.strip() or any(tt.matches(code, place) for code in result["hubs"]):
+                continue
+            for code in _city_codes(tt.plain(place)):
+                if code not in arrivals and not tt.matches(code, self.origin):
+                    result["hubs"][code] = list(arrivals)
+        return result
 
     def plan(self, hubs):
         # Each transfer is a filter on a through journey. Never synthesize a
         # connection by pricing two independent tickets.
         # A broad London query can return unsupported airports. Combining LHR
         # and LGW in one query can fill every result slot with the first one.
-        arrivals = [registry.resolve(self.airport)] if self.airport else sorted(registry.ENABLED)
+        arrivals = arrival_airports(self.destination_city, self.airport)
+        if not SUPPORTED_ARRIVALS.issuperset(arrivals):
+            raise registry.Uncovered()
 
         def request(day, airport, transfers=None, hub=None):
             segment = dict(departLocations=[{"name": self.origin}], arriveLocations=[{"name": airport}],
@@ -160,7 +236,8 @@ class FlightSearch(SearchLog):
         for day in reversed(self.dates()):
             for hub, airports in hubs.items():
                 for ap in airports:
-                    requests[self.query_id(day, hub, ap)] = request(day, ap, 1, hub)
+                    if ap in arrivals:
+                        requests[self.query_id(day, hub, ap)] = request(day, ap, 1, hub)
         return requests
 
     def tasks(self, providers, hubs=None):
@@ -191,7 +268,7 @@ class FlightSearch(SearchLog):
 
 def search_coverage(*logs):
     """Rebuild each provider's plan from the original criteria and reported calls."""
-    tasks, latest = {}, {}
+    tasks, latest, failures = {}, {}, {}
     for log in logs:
         providers, reports = log.reports()
         scoped = {task_key(t["provider"], t["id"]): t for t in log.tasks(providers)}
@@ -209,6 +286,8 @@ def search_coverage(*logs):
                 raise ValueError(scoped[key]["unsupported"])
             else:
                 latest[key] = attempt
+                if attempt.status == "failed":
+                    failures[key] = failures.get(key, 0) + 1
 
     pending, completed, empty, gaps = [], [], [], []
     for key, task in tasks.items():
@@ -237,8 +316,17 @@ def search_coverage(*logs):
         action = "Disclose provider gaps. Compare available results as partial coverage only."
     else:
         action = "Compare returned results. Completed searches do not prove full inventory."
-    first = tasks[pending[0]] if pending else {}
+    # Only the host can call the travel plugin. Offer exactly one retry for
+    # a failed targeted hub query, never for a successful empty response.
+    retries = [t for key, t in tasks.items()
+               if t["kind"] == "flight" and "unsupported" not in t
+               and t["id"].split("/")[-1].split("-")[0] not in ("direct", "general")
+               and failures.get(key) == 1 and latest[key].status == "failed"]
+    if retries:
+        action = "Run retry_searches once per failed hub and recheck. " + (action if pending else "Keep all prior results.")
+    first = tasks[pending[0]] if pending else (retries[0] if retries else {})
     return dict(completed=completed, empty=empty, gaps=gaps, pending=pending,
                 pending_searches=[tasks[key] for key in pending],
+                retry_searches=retries,
                 complete=not pending and not gaps, ready_to_compare=ready,
                 next_request=first.get("arguments", first.get("criteria")), action=action)

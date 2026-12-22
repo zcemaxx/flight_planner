@@ -9,6 +9,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from air import timetable as tt
+from air.hubs import HUBS
 from air.registry import ENABLED
 
 ROOT = Path(__file__).parent
@@ -119,13 +120,15 @@ def interleave(groups):
 
 def shortlist(origin, travel_day, airport="", via=None, long_layover=False, limit=20, today=None):
     today = today or datetime.now(timezone.utc).date()
+    arrivals = {airport} if airport else ENABLED
     firsts = defaultdict(list)
     finals = []
     for leg in database():
         dest = leg["destination"]
-        if dest in ENABLED and (not airport or airport == dest):
+        if dest in arrivals:
             finals.append(leg)
-        elif tt.matches(leg["origin"], origin) and (not via or any(tt.matches(dest, h) for h in via)):
+        elif (dest in HUBS and tt.matches(leg["origin"], origin)
+              and not tt.matches(dest, origin) and (not via or any(tt.matches(dest, h) for h in via))):
             firsts[dest].append(leg)
 
     def annotate(leg):
