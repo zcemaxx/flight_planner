@@ -115,8 +115,23 @@ h1{max-width:62%;overflow-wrap:anywhere;text-wrap:balance}
 <h1 id="heading">Plan your arrival</h1>
 </header>
 <form autocomplete="off">
+<fieldset id="modes"><legend>What would you like to do?</legend>
+<div class="choices">
+<label><input type="radio" name="mode" value="flights_only" checked>Plan a trip</label>
+<label><input type="radio" name="mode" value="door_to_door">Door-to-door</label>
+<label><input type="radio" name="mode" value="airport_arrival">Airport exit &amp; pickup</label>
+</div></fieldset>
+<fieldset id="roleField" hidden><legend>I’m the</legend><div class="choices">
+<label><input type="radio" name="role" value="traveller" checked>Traveller</label>
+<label><input type="radio" name="role" value="driver">Driver</label>
+</div></fieldset>
+<fieldset id="journey" hidden><legend>Flight</legend><div class="choices">
+<label><input type="radio" name="journey" value="known" checked>I know my flight</label>
+<label><input type="radio" name="journey" value="search">Find flights</label>
+</div></fieldset>
 <div class="row cities">
-<label>From (city)<input id="origin" required maxlength="100" placeholder="Departure city" list="cities"></label>
+<label id="originField">From (city)<input id="origin" required maxlength="100" placeholder="Departure city" list="cities"></label>
+<label id="flightField" hidden>Arrival flight number<input id="flight" maxlength="10" required placeholder="e.g. CA847" pattern="[A-Za-z0-9]{2,3} ?[0-9]{1,4}[A-Za-z]?"></label>
 <label>To (city)<select id="destination_city" required><option value="">Choose a city</option></select></label>
 <datalist id="cities">
 <option value="London" data-codes="LHR LGW STN LTN LCY SEN"></option><option value="Paris" data-codes="CDG ORY"></option>
@@ -145,41 +160,44 @@ h1{max-width:62%;overflow-wrap:anywhere;text-wrap:balance}
 </details>
 <p id="airportHelp" class="hint" role="status" hidden></p>
 </fieldset>
-<fieldset id="modes" hidden><legend>Plan to</legend>
-<div class="choices">
-<label><input type="radio" name="mode" value="flights_only" checked>Flights only</label>
-<label><input type="radio" name="mode" value="airport_arrival"><span id="pickupLabel">Airport arrival</span></label>
-<label><input type="radio" name="mode" id="doorMode" value="door_to_door"><span id="doorLabel">Door-to-door</span><small id="transportBadge" hidden>Coming soon</small></label>
-</div>
-</fieldset>
 <p id="arrivalNote" aria-live="polite"></p>
-<div id="pickupSettings" hidden>
-<label>Customs and walk to meeting point (min)<input type="number" id="exitWalk" min="0" max="1440" value="10" required></label>
-<p class="hint">The pickup window includes estimated taxi, passport control and baggage time. Confirm the meeting point with your driver.</p>
+<div id="ticket" class="datebox" hidden>
+<div class="row"><label>Arrival airport<select required id="port"></select></label>
+<label>Local arrival date<input type="date" id="local" required></label></div>
+<div class="row"><label>Terminal (if known)<input id="terminal" maxlength="25" placeholder="As on ticket"></label>
+<label>Landing time (if known)<input type="time" id="touchdown"></label></div>
+<p class="hint">Use your ticket’s local landing date. If we can’t verify the schedule, we’ll need the ticket time.</p>
 </div>
 <div id="stay" hidden>
-<label class="check"><input type="checkbox" id="skip" checked>I haven’t decided where to stay yet</label>
-<label id="addressField" hidden>Hotel, address or postcode<input id="destination" maxlength="160" placeholder="Enter a place for door-to-door timing"></label>
+<div class="row"><label>Hotel, address or postcode<input id="destination" maxlength="160" required placeholder="Enter a destination"></label>
+<label>Transport<select id="transport"><option value="public_transport">Public transport</option><option value="car">Car or chauffeur</option><option value="taxi">Taxi</option></select></label></div>
+<fieldset><legend>Arrival goal</legend><div class="choices">
+<label><input type="radio" name="goal" value="eta" checked>When will I get there?</label>
+<label><input type="radio" name="goal" value="by">Arrive by</label></div></fieldset>
+<div class="row" id="deadline"><label>Reach destination by<input id="due" type="date" required></label>
+<label>Local time<input id="time" type="time" required></label></div>
 </div>
-<div class="row" id="deadline">
-<label><span id="goal">Arrive by</span><input id="day" type="date" required></label>
-<label><span id="clock">Local time</span><input id="time" type="time" required></label>
-</div>
-<div class="datebox">
-<p id="window" aria-live="polite"></p>
-<label class="check"><input type="checkbox" id="fixed">I have a fixed departure date</label>
-<label id="fixedField" hidden>Departure date at origin<input type="date" id="depart"></label>
-<label class="check" id="noGoalField" hidden><input type="checkbox" id="noGoal">No arrival deadline</label>
+<div id="search" class="datebox">
+<fieldset id="basis"><legend>Plan around</legend><div class="choices">
+<label><input type="radio" name="basis" value="arrival" checked>Arrival date</label>
+<label><input type="radio" name="basis" value="departure">Departure date</label></div></fieldset>
+<div id="dateFields" class="row"><label><span id="dayLabel">Local arrival date</span><input id="day" type="date" required></label>
+<label>Date flexibility<select id="flex"><option value="0">Exact date</option><option value="1">± 1 day</option></select></label></div>
+<p id="window" class="hint"></p>
+<div class="row"><label>Preferred landing<select id="period"><option value="any">Any time</option><option value="morning">Morning · before 12</option><option value="afternoon">Afternoon · 12–18</option><option value="evening">Evening · after 18</option></select></label>
+<label>Max fare per person (£)<input type="number" min="1" step="0.01" placeholder="Any budget" id="budget"></label></div>
 </div>
 <div class="row">
-<div><span class="label">Travellers</span><div class="stepper"><button type="button" id="less" aria-label="Remove adult">−</button><output id="adults"></output><button type="button" id="more" aria-label="Add adult">+</button></div></div>
+<div id="travellers"><span class="label">Travellers</span><div class="stepper"><button type="button" id="less" aria-label="Remove adult">−</button><output id="adults"></output><button type="button" id="more" aria-label="Add adult">+</button></div></div>
+<label id="assistField" hidden>Extra assistance (min)<input id="assist" type="number" min="0" max="240" value="0" required></label>
 <fieldset><legend>Checked bags</legend><div class="choices"><label><input type="radio" name="bags" value="yes" required>Yes</label><label><input type="radio" name="bags" value="no">No</label></div></fieldset>
 </div>
 <details id="family"><summary class="hint" style="cursor:pointer">Children and infants</summary>
 <div class="row"><label>Children<input id="children" type="number" min="0" value="0" required></label><label>Infants<input id="infants" type="number" min="0" value="0" required></label></div></details>
 <div class="row wide" id="preferences">
 <label id="borderField"><span id="borderTitle">UK passport control</span><select id="border"><option value="">Unsure · staffed queue</option><option value="staffed">Staffed queue</option><option value="egate">I can use eGates</option></select></label>
-<label>Sort flights by<select id="rank"><option value="arrival_day">Arrive on the day</option><option value="cost">Lowest fare</option><option value="duration">Shortest flight time</option><option value="connections">Fewest connections</option><option value="deadline">Most time to spare</option></select></label>
+<label id="sortField">Sort flights by<select id="rank"><option value="cost">Lowest fare</option><option value="duration">Shortest flight time</option><option value="queue">Shortest queue</option><option value="connections">Fewest connections</option><option value="arrival_day">Arrive on the day</option><option value="deadline">Most time to spare</option></select></label>
+<label id="walkField" hidden>Walk from hall to pickup (min)<input id="walk" type="number" min="0" max="240" value="10" required></label>
 </div>
 <button type="submit" class="primary" id="confirm"><span>Confirm and search</span><svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 10h14m-6-6 6 6-6 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg></button>
 <p class="foot" id="foot">Sends these details to your chat. No booking or payment.</p>
@@ -195,20 +213,20 @@ h1{max-width:62%;overflow-wrap:anywhere;text-wrap:balance}
 <script>
 'use strict';
 const $=id=>document.getElementById(id), form=document.querySelector('form');
-const preview=window===parent, fixed=$('fixed'), noGoal=$('noGoal'), day=$('day'), rank=$('rank');
+const preview=window===parent, day=$('day'), rank=$('rank');
 const fmt=new Intl.DateTimeFormat('en-GB',{weekday:'short',day:'numeric',month:'short',timeZone:'UTC'});
 function dateLabel(value,offset=0) {
   const d=new Date(value+'T00:00:00Z');
   d.setUTCDate(d.getUTCDate()+offset);
   return fmt.format(d);
 }
-const to=$('destination_city'), modes=form.elements.mode, skip=$('skip'), address=$('destination');
+const to=$('destination_city'), modes=form.elements.mode, address=$('destination');
 const cities=new Map([...$('cities').options].map(o=>[o.value.toLowerCase(),o]));
 for(const option of cities.values())to.add(new Option(option.value,option.value));
 to.add(new Option('Other city…','other'));
 const cityName=()=>to.value==='other'?$('customCity').value.trim():to.value;
 const view={london:'london',paris:'paris','new york':'newYork'};
-const goals={flights_only:'Land by',airport_arrival:'Exit airport by',door_to_door:'Reach address by'};
+const known=()=>modes.value==='airport_arrival'||(modes.value==='door_to_door'&&form.elements.journey.value==='known');
 let adults=1, dirty=false, busy=false, sent=false, previousCity;
 const hubCities={DXB:'Dubai',DOH:'Doha',AUH:'Abu Dhabi',HKG:'Hong Kong',SIN:'Singapore'};
 const airportNames={LHR:'Heathrow',LGW:'Gatwick',STN:'Stansted',LTN:'Luton',LCY:'London City',SEN:'Southend',
@@ -267,119 +285,161 @@ function closePicker(){picker.open=false;picker.querySelector('summary').focus()
 $('closeAirports').onclick=closePicker;
 picker.onkeydown=e=>{if(e.key==='Escape')closePicker()};
 airportOptions.oninput=syncAirports;
-function updateCity(){
+function group(id,show){
+  const node=$(id);
+  node.hidden=!show;
+  node.querySelectorAll('input,select,button').forEach(el=>el.disabled=!show);
+}
+function refresh(){
   const key=cityName().toLowerCase(), city=cities.get(key)?.value||cityName();
-  $('customCityField').hidden=$('customCity').disabled=to.value!=='other';
-  $('customCity').required=to.value==='other';
+  group('customCityField',to.value==='other');
   const london=key==='london', scene=Object.hasOwn(view,key)?view[key]:'world';
   if(key!==previousCity){
     for(const id of [...Object.values(view),'world']) $(id).toggleAttribute('hidden',id!==scene);
     $('heading').textContent=!city?'Plan your arrival':scene==='world'?'Arrival in '+city:city+' arrival';
-    $('clock').textContent=city?city+' local time':'Local time';
     fillAirports(key);
+    $('port').replaceChildren(new Option('Choose airport',''));
+    for(const box of enabledAirports()) $('port').add(new Option(airportNames[box.value]+' · '+box.value,box.value));
+    if(enabledAirports().length===1) $('port').selectedIndex=1;
     previousCity=key;
   }
+  const door=modes.value==='door_to_door', pickup=modes.value==='airport_arrival';
   const hub=Object.values(hubCities).some(name=>name.toLowerCase()===key);
-  $('modes').hidden=!london&&!hub;
-  $('stay').hidden=!london;
-  $('doorMode').disabled=!london;
-  $('pickupLabel').textContent=hub?'Chauffeur pickup':'Airport arrival';
-  $('doorLabel').textContent=hub?'Public transport':'Door-to-door';
-  $('transportBadge').hidden=!hub;
-  if(!london&&(!hub||modes.value==='door_to_door'))modes.value='flights_only';
-  const mode=modes.value, door=mode==='door_to_door', landing=mode==='flights_only';
-  $('pickupSettings').hidden=$('exitWalk').disabled=!hub||landing;
-  skip.checked=!door;
-  $('addressField').hidden=address.disabled=!door;
-  address.required=door;
-  const gulf=['dubai','doha','abu dhabi'].includes(key);
+  group('journey',door&&!hub);
+  if(hub)form.elements.journey.value='known';
+  const booked=known(), by=door&&form.elements.goal.value==='by';
+  const lane=london||['dubai','doha','abu dhabi'].includes(key);
+  group('roleField',pickup);
+  group('originField',!booked);
+  group('flightField',booked);
+  group('ticket',booked);
+  $('airportField').hidden=booked||!airportOptions.childElementCount;
+  group('stay',door);
+  group('deadline',by);
+  for(const opt of $('transport').options)opt.disabled=hub?opt.value==='public_transport':!booked&&opt.value!=='public_transport';
+  if($('transport').selectedOptions[0]?.disabled)$('transport').value=hub?'car':'public_transport';
+  group('search',!booked);
+  group('basis',!booked&&!by);
+  group('dateFields',!booked&&!by);
+  const arrival=form.elements.basis.value==='arrival';
+  $('dayLabel').textContent=arrival?'Local arrival date':'Departure date at origin';
+  $('window').textContent=by?'We’ll check departures on the deadline date and the previous day. Flight comparisons use London public transport.':
+    arrival?'We’ll include departures the day before and on each arrival date, including flights just after midnight.':'Dates refer to local time at the departure airport.';
+  group('travellers',!booked);
+  group('family',!booked);
+  group('assistField',booked);
+  group('borderField',lane);
+  group('sortField',!booked);
+  const walk=pickup||(door&&booked&&$('transport').value!=='public_transport');
+  group('walkField',walk);
+  $('preferences').classList.toggle('single',!lane||(booked&&!walk));
   $('borderTitle').textContent=london?'UK passport control':'Passport control';
-  $('borderField').hidden=$('border').disabled=landing||!(london||gulf);
-  $('preferences').classList.toggle('single',$('border').disabled);
-  $('goal').textContent=hub&&!landing?'Meet driver by':goals[mode];
-  $('arrivalNote').textContent=!city?'Choose a destination to see arrival options.':
-    hub?(landing?'Compare flights by local landing time.':gulf?
-      'Pickup estimates use historical arrivals. Choose eGates only if you know you can use them here.':
-      'Pickup estimates include a provisional 20 minutes for passport control.'):
-    !london?'Coming soon. Choose London, Dubai, Doha, Abu Dhabi, Hong Kong or Singapore.':
-    landing?'Compare landing times. Add your hotel later without a new flight search.':
-    door?'Includes border checks, bags and the onward journey to your address.':
-    'Estimate your airport exit after passport control, bags and a 10 min customs walk.';
-}
-function refresh(){
-  updateCity();
   $('less').disabled=adults<=1;
   $('adults').value=adults+(adults===1?' adult':' adults');
-  $('fixedField').hidden=$('noGoalField').hidden=!fixed.checked;
-  $('depart').disabled=!fixed.checked;
-  $('depart').required=fixed.checked;
-  if(!fixed.checked) noGoal.checked=false;
-  $('deadline').hidden=day.disabled=$('time').disabled=noGoal.checked;
-  for(const opt of rank.options) opt.disabled=noGoal.checked && ['arrival_day','deadline'].includes(opt.value);
-  if(rank.selectedOptions[0]?.disabled) rank.value='cost';
-  const box=$('window');
-  const text=fixed.checked ? ($('depart').value ? dateLabel($('depart').value) : 'Choose a local departure date')
-    : day.value ? dateLabel(day.value,-1)+' and '+dateLabel(day.value) : 'Includes flights after midnight';
-  const strong=document.createElement('b');
-  strong.textContent=text;
-  box.replaceChildren('Departures · ',strong);
+  for(const opt of rank.options)opt.disabled=(!by&&['arrival_day','deadline'].includes(opt.value))||(!lane&&opt.value==='queue');
+  if(rank.selectedOptions[0]?.disabled)rank.value='cost';
+  $('arrivalNote').textContent=!city?'Choose your destination city.':!enabledAirports().length?'Coming soon. This city isn’t covered yet.':
+    !lane?'Passport control uses a provisional allowance. Queue forecasts are unavailable.':
+    booked?'Unsure uses the staffed desk estimate. Allow extra time for any assistance.':
+    'Compare up to five flights with border queue alerts. Unsure uses the staffed desk estimate.';
+  $('confirm').querySelector('span').textContent=preview?'Preview details':pickup?'Estimate exit & pickup':
+    !booked?'Confirm and search':by?'Check my deadline':'Estimate door-to-door arrival';
+  syncAirports();
+  if(booked)$('confirm').disabled=busy||!enabledAirports().length;
 }
 function fill(data){
-  if(!data || dirty) return;
-  for(const key of ['origin','destination']) $(key).value=data[key]||'';
+  if(!data||dirty)return;
+  if(Array.isArray(data.searchable_airports))supported=coverage.filter(c=>data.searchable_airports.includes(c));
+  $('origin').value=data.origin||'';
+  address.value=data.destination||'';
   const rawCity=data.destination_city?.trim()||data.airport||'';
-  const city=hubCities[rawCity.toUpperCase()]||rawCity||(data.destination?'London':'');
+  const city=hubCities[rawCity.toUpperCase()]||rawCity;
   to.value=cities.get(city.toLowerCase())?.value||(city?'other':'');
   $('customCity').value=to.value==='other'?city:'';
-  modes.value=data.mode||(data.destination?'door_to_door':'flights_only');
+  modes.value=data.mode||(data.destination?'door_to_door':data.flight_number?'airport_arrival':'flights_only');
+  form.elements.journey.value=data.flight_number||data.landing||(!data.origin&&!data.arrive_by)?'known':'search';
+  form.elements.role.value=data.role||'traveller';
   const when=data.arrive_by||'';
-  day.value=when.slice(0,10); $('time').value=when.slice(11,16);
-  fixed.checked=!!data.departure_date; $('depart').value=data.departure_date||'';
-  noGoal.checked=fixed.checked && !when;
+  form.elements.goal.value=when?'by':'eta';
+  $('due').value=when.slice(0,10);$('time').value=when.slice(11,16);
+  form.elements.basis.value=data.departure_date?'departure':'arrival';
+  day.value=data.departure_date||data.arrival_date||when.slice(0,10);
+  $('local').value=data.arrival_date||data.landing?.slice(0,10)||'';
+  $('touchdown').value=data.landing?.slice(11,16)||'';
+  $('terminal').value=data.terminal||'';
+  $('flight').value=data.flight_number||'';
+  $('transport').value=data.transport||'public_transport';
+  $('assist').value=data.assistance_min||0;
+  $('period').value=data.landing_period||'any';
+  $('budget').value=data.max_fare||'';
+  $('flex').value=data.flex_days||0;
   const people=data.passengers||{};
   adults=people.adults||1;
   for(const key of ['children','infants']) $(key).value=people[key]||0;
   $('family').open=!!(people.children||people.infants);
-  if(typeof data.checked_bags==='boolean') form.elements.bags.value=data.checked_bags?'yes':'no';
+  form.elements.bags.value=data.checked_bags===true?'yes':data.checked_bags===false?'no':'';
   $('border').value=data.egate===true?'egate':data.egate===false?'staffed':'';
-  rank.value=data.rank_by||'arrival_day';
+  rank.value=data.rank_by||(when?'arrival_day':'cost');
+  previousCity=undefined;
   refresh();
-  if(Array.isArray(data.searchable_airports))supported=coverage.filter(c=>data.searchable_airports.includes(c));
-  fillAirports(cityName().toLowerCase(),(data.airport||'').toUpperCase());
+  if(data.airport){
+    fillAirports(cityName().toLowerCase(),data.airport.toUpperCase());
+    $('port').value=data.airport.toUpperCase();
+    refresh();
+  }
 }
 $('more').onclick=()=>{dirty=true;adults++;refresh()};
 $('less').onclick=()=>{dirty=true;adults=Math.max(1,adults-1);refresh()};
 form.oninput=e=>{
   dirty=true;
   e.target.setCustomValidity('');
-  if(e.target===skip) modes.value=skip.checked?'flights_only':'door_to_door';
   if(e.target===to||e.target===$('customCity')){
-    address.value='';$('border').value='';modes.value='flights_only';$('exitWalk').value='10';
+    address.value='';$('border').value='';$('terminal').value='';
     if(e.target===to)$('customCity').value='';
+  }
+  if(e.target===$('port'))$('terminal').value='';
+  if(e.target.name==='goal'&&form.elements.goal.value==='by'){
+    if(!$('due').value)$('due').value=known()?$('local').value:day.value;
+    rank.value='arrival_day';
   }
   refresh();
 };
-form.addEventListener('invalid',e=>{if(e.target.closest('details')) $('family').open=true},true);
-$('edit').onclick=()=>{sent=false;form.hidden=false;$('done').hidden=true;$('origin').focus()};
+form.addEventListener('invalid',e=>{if(e.target.closest('details'))$('family').open=true},true);
+$('edit').onclick=()=>{sent=false;form.hidden=false;$('done').hidden=true;refresh()};
 function confirmation(){
-  const who=[adults+(adults===1?' adult':' adults')];
-  for(const key of ['children','infants']) if(+$(key).value) who.push(key+' '+$(key).value);
-  const airport=selectedAirports().join(' and '), mode=modes.value, city=cityName();
-  return ['Confirmed Triplanner search from '+$('origin').value.trim()+' to '+city+(airport?' ('+airport+')':'')+'.',
-    'Mode '+mode+'.',mode==='door_to_door'?'Address '+address.value.trim()+'.':'Skip the address.',
-    noGoal.checked ? 'No deadline.' : $('goal').textContent+' '+day.value+' '+$('time').value+' '+city+' local time.',
-    $('exitWalk').disabled?'':'Chauffeur pickup estimate with exit_walk_min '+$('exitWalk').value+'.',
-    fixed.checked ? 'Fixed departure '+$('depart').value+' at origin.' : 'Flexible departure. Search both local dates including after midnight.',
-    who.join(', ')+'. Checked bags '+form.elements.bags.value+'.',
-    $('border').disabled?'':'Passport control in '+city+' · '+$('border').selectedOptions[0].text+'.',
-    'Priority — '+rank.selectedOptions[0].text+'.'].filter(Boolean).join(' ');
+  const booked=known(), door=modes.value==='door_to_door', by=door&&form.elements.goal.value==='by';
+  const data={mode:modes.value,destination_city:cityName(),checked_bags:form.elements.bags.value==='yes'};
+  if(!$('border').disabled&&$('border').value)data.egate=$('border').value==='egate';
+  if(door){
+    data.destination=address.value.trim();
+    data.transport=$('transport').value;
+    if(by)data.arrive_by=$('due').value+' '+$('time').value;
+  }
+  if(booked){
+    Object.assign(data,{flight_number:$('flight').value.trim().toUpperCase(),arrival_date:$('local').value,
+      airport:$('port').value,assistance_min:+$('assist').value});
+    if(!door)data.role=form.elements.role.value;
+    if($('terminal').value.trim())data.terminal=$('terminal').value.trim();
+    if($('touchdown').value)data.landing=data.arrival_date+' '+$('touchdown').value;
+    if(!$('walk').disabled)data.exit_walk_min=10+Number($('walk').value);
+  }else{
+    Object.assign(data,{origin:$('origin').value.trim(),rank_by:rank.value,landing_period:$('period').value,
+      passengers:{adults,children:+$('children').value,infants:+$('infants').value}});
+    if(selectedAirports().length===1)data.airport=selectedAirports()[0];
+    if(!by){
+      data[form.elements.basis.value==='arrival'?'arrival_date':'date']=day.value;
+      data.flex_days=+$('flex').value;
+    }
+    if($('budget').value){data.max_fare=+$('budget').value;data.currency='GBP'}
+  }
+  return 'Confirmed Triplanner '+(booked?'arrival':'search')+' · '+JSON.stringify(data);
 }
 function finish(title,details,manual=false){
   form.hidden=true; $('done').hidden=false; $('title').textContent=title;
   $('details').textContent=details; $('manual').hidden=!manual; $('reply').value=confirmation();
-  $('sampleResults').hidden=!preview||cityName().toLowerCase()!=='london';
+  $('sampleResults').hidden=!preview||known()||cityName().toLowerCase()!=='london';
   $('edit').hidden=!preview&&!manual;
-  $('example').hidden=!preview||!day.value||fixed.checked;
+  $('example').hidden=!preview||!day.value||known()||form.elements.basis.value==='departure';
   if(!$('example').hidden) $('example').textContent='Midnight example · For a 02:25 flight on '+dateLabel(day.value)+', plan to go to the airport the evening of '+dateLabel(day.value,-1)+'. The ticket date is '+dateLabel(day.value)+'. This is a timing example only.';
   $('title').focus();
 }
@@ -398,9 +458,9 @@ function request(method,params){
     send({id,method,params});
   });
 }
-form.onsubmit=async e=>{
+async function submitDetails(e){
   e.preventDefault();
-  if(busy||sent||form.hidden||!selectedAirports().length) return;
+  if(busy||sent||form.hidden||$('confirm').disabled||!form.reportValidity()) return;
   for(const key of ['origin','destination_city','customCity','destination']){
     if($(key).disabled)continue;
     if(!$(key).value.trim()){ $(key).setCustomValidity('Enter a place.'); $(key).reportValidity(); return }
@@ -418,14 +478,16 @@ form.onsubmit=async e=>{
     try {await window.openai?.setWidgetState?.({submitted:true})}catch{}
   }catch{
     finish('Check your chat', 'If your confirmation didn’t appear, paste the details below to continue.',true);
-  }finally{busy=false;syncAirports()}
-};
+  }finally{busy=false;refresh()}
+}
+form.onsubmit=submitDetails;
+$('confirm').onclick=submitDetails;
 if(preview){
   document.body.classList.add('demo');
   $('confirm').querySelector('span').textContent='Preview search';
   $('foot').textContent='Interactive prototype · Your details stay on this device';
   const demoHub=hubCities[location.hash.slice(1).toUpperCase()];
-  fill({origin:'Shanghai',destination_city:demoHub||'London',mode:demoHub?'airport_arrival':'flights_only',arrive_by:'2026-12-24 10:00',
+  fill({origin:'Shanghai',destination_city:demoHub||'London',mode:demoHub?'airport_arrival':'flights_only',arrival_date:'2026-12-24',
     passengers:{adults:2,children:1},checked_bags:true});
 }else{
   refresh();
@@ -443,7 +505,7 @@ if(preview){
     else if(m.method==='ui/notifications/tool-input') fill(m.params?.arguments);
   });
   const resize=()=>send({method:'ui/notifications/size-changed',params:{height:Math.ceil(document.body.getBoundingClientRect().height)}});
-  request('ui/initialize',{appInfo:{name:'triplanner',version:'1.7.0'},appCapabilities:{},protocolVersion:'2026-01-26'})
+  request('ui/initialize',{appInfo:{name:'triplanner',version:'1.8.0'},appCapabilities:{},protocolVersion:'2026-01-26'})
     .then(()=>{
       initialized=true; send({method:'ui/notifications/initialized'});
       new ResizeObserver(resize).observe(document.body);
