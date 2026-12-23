@@ -1,8 +1,8 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "triplanner",
-  "version": "1.7.0",
-  "description": "Compare flights and estimate chauffeur pickups at seven airports. Plan onward travel in London.",
+  "version": "1.8.0",
+  "description": "Compare flights with border queue alerts, estimate airport exits and door arrivals, and check hotel policies.",
   "author": {"name": "Triplanner"},
   "repository": "https://github.com/zcemaxx/flight_planner",
   "extensions": {
@@ -10,7 +10,7 @@
       "interface": {
         "displayName": "Triplanner",
         "shortDescription": "Flights and airport pickups",
-        "longDescription": "Compare dated flights and plan airport pickups in London, Dubai, Doha, Abu Dhabi, Hong Kong and Singapore. Public transport planning is available from Heathrow and Gatwick. New paid flight status requests require authorisation.",
+        "longDescription": "Compare dated flights with border queue alerts, check hotel arrival policies and plan airport pickups in London, Dubai, Doha, Abu Dhabi, Hong Kong and Singapore. Public transport planning is available from Heathrow and Gatwick. New paid flight status requests require authorisation.",
         "developerName": "Triplanner",
         "category": "Travel",
         "logo": "./assets/day.svg",

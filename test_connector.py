@@ -19,7 +19,8 @@ def main():
 
     tools = rpc("tools/list", {})["tools"]
     if {t["name"] for t in tools} != {"show_traveller_form", "check_passport", "flight_info", "plan_trip", "predict_pickup",
-                                       "find_flights", "check_search_coverage", "compare_itineraries", "line_status"}:
+                                     "find_flights", "check_search_coverage", "compare_itineraries", "line_status",
+                                     "check_hotel_arrival"}:
         raise SystemExit("Incomplete Triplanner tool inventory")
     print("Tools", [t["name"] for t in tools])
     form = next(t for t in tools if t["name"] == "show_traveller_form")
