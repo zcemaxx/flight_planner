@@ -567,40 +567,11 @@ class Transport(unittest.TestCase):
             self.assertIsNotNone(pickup["be_there"])
         self.request.assert_not_called()
 
-    def test_arrival_and_hotel_over_mcp(self):
-        args = dict(airport="LHR", terminal="T2", landing="2026-12-24 07:10", flight_number="CA847",
-                    exit_walk_min=20, checked_bags=True, border_queue_min=25)
-        pickup = self.call("predict_pickup", args)
-        self.assertLess(pickup["exit_local"], pickup["pickup_local"])
-        transfer = dict(minutes=50, upper_minutes=60, source="Test route")
-        door = self.call("plan_trip", dict(args, destination="Test Hotel", transport="car", transfer=transfer))
-        self.assertEqual(door["kind"], "door")
-        request = dict(airport="LHR", hotel_name="Test Hotel", transport="car",
-                       pickup_range=pickup["range_local"], transfer=transfer)
-        self.assertEqual(self.call("check_hotel_arrival", request)["kind"], "lookup")
-        info = dict(name="Test Hotel", url="https://www.booking.com/hotel/gb/test.html",
-                    checkin_checkout_times=dict(checkin_from="15:00", checkin_to="23:00", checkout_to="11:00"))
-        result = self.call("check_hotel_arrival", dict(request, booking_details=info))
-        self.assertEqual(result["hotel_range"], door["destination_range"])
-        self.assertEqual(result["status"], "early")
-        self.assertEqual(result["policy"]["checkin_to"], "23:00")
-        self.assertEqual(self.call("check_hotel_arrival", dict(request, lookup_complete=True))["status"], "unknown")
-
     def test_schema_and_connector_payload(self):
         response = self.client.post("/mcp", headers={"Accept": "application/json, text/event-stream"},
             json=dict(jsonrpc="2.0", id=3, method="tools/list"))
         tools = response.json()["result"]["tools"]
-        self.assertEqual(len(tools), 10)
-        for name in ("predict_pickup", "plan_trip", "check_hotel_arrival"):
-            tool = next(t for t in tools if t["name"] == name)
-            self.assertEqual(tool["_meta"]["ui"]["resourceUri"], c.ARRIVAL_URI)
-        card = self.client.post("/mcp", headers={"Accept": "application/json, text/event-stream"},
-            json=dict(jsonrpc="2.0", id=2, method="resources/read", params=dict(uri=c.ARRIVAL_URI)))
-        html = card.json()["result"]["contents"][0]["text"]
-        for text in ("ui/message", "ui/notifications/tool-result", "Check hotel arrival", "Draft chauffeur message"):
-            self.assertIn(text, html)
-        self.assertNotIn('type="time"', html)
-        self.assertNotIn("INLINE_HOST", html)
+        self.assertEqual(len(tools), 9)
         form = next(t for t in tools if t["name"] == "show_traveller_form")
         uri = form["_meta"]["ui"]["resourceUri"]
         response = self.client.post("/mcp", headers={"Accept": "application/json, text/event-stream"},
