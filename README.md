@@ -1,12 +1,12 @@
 # Triplanner
 
-Triplanner is a public MCP service for flight comparisons and chauffeur pickup estimates at LHR, LGW, DXB, DOH, AUH, HKG and SIN. ChatGPT can use [the skill](triplanner/skills/triplanner/SKILL.md) in a separately packaged plugin. The Python service supplies three interactive widgets, calculations, airport data and provider integrations. No OpenAI API key, separate account or booking operation is involved.
+Triplanner is a public MCP service for flight comparisons and chauffeur pickup estimates at LHR, LGW, DXB, DOH, AUH, HKG and SIN. ChatGPT can use [the skill](triplanner/skills/triplanner/SKILL.md) in a separately packaged plugin. The Python service supplies two interactive widgets, calculations, airport data and provider integrations. No OpenAI API key, separate account or booking operation is involved.
 
 ## Connect on ChatGPT web
 
 In [Plugins](https://chatgpt.com/plugins), choose **+ → Add custom MCP server**. Use **Triplanner** as the name, **https://flight-planner-pf5y.onrender.com/mcp** as the server URL and **No authentication**. Review the permissions before creating the connection. This registers the tools and server instructions. The separate ZIP also contains the detailed conversation skill. See [OpenAI's connection guide](https://developers.openai.com/api/docs/guides/custom-mcp-server).
 
-Anyone with the URL can discover all ten tools, open the traveller form, check passport queues, search history, check search coverage, compare supplied flights, plan journeys, predict pickups, compare hotel arrival against verified hours, check TfL and look up supplied tickets. Confirmed-flight status already in the shared 15-minute cache is labelled with its source and possible age. A cache miss can only spend credits on an authorised connection. The public ChatGPT connection cannot start a paid lookup. When live status is unavailable, provide a dated landing from the ticket or a passenger update for a clearly labelled scenario.
+Anyone with the URL can discover all nine tools, open the traveller form, check passport queues, search history, check search coverage, compare supplied flights, plan journeys, predict pickups, check TfL and look up supplied tickets. Confirmed-flight status already in the shared 15-minute cache is labelled with its source and possible age. A cache miss can only spend credits on an authorised connection. The public ChatGPT connection cannot start a paid lookup. When live status is unavailable, provide a dated landing from the ticket or a passenger update for a clearly labelled scenario.
 
 ## Arrival-first planning
 
@@ -14,25 +14,7 @@ Anyone with the URL can discover all ten tools, open the traveller form, check p
 
 For an arrival deadline, omit `date` and send a dated `arrive_by` in the arrival city’s time zone. Triplanner checks flights departing on the deadline date and the preceding date in the origin’s local calendar. Keep the date prefix on every search ID, for example `2026-12-24/direct-LGW`. Never carry over an offer from a different date. An explicit departure date restricts the search to that day. A two-day window is a starting point and may miss longer itineraries.
 
-### Plan a trip
-
-Use `origin` and `destination_city` for cities. Choose an arrival date or an origin departure date, with optional flexibility of one day either side. An arrival date checks departures on that date and the preceding day for each allowed arrival. The landing date is checked again at destination. No deadline, postcode or hotel is needed. Preferred landing period takes priority over the chosen sort. The optional budget is GBP per traveller. For group fares with an unknown basis, check the fare before applying the budget.
-
-The first five eligible flights have a `border_alert` for the scheduled landing, after taxi, deplaning and walking. **Long queue** starts at 60 minutes. **Peak time** uses the highest staffing band in the historical model, even with shorter waits. **Possible long queue** means unknown terminals fall on both sides of the threshold. Missing profiles are labelled unavailable. Selecting shortest queue compares the longest projected wait for each eligible offer and sorts unknowns last. Warnings never remove flights. The lane defaults to staffed desks when unspecified. HKG and SIN have no wait forecasts.
-
-### Door-to-door
-
-Use an address or hotel with a known flight. Choose an ETA or set a dated destination deadline. London also supports shopping with onward public transport via TfL. For a car or taxi at any covered airport, the host obtains a sourced transfer duration to the exact address. The server combines it with the pickup range and checks the later estimate against any deadline and buffer. No road time is generated when a route cannot be verified.
-
-### Airport exit & pickup
-
-Enter a known inbound flight and local arrival date. Use the dated landing from the ticket when available. Cached status or an authorised lookup can supply the landing for a confirmed flight. Reuse the traveller's bags, lane, assistance and meeting walk. The exit window ends in the arrivals hall. Pickup includes the additional walk to the meeting point. Drafts are editable and never sent.
-
-### Check hotel arrival
-
-Select **Check hotel arrival** on the door or pickup card. The only inputs are hotel and transport. ChatGPT runs the lookup using supplied reservation terms, a known Booking.com property via `accommodations_details`, or the exact hotel's official site via web search. The host must have access to one of these sources. The MCP service extracts check-in fields from `booking_details` or accepts a sourced `policy`. It does not fetch arbitrary URLs. A direct MCP client must perform the requested lookup itself. A property policy check does not search room availability.
-
-Compare estimated arrival **at reception** with published check-in hours on the reserved night. Early arrivals get early check-in and luggage storage drafts. The normal case needs no message. Late arrivals get a request for key collection instructions. For a missing or conflicting policy pass `lookup_complete=true` without hours. The result offers an enquiry. A 24-hour reception alone does not establish unrestricted check-in.
+Use `origin` and `destination_city` for cities. You can also pass the airport IATA code. Only `door_to_door` requires a `destination` address or hotel. Omitting the address normally selects `flights_only` for airport landing. At Heathrow and Gatwick, `airport_arrival` estimates exit using taxi time, border and bag estimates and an adjustable ten-minute customs walk. For DXB, DOH, AUH, HKG and SIN the same mode estimates when a passenger reaches the chauffeur meeting point. Local public transport is **Coming soon** for these airports. Reuse offers and the search log when the traveller adds a London address.
 
 The demo lists six London arrival airports. Heathrow (LHR) and Gatwick (LGW) are selected by default. Stansted, Luton, London City and Southend are disabled and labelled **Coming soon**. Dubai International, Doha, Abu Dhabi, Hong Kong and Singapore can each be selected as a destination. Dubai World Central and other destinations remain preview-only. Pass one selected airport to `find_flights` or omit `airport` for the selected city's supported arrivals. `compare_itineraries` reports unsupported arrivals separately in `skipped_airports` for London searches. Departure and transfer airports remain unrestricted.
 
@@ -91,8 +73,6 @@ python -m unittest discover -v
 python package_plugin.py
 ```
 
-Run `python test_widgets.py` and open the printed loopback URL to try all three widgets with synthetic data in a local MCP Apps test host. Requests appear on the page and stay local.
-
 The tests run offline. Fixtures include five dated party fares, a Thursday meeting, missed connections, scheduled rechecks, disruptions, daylight saving changes, public discovery and FR24 authorisation, failures and limits. See [acceptance checks](ACCEPTANCE.md). The packager validates the manifests, skill, icons and ZIP contents. Only the five files in [triplanner/](triplanner/) go into `dist/triplanner.zip`. The [OpenAI plugin format](https://developers.openai.com/plugins/build/plugins) binds the skill to the public Streamable HTTP endpoint.
 
 Run `python agent_connector.py` locally without a token. The MCP address is http://127.0.0.1:8000/mcp. In a second terminal run `python test_connector.py` for a public smoke check, including a TfL status request. It skips FR24. Never put a token in chat, a URL, tool arguments, source control or the plugin archive.
@@ -114,11 +94,10 @@ Run `python usage.py` on the host to read daily UTC totals. Tool logs include th
 | --- | --- |
 | check_passport | Country or explicit eGate use. Withholding both uses standard staffed desks. Eligibility is indicative. |
 | show_traveller_form | Prefill only explicit fields. The form confirms the search, party, queue choice and ranking. |
-| find_flights | From city or IATA, destination_city, mode, arrival_date, dated arrive_by or local departure date, party and bags. Returns a provider plan and any available historical leads. The optional scheduled_legs mode is London only. |
+| find_flights | From city or IATA, destination_city, mode, local arrive_by or fixed local departure date, party and bags. Returns a provider plan and any available historical leads. The optional scheduled_legs mode is London only. |
 | check_search_coverage | Pass flight and/or hotel logs with provider outcomes. Returns pending tasks with provider and search type, completed and empty searches, gaps and readiness for comparison. Stateless and local. |
 | compare_itineraries | Pass the search, all dated offers, landing_local (legacy landing_london accepted), fare_scope, one currency and optional address. Use arrival_day, cost, duration, connections or deadline. Only eligible trips can win. A missing transfer minimum or separate tickets require review. |
 | plan_trip | Dated landing, terminal, destination and optional deadline. Supply avoid_lines, landing_delay_min or border_queue_min to model changes. Clock-only deadlines stay on the original landing day. The reverse search reserves the requested buffer. |
-| check_hotel_arrival | Exact hotel, transport, door time and source or onward route inputs, and matched booking_details or policy. Returns hotel time, provenance, advice and available drafts. |
 | predict_pickup | Dated touchdown, optional terminal at the five international hubs, checked bags and any timing overrides. Returns local dates and a planning window. London requires a terminal and a customs walk for a pickup prediction. |
 | flight_info | Only a confirmed flight with scheduled arrival date. Match FR24 full live positions for ETA or recent light flight summaries for touchdown. Supply baseline_landing for the 15-minute trigger and origin with departure_local for the hourly window. Pre-departure flights may have no observation. There is no invented live estimate. |
 | line_status | Accepts airport defaults, line IDs or TfL modes, including national-rail. Feed returned avoid_lines into replanning. A stateless manual or scheduled recheck carries its own original baseline, route and trip details. |

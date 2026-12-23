@@ -10,7 +10,6 @@ from air import history, hubs as international, registry, timetable as tt
 TRIP = "Trip.com"
 BOOKING = "Booking.com"
 Mode = Literal["flights_only", "airport_arrival", "door_to_door"]
-LandingPeriod = Literal["any", "morning", "afternoon", "evening"]
 LONDON_AIRPORTS = {"LHR": "Heathrow", "LGW": "Gatwick", "STN": "Stansted", "LTN": "Luton",
                    "LCY": "London City", "SEN": "Southend"}
 LONDON_ARRIVALS = frozenset({"LHR", "LGW"}).intersection(registry.ENABLED)
@@ -162,10 +161,6 @@ class FlightSearch(SearchLog):
     # Set only for a flexible departure. The first day is the destination deadline
     # date, the second is the previous calendar date, both searched at origin.
     arrival_deadline: str = ""
-    arrival_date: date | None = None
-    flex_days: int = Field(default=0, ge=0, le=1)
-    landing_period: LandingPeriod = "any"
-    max_fare: float | None = Field(default=None, gt=0, allow_inf_nan=False)
     passengers: Party
     checked_bags: bool
     egate: bool | None = None  # Local pickup preference, excluded from provider requests.
@@ -176,10 +171,6 @@ class FlightSearch(SearchLog):
     @model_validator(mode="after")
     def valid_window(self):
         codes = arrival_airports(self.destination_city, self.airport)
-        if self.arrival_date and (self.arrival_deadline or self.arrival_date != self.departure_date):
-            raise ValueError("Use one destination date as the search anchor")
-        if self.arrival_deadline and self.flex_days:
-            raise ValueError("Flexible dates require a date-only search")
         if not london(self.destination_city) and self.mode == "door_to_door":
             raise ValueError("Local public transport is Coming soon. Choose flights_only or airport_arrival.")
         if self.arrival_deadline:
@@ -189,18 +180,13 @@ class FlightSearch(SearchLog):
         return self
 
     def dates(self):
-        offsets = [0]
-        if self.arrival_deadline or self.arrival_date or self.flex_days:
-            offsets.append(-1)
-        if self.flex_days:
-            offsets.append(1)
-            if self.arrival_date:
-                offsets.append(-2)
-        return tuple(self.departure_date + timedelta(days=n) for n in offsets)
+        if self.arrival_deadline:
+            return (self.departure_date, self.departure_date - timedelta(days=1))
+        return (self.departure_date,)
 
     def query_id(self, day, category, airport):
         key = f"{category}-{airport}"
-        return f"{day}/{key}" if len(self.dates()) > 1 else key
+        return f"{day}/{key}" if self.arrival_deadline else key
 
     def shortlist(self):
         arrivals = arrival_airports(self.destination_city, self.airport)

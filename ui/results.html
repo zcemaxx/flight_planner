@@ -34,9 +34,6 @@ footer{border-top:1px solid var(--line);padding:12px 22px;background:var(--muted
 @media(min-width:531px){.flight summary{display:grid;grid-template-columns:34% 1fr minmax(100px,22%) 16px}.flight .middle small{margin-top:3px}}
 @media(max-width:530px){header,.section{padding:14px 14px 0}header{padding-bottom:15px}.note,footer{padding:10px 14px}summary{gap:7px;padding:8px 1px}.route{font-size:15px;gap:5px}.cost{font-size:14px}.status{font-size:11px}.flight summary{display:grid;grid-template-columns:minmax(0,1fr) auto 14px;gap:3px 6px}.flight summary .middle{grid-row:2;grid-column:1/3}.flight summary .middle small{display:inline;margin-left:6px}.flight summary:after{grid-area:1/3/3/4}.hub .list{margin-left:4px}.hub .tag{font-size:12px}nav{gap:5px}button{font-size:12px;padding:8px 9px}header svg{opacity:.48}.hub .code{padding:4px;min-width:40px}}
 @media(prefers-color-scheme:dark){:root{--paper:#11282c;--ink:#edf6f6;--soft:#b0c7c9;--line:#405a60;--tint:#1b3a3a;--accent:#8aead2;--muted:#182f34;--warn:#ffce91;--alert:#503b25}body.demo{background:#0d1b1e}}
-.queue{display:block;width:fit-content;margin-top:5px;white-space:normal}
-.detail button{margin:7px 6px 2px 0}textarea{width:100%;min-height:90px}
-button:disabled{opacity:.65;cursor:default}
 </style>
 </head>
 <body>
@@ -107,16 +104,6 @@ function render(data){
       el('small','subtitle',join(r.origin+' → '+r.airport,end,r.hub&&r.connection_min!=null?duration(r.connection_min)+' stop':'')));
     group(summary,'cost',money(r),el('small','',scope(r)));
     const detail=el('div','detail');
-    const q=r.border_alert;
-    if(q){
-      const status={long:'Long queue',possible_long:'Possible long queue',peak:'Peak time',standard:'Border wait',unavailable:'Queue unavailable'};
-      const warning=['peak','long','possible_long'].includes(q.status);
-      const wait=q.wait_max==null?'':(q.wait_min===q.wait_max?q.wait_min:q.wait_min+'–'+q.wait_max)+' min';
-      summary.querySelector('.middle').append(el('span','status queue'+(warning?' warn':''),join(status[q.status],wait)));
-      detail.append(el('p','',q.reason||join(q.source,q.profile_dates?.join(' to '),
-        q.lane+(q.assumed?' assumed':''),q.terminal_confirmed?q.terminal:'Terminal unknown, longest estimate at '+q.terminal,
-        'At border '+stamp(q.border_local),q.peak?'Peak period':'')));
-    }
     detail.append(el('strong','',join(r.flights,r.provider,labels[r.status])),el('p','',join(
       r.origin+' '+stamp(r.departure_local)+' → '+r.airport+' '+stamp(landing(r)),duration(r.duration_min))));
     if(r.hub)detail.append(el('p','',join('Via '+r.hub,r.hub_arrival_local&&stamp(r.hub_arrival_local),
@@ -128,7 +115,7 @@ function render(data){
       if(borderTiming(r.immigration)){
         detail.append(el('p','',borderTiming(r.immigration)),
           el('p','',join('Historical sample '+r.immigration.profile_dates.join(' to '),
-            'Uncalibrated model')));
+            'Assumes half of entering passengers use staffed desks')));
       }
       for(const step of r.airside)detail.append(el('p','',join(step.time,step.step,step.minutes+' min',step.source)));
       detail.append(el('p','',r.pickup_note));
@@ -137,43 +124,16 @@ function render(data){
       r.border_queue_min!=null?'Border estimate '+r.border_queue_min+' min':'',
       r.exit_local?'Estimated exit '+stamp(r.exit_local):'Door '+[r.route.arrive_date,r.route.arrive].join(' '))));
     if(r.slack_min!=null)detail.append(el('p','',r.slack_min+' min spare with the delay allowance'));
-    if(r.arrival_day_match===false)detail.append(el('p','','Arrival falls on a different day from the target date.'));
-    if(r.landing_preference_match===false)detail.append(el('p','','Outside preferred landing hours.'));
+    if(r.arrival_day_match===false)detail.append(el('p','','Arrival falls on a different day from the deadline.'));
     if(r.reason||r.hint)detail.append(el('strong','',r.reason||r.hint));
     if(r.midnight_reminder)detail.append(el('p','notice',r.midnight_reminder));
-    if(!preview&&r.status==='eligible'){
-      for(const [caption,mode] of [['Estimate pickup','airport_arrival'],['Door-to-door','door_to_door']]){
-        const b=el('button','',caption);
-        b.onclick=()=>follow(b,'Use the final flight number from this selected itinerary. Open one Triplanner form with these details. '+
-          JSON.stringify({mode,itinerary:r.flights,landing:landing(r),destination_city:data.destination_city,airport:r.airport,
-            terminal:r.terminal,checked_bags:data.checked_bags,egate:data.egate,
-            transport:['LHR','LGW'].includes(r.airport)?'public_transport':'car'}));
-        detail.append(b);
-      }
-    }
     box.append(summary,detail);return box;
   }
   const top=group(root,'section');
   if(coverage&&!coverage.ready_to_compare)top.append(el('p','notice',data.note||'Waiting for provider searches.'));
   if(rows.length){
-    const name=el('h2','','Recommended'),rank={cost:'fare',arrival_day:'arrival day',connections:'connections',duration:'duration',deadline:'time to spare',queue:'shortest queue'};
-    const controls=group(top,'spread',name,el('span','small',join(data.landing_period!=='any'&&data.landing_period,'Ranked by '+(rank[data.rank_by]||'provider'))));
-    if(eligible.some(r=>r.border_alert)){
-      const forecast=eligible.find(r=>r.border_alert?.lane)?.border_alert;
-      top.append(el('p','small',forecast?join(forecast.lane+(forecast.assumed?' assumed':''),'Historical estimates at passport control',
-        'Long queue from '+data.queue_threshold_min+' min. Peak time indicates a busy period.'):'No queue forecast for these arrivals.'));
-      if(!preview&&forecast){
-        const sort=el('select');
-        sort.setAttribute('aria-label','Reorder flights');
-        for(const [key,label] of Object.entries(rank)){
-          if(!data.arrive_by&&['arrival_day','deadline'].includes(key))continue;
-          sort.add(new Option('Sort by '+label,key));
-        }
-        sort.value=data.rank_by;
-        sort.onchange=()=>follow(sort,'Recompare all the same Triplanner offers and settings with rank_by='+sort.value+'. Reuse the search and offers. No new form or search.');
-        controls.lastChild.replaceWith(sort);
-      }
-    }
+    const name=el('h2','','Recommended'),rank={cost:'fare',arrival_day:'arrival day',connections:'connections',duration:'duration',deadline:'time to spare'};
+    group(top,'spread',name,el('span','small','Ranked by '+(rank[data.rank_by]||'provider')));
     const nav=el('nav'), list=el('div');list.id='list';nav.setAttribute('aria-label','Filter flight results');
     const sets=[['Top '+Math.min(5,eligible.length),eligible.slice(0,5),'Recommended'],
       ['Direct',rows.filter(r=>!r.hub)],['All',rows],['Review',rows.filter(r=>r.status==='review')],
@@ -281,7 +241,24 @@ function sample(){
     checked_bags:true,rank_by:'arrival_day',currency:'GBP',results,hub_outcomes,coverage,late_margin_min:15,buffer_min:15,arrival_timezone:'Europe/London'};
 }
 if(preview){document.body.classList.add('demo');$('demo').hidden=false;render(sample())}
-// INLINE_HOST
+else{
+  let host,received=false;
+  const send=message=>parent.postMessage({jsonrpc:'2.0',...message},host||'*');
+  window.addEventListener('message',event=>{
+    const m=event.data;
+    if(event.source!==parent||(host&&event.origin!==host)||m?.jsonrpc!=='2.0')return;
+    if(m.id===1&&m.result&&!m.method){
+      if(event.origin!=='null')host=event.origin;
+      send({method:'ui/notifications/initialized'});
+      new ResizeObserver(()=>send({method:'ui/notifications/size-changed',
+        params:{height:Math.ceil(document.body.getBoundingClientRect().height)}})).observe(document.body);
+    }else if(m.method==='ui/notifications/tool-result'&&m.params?.structuredContent){
+      received=true;render(m.params.structuredContent);
+    }
+  });
+  send({id:1,method:'ui/initialize',params:{appInfo:{name:'triplanner-results',version:'1.7.0'},appCapabilities:{},protocolVersion:'2026-01-26'}});
+  setTimeout(()=>{if(!received&&window.openai?.toolOutput)render(window.openai.toolOutput)},1500);
+}
 </script>
 </body>
 </html>

@@ -15,7 +15,7 @@ Run `python -m unittest discover -v` for the server and authenticated HTTP fixtu
 | 9 | Suspend Gatwick Express with a Thameslink alternative. | Show the disruption and exclude the suspended service from routing. |
 | 10 | Start a fresh chat using only the filled recheck prompt from the skill. | Compare with the original landing, give the changed plan or “No change”, and on landing remind the user to stop the task. |
 | 11 | Repeat case 1 without any flight connector. | Show “historically operated, not verified”, no prices and a suggestion to connect flight search. |
-| 12 | Connect with No authentication, including when TESTER_TOKENS is empty. | Discover ten tools and complete free planning. Missing and invalid tokens cannot reserve FR24 credits. |
+| 12 | Connect with No authentication, including when TESTER_TOKENS is empty. | Discover nine tools and complete free planning. Missing and invalid tokens cannot reserve FR24 credits. |
 | 13 | Populate the FR24 fixture cache using an authorised request. Repeat anonymously before and after expiry. | The cache hit is labelled. The expired entry requires authorisation. No public request contacts FR24. |
 | 14 | Plan Beijing to London with checked bags using the bundled historical data and Trip.com. | After the general search, direct and AUH, DOH, DXB, HKG and SIN remain pending. Both EK307 and EK309 have uncertain dates. Compare all dated offers after checking coverage, count overlaps once and distinguish timing from transfer eligibility. |
 | 15 | Simulate one failed hub search and one successful empty search. | Retry the failed hub once. Identify any remaining failure by hub, label coverage partial, and leave the empty result distinct. Never claim a missing flight is sold out. |
@@ -32,13 +32,4 @@ Run `python -m unittest discover -v` for the server and authenticated HTTP fixtu
 | 26 | Compare staffed and eGate pickups at DXB, DOH and AUH. | Show the local time, modelled queue and service time, uncalibrated status and driver window. Use staffed desks when unsure. Keep the choice out of provider searches. |
 | 27 | Try an unknown Dubai terminal, then Hong Kong and Singapore. | Estimate the latest Dubai clearance without confirming a terminal. Keep the provisional 20 minutes for HKG and SIN. A supplied override replaces passport control time. |
 
-## Interactive journey checks
-
-Run `python test_widgets.py` and select a sample in the local host.
-
-- **Plan a trip** confirms an arrival date with no clock or address. With six eligible flights, show the first five queue alerts and preserve all six in All. Check the previous-evening reminder for an early Thursday departure.
-- **Door-to-door** shows a deadline only after choosing Arrive by. Compare a car and a public transport route to the same property. Changing transport requires a new estimate.
-- **Airport exit & pickup** presents a single inbound flight, arrivals hall and pickup separately. The driver and traveller receive different drafts. Copying a draft never sends it.
-- **Check hotel arrival** asks only for hotel and transport. Check early, normal, after closing, overnight and unknown policies against the hotel ETA. Check the returned source. With a connected host, verify a matching property ID invokes Booking.com details or the official hotel page is opened. Never use checkout as a check-in cutoff.
-
-The tests in test_arrival_flows.py and test_triplanner.py use synthetic connector fares, times and transport responses. The historical shortlist reads the repository's bundled observation tables. The package validator checks the skill and MCP binding separately.
+The new tests in test_triplanner.py use synthetic connector fares, times and transport responses. The historical shortlist reads the repository's bundled observation tables. The package validator checks the skill and MCP binding separately.
