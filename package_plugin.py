@@ -40,8 +40,9 @@ def build():
         assert not start and meta["name"] == plugin["name"] == PLUGIN.name
         assert isinstance(meta["description"], str) and meta["description"]
         for tool in ("find_flights", "check_search_coverage", "check_passport", "flight_info", "line_status",
-                     "predict_pickup", "plan_trip", "compare_itineraries"):
-            assert tool in body
+                     "predict_pickup", "plan_trip", "compare_itineraries", "check_hotel_arrival",
+                     "show_traveller_form"):
+            assert tool in body, f"Missing tool in skill: {tool}"
         print(target, plugin["version"], archive.namelist())
 
 

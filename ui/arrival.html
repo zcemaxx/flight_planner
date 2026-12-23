@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Triplanner · Arrival</title>
+<style>
+:root{color-scheme:light dark;--paper:#fff;--ink:#11393f;--muted:#506b70;--line:#d7e5e4;--tint:#eff8f5;--accent:#006859;--alert:#fff3df;--warn:#804208;font:14px/1.48 "Segoe UI",system-ui,sans-serif;color:var(--ink)}
+*{box-sizing:border-box}body,h1,h2,p{margin:0}main{background:var(--paper);max-width:690px;margin:auto;border:1px solid var(--line);border-radius:20px;overflow:hidden;overflow-wrap:anywhere}
+header{background:#063d48;color:white;padding:20px 23px}header b{color:#91eed5}header p{color:#cfebe6}
+h1{font-size:clamp(23px,4.4vw,29px);font-weight:620;letter-spacing:-.8px;line-height:1.24;margin:6px 0}
+section,.stack{display:grid;gap:13px;min-width:0}section{padding:18px 22px}
+.card,.warn{border-radius:12px;background:var(--tint);padding:13px 15px;display:grid;gap:4px}
+.warn{color:var(--warn);background:var(--alert)}.card b{color:var(--accent)}
+h2{font-size:17px;font-weight:620}.time{font-size:20px;font-weight:640;font-variant-numeric:tabular-nums;letter-spacing:-.4px}
+small,.note{font-size:12px;color:var(--muted)}.row,.actions{display:flex;gap:9px;align-items:center;flex-wrap:wrap}
+.actions>*{flex:1 1 155px}summary,label{font-weight:600}summary{cursor:pointer;padding:8px 0}
+.step{display:grid;grid-template-columns:auto 1fr auto;gap:14px;border-bottom:1px solid var(--line);padding:8px 0;align-items:center}
+.step time{font-variant-numeric:tabular-nums;color:var(--accent);font-weight:600}.step small{text-align:right}
+button,input,select,textarea{font:inherit;color:inherit;background:var(--paper);border:1px solid var(--line);border-radius:11px;min-height:43px;padding:9px 12px;width:100%;min-width:0}
+input,select,textarea{margin-top:5px;font-weight:400}textarea{resize:vertical;min-height:115px}
+button{cursor:pointer;font-weight:600}button:hover{border-color:var(--accent)}button:disabled{cursor:default;opacity:.72}
+.primary{background:#063d48;color:white}a{color:var(--accent)}:focus-visible{outline:3px solid #18ad94;outline-offset:1px}
+[hidden]{display:none!important}#panel:not(:empty){padding-top:16px;border-top:1px solid var(--line)}
+@media(max-width:480px){section,header{padding:15px}.step{gap:9px}.time{font-size:18px}}
+@media(prefers-color-scheme:dark){:root{--paper:#11282c;--ink:#edf6f6;--muted:#b0c7c9;--line:#405a60;--tint:#1b3a3a;--accent:#8aead2;--warn:#ffce91;--alert:#503b25}.primary{background:var(--accent);color:#063d48}}
+</style>
+</head>
+<body>
+<main>
+<header><b>✈ &nbsp;Triplanner</b><h1 id="title">Your arrival</h1><p id="sub"></p></header>
+<section id="body" aria-live="polite"></section>
+</main>
+<script>
+'use strict';
+const preview=window===parent, $=id=>document.getElementById(id);
+const body=$('body'), panel=document.createElement('div');
+panel.className='stack';panel.id='panel';
+const join=(...parts)=>parts.filter(Boolean).join(' · ');
+const stamp=s=>s?s.slice(0,10)+' '+s.slice(11,16):'';
+const range=xs=>!xs?.length?'':stamp(xs[0])+(xs.length<2||xs[0]===xs[1]?'':' – '+
+  (xs[0].slice(0,10)===xs[1].slice(0,10)?xs[1].slice(11,16):stamp(xs[1])));
+const modes={car:'Car or chauffeur',taxi:'Taxi',public_transport:'Public transport'};
+function add(parent,tag,text='',cls=''){
+  const el=document.createElement(tag);el.textContent=text;el.className=cls;parent.append(el);return el;
+}
+function button(parent,caption,action,primary=false){
+  const b=add(parent,'button',caption,primary?'primary':'');
+  b.type='button';b.onclick=()=>action(b);return b;
+}
+function card(label,window,detail){
+  const c=add(body,'div','','card');
+  add(c,'b',label);add(c,'p',range(window),'time');
+  if(detail)add(c,'p',detail);
+}
+function draft(label,text){
+  panel.replaceChildren();
+  const field=add(panel,'label',label+' message');
+  const message=add(field,'textarea');message.value=text;
+  const note=add(panel,'small','Editable draft. Nothing has been sent.');
+  const actions=add(panel,'div','','actions');
+  button(actions,'Copy message',async()=>{
+    try{await navigator.clipboard.writeText(message.value);note.textContent='Copied. Nothing has been sent.'}
+    catch{message.select();note.textContent='Text selected. Use Copy on your device.'}
+  },true);
+  button(actions,'Back',()=>panel.replaceChildren());
+  message.focus();
+}
+function hotelResult(d){
+  $('title').textContent=d.hotel;
+  $('sub').textContent=join('Hotel arrival',modes[d.transport],d.timezone);
+  card('Estimated arrival at reception',d.hotel_range,d.route_source);
+  const p=d.policy;
+  const c=add(body,'div','',['normal','start_only'].includes(d.status)?'card':'warn');
+  const window=p?.anytime?'Any time':join(p?.checkin_from&&'From '+p.checkin_from,p?.checkin_to&&'Until '+p.checkin_to);
+  add(c,'b',window?'Check-in · '+window:'Check-in hours unverified');
+  if(d.stay_date)add(c,'p','Booked night · '+d.stay_date);
+  add(c,'p',d.advice);
+  if(p?.late_instructions)add(c,'p',p.late_instructions);
+  if(p?.source_url&&/^https:\/\//i.test(p.source_url)){
+    const a=add(c,'a','Policy source · '+p.source);a.href=p.source_url;a.rel='noopener noreferrer';a.target='_blank';
+  }else if(p)add(c,'small','Source · Your booking confirmation');
+  const prompts={early:['Request early check-in','Would early check-in be possible?'],
+    storage:['Ask about luggage storage','Could you store my luggage until my room is ready?'],
+    late:['Arrange late arrival','Could you hold my room and explain how I can collect my key if reception is closed?'],
+    enquiry:['Ask reception','Could you confirm whether I can check in then and how to access the room?']};
+  const actions=add(body,'div','','actions');
+  for(const id of d.actions||[]){
+    const [label,question]=prompts[id];
+    button(actions,label,()=>draft('Hotel','Hello '+d.hotel+', I expect to arrive '+range(d.hotel_range)+' local time.'+
+      (d.stay_date?' My reservation starts on '+d.stay_date+'.':'')+' '+question+' Thank you.'),true);
+  }
+}
+function hotelForm(d){
+  panel.replaceChildren();
+  add(panel,'h2','Check hotel arrival');
+  const name=add(add(panel,'label','Hotel name and location'),'input');
+  name.required=true;name.maxLength=200;name.placeholder='Hotel name, city or address';name.value=d.destination||'';
+  const transport=add(add(panel,'label','Transport'),'select');
+  for(const [key,label] of Object.entries(modes)){
+    if(key!=='public_transport'||['LHR','LGW'].includes(d.airport))transport.add(new Option(label,key));
+  }
+  transport.value=d.transport||'car';
+  add(panel,'small','We’ll look up the hotel’s published policy and compare it with your arrival at reception. No message will be sent.');
+  const actions=add(panel,'div','','actions');
+  button(actions,'Check hotel arrival',b=>{
+    if(!name.reportValidity()||!name.value.trim()){name.focus();return}
+    const data={hotel_name:name.value.trim(),airport:d.airport,transport:transport.value};
+    if(d.destination_range?.length&&d.destination===data.hotel_name&&d.transport===data.transport&&!d.alternative_places?.length){
+      data.arrival_local=d.destination_range[0];data.latest_local=d.destination_range[1];
+      data.route_source=d.transfer?.source||'TfL';
+    }else if(data.transport!=='public_transport'&&d.range_local)data.pickup_range=d.range_local;
+    else Object.assign(data,{landing:d.landing_local,terminal:d.terminal,assistance_min:d.assistance_min,
+      checked_bags:d.checked_bags,egate:d.egate});
+    follow(b,'Check hotel arrival. Automatically look up this exact hotel’s check-in policy from my supplied booking terms, known Booking.com property details or the official hotel website. Verify the onward route, then use check_hotel_arrival. If no policy is verifiable set lookup_complete=true and omit policy. Do not ask for hours, book or send messages. '+JSON.stringify(data));
+  },true);
+  button(actions,'Back',()=>panel.replaceChildren());
+  name.focus();
+}
+function journey(d){
+  const door=d.kind==='door', driver=d.role==='driver';
+  $('title').textContent=door?'Door-to-door':driver?'Your pickup plan':'Airport exit & pickup';
+  $('sub').textContent=join(d.flight_number,d.airport,d.terminal||'Terminal unconfirmed',d.timezone);
+  add(body,'p','Landing · '+stamp(d.landing_local)+' local time');
+  if(door){
+    card('Estimated arrival · '+d.destination,d.destination_range,join(modes[d.transport],d.transfer?.source));
+    if(d.arrive_by)add(body,'p',join('Arrive by '+(d.arrive_by.length===5?d.arrive_by:stamp(d.arrive_by)),d.verdict,
+      Array.isArray(d.slack_min)?d.slack_min[1]+' min spare at the later estimate':''),d.verdict==='Late'||d.verdict==='Tight'?'warn':'card');
+    if(d.destination_matched)add(body,'p','Route matched to '+d.destination_matched+'. Check this is your destination.','warn');
+  }
+  if(d.exit_range)card('Through customs · Arrivals hall',d.exit_range);
+  if(d.range_local)card('Ready at pickup point',d.range_local,'Driver ready by '+stamp(d.be_there));
+  const steps=[...(d.steps||d.airside||[]),...(d.options?.[0]?.legs||[])];
+  const border=steps.find(s=>/border queue|passport control/i.test(s.step));
+  if(border)add(body,'p',join(border.step,border.minutes+' min',border.source),border.minutes>=60?'warn':'note');
+  const timeline=add(body,'details');
+  add(timeline,'summary','Arrival timeline');
+  for(const s of steps){
+    const row=add(timeline,'div','','step');
+    add(row,'time',join(s.date,s.time));add(row,'span',s.step);add(row,'small',s.minutes+' min');
+  }
+  if(d.transfer)add(timeline,'p',join(modes[d.transport],d.transfer.minutes+(d.transfer.upper_minutes?'–'+d.transfer.upper_minutes:'')+' min',d.transfer.source));
+  for(const opt of d.options||[])add(timeline,'p',join('Route '+opt.option,opt.arrive_date,opt.arrive,opt.get_off_at,opt.fare));
+  if(d.avoided_lines?.length)add(body,'p','Avoided lines · '+d.avoided_lines.join(', '),'warn');
+  add(body,'small',join(d.passport_assumption,d.note,'Planning estimate. Allow for delays.'));
+  const actions=add(body,'div','','actions');
+  if(d.range_local)button(actions,driver?'Draft passenger message':'Draft chauffeur message',()=>{
+    const flight=join(d.flight_number,d.airport,d.terminal);
+    draft(driver?'Passenger':'Chauffeur',driver?'Hello, I’m planning to meet you for '+flight+' from '+stamp(d.be_there)+
+      ' local time. Please confirm the meeting point and let me know when you clear customs.':
+      'Hello, I’m arriving on '+flight+'. I expect to reach the pickup point '+range(d.range_local)+
+      ' local time. Could you be ready by '+stamp(d.be_there)+' and confirm the meeting point? I’ll update you if delayed.');
+  },true);
+  button(actions,'Check hotel arrival',()=>hotelForm(d),!d.range_local);
+  button(actions,'What if I land 30 min late?',b=>follow(b,'Recalculate this Triplanner '+d.kind+' scenario for a 30-minute landing delay from '+d.landing_local+
+    ' at '+d.airport+' '+(d.flight_number||'')+'. Reuse the same inputs and update the route if needed. No new status lookup.'));
+}
+function render(d){
+  body.replaceChildren();panel.replaceChildren();
+  if(d.reason){$('title').textContent='Check your journey';add(body,'p',d.reason,'warn');return}
+  if(d.kind==='lookup'){$('title').textContent='Checking hotel policy';add(body,'p',d.hotel_lookup.property_name);return}
+  if(d.kind==='hotel')hotelResult(d);else journey(d);
+  body.append(panel);
+  if(d.attribution)add(body,'small',d.attribution);
+}
+// INLINE_HOST
+</script>
+</body>
+</html>
