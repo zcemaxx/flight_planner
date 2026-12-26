@@ -41,14 +41,28 @@ LATE_MARGIN_MIN = 15
 MAX_FLIGHTS_TESTED = 20
 MAX_SHOPPING_OFFERS = 42  # Bound the number of external ground-journey lookups.
 MAX_LOCAL_OFFERS = 250
-FORM_URI = "ui://triplanner/traveller-v6.html"
-RESULTS_URI = "ui://triplanner/results-v5.html"
-ARRIVAL_URI = "ui://triplanner/arrival-v1.html"
+WIDGET_VERSIONS = {"traveller": 6, "results": 5, "arrival": 1}
+
+
+def widget_uri(name, version):
+    return f"ui://triplanner/{name}-v{version}.html"
+
+
+# Hosts can retain an old tool descriptor across deployments. Resolve its
+# exact template URI to the current UI, while listing only the current versions.
+WIDGET_ALIASES = {widget_uri(name, old): widget_uri(name, current)
+                  for name, current in WIDGET_VERSIONS.items() for old in range(1, current)}
+FORM_URI = widget_uri("traveller", WIDGET_VERSIONS["traveller"])
+RESULTS_URI = widget_uri("results", WIDGET_VERSIONS["results"])
+ARRIVAL_URI = widget_uri("arrival", WIDGET_VERSIONS["arrival"])
 Ranking = Literal["arrival_day", "cost", "duration", "connections", "deadline", "queue"]
 LABELS = {"live": "TfL journey and status, FR24 confirmed status or dated flight connector",
           "model": "border queue, scenario slack and pickup range", "estimate": "airport movement and bags",
           "historic": "observed flights only", "input": "traveller or ticket"}
-INSTRUCTIONS = """Call show_traveller_form ONCE at intake. Prefill only explicit facts and stop.
+INSTRUCTIONS = """Call show_traveller_form ONCE at intake. Prefill only explicit facts and wait for a reply.
+The form tool returns data, not a display receipt. Never claim a widget opened or a flight search ran
+from this call. Offer a brief text alternative if the form is missing. On a display failure continue
+in chat using known details. Ask for the next missing essential only. Never retry the form in a loop.
 Never repeat a confirmed Triplanner search/arrival, add another form or ask the traveller to type OK.
 Only ask for missing essentials in plain text if the widget is unavailable or a lookup cannot resolve them.
 Use origin and destination_city for cities. Only door_to_door needs a destination address.
@@ -100,6 +114,14 @@ with plan_trip or predict_pickup. Never claim a schedule is a live observation."
 
 
 class TriplannerServer(MCPServer):
+    async def read_resource(self, uri, context=None):
+        # The SDK replies with the original request URI and the resolved resource's
+        # content, MIME type and CSP. Unknown names still use normal MCP errors.
+        current = WIDGET_ALIASES.get(str(uri))
+        if current:
+            logger.info("Serving previous widget URI %s from %s", uri, current)
+        return await super().read_resource(current or uri, context)
+
     async def call_tool(self, name, arguments, context=None):
         try:
             response = await super().call_tool(name, arguments, context)
@@ -437,7 +459,9 @@ def show_traveller_form(origin: str = "", destination: str = "", arrive_by: str 
                 supported_airports=sorted(LONDON_ARRIVALS) if london(city) else ([hub] if hub else []),
                 searchable_airports=sorted(SUPPORTED_ARRIVALS),
                 public_transport=international.TRANSPORT if hub else None,
-                instructions="Stop and wait for this widget. No other questionnaire or confirmation.")
+                instructions="Form data prepared. Display is unconfirmed. Never say it opened or flights were "
+                "searched. Wait for the form or a text reply. If the form is missing, accept details in "
+                "chat and ask only for the next missing essential. Do not repeat the form or ask for OK.")
 
 
 @_tool
@@ -1032,7 +1056,9 @@ def compare_itineraries(itineraries: list[Schedule], destination: str = "", arri
                 instructions="Recommend only the returned recommended_offer. If absent, "
                 "do not recommend a flight. Include the midnight reminder. Show a line for each "
                 "hub outside the top five with its best option, reason excluded, or search gap. "
-                "Never imply availability on another date. Flag arrivals the day before.",
+                "Never imply availability on another date. Flag arrivals the day before. "
+                "If the results widget fails, show a Markdown table of up to five eligible flights "
+                "with dates, fares, connections and border alerts from these results. Do not rerun the search.",
                 coverage=coverage,
                 buffer_min=buffer_min, late_margin_min=late_margin_min, labels=LABELS,
                 passport_assumption=_assumption(passport, egate) if queue is not None and not hub_code else None,

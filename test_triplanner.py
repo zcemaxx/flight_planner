@@ -586,6 +586,36 @@ class Transport(unittest.TestCase):
         self.assertEqual(result["policy"]["checkin_to"], "23:00")
         self.assertEqual(self.call("check_hotel_arrival", dict(request, lookup_complete=True))["status"], "unknown")
 
+    def test_cached_widget_addresses_still_render(self):
+        def request(method, **params):
+            response = self.client.post("/mcp", headers={"Accept": "application/json, text/event-stream"},
+                json=dict(jsonrpc="2.0", id=9, method=method, params=params))
+            self.assertEqual(response.status_code, 200)
+            return response.json()
+
+        listed = request("resources/list")["result"]["resources"]
+        self.assertEqual({r["uri"] for r in listed}, {c.FORM_URI, c.RESULTS_URI, c.ARRIVAL_URI})
+        for kind, versions, current in (("traveller", range(1, 6), c.FORM_URI),
+                                        ("results", range(1, 5), c.RESULTS_URI)):
+            canonical, = request("resources/read", uri=current)["result"]["contents"]
+            for version in versions:
+                old = f"ui://triplanner/{kind}-v{version}.html"
+                with self.subTest(uri=old):
+                    resource, = request("resources/read", uri=old)["result"]["contents"]
+                    self.assertEqual(resource, dict(canonical, uri=old))
+        for invalid in ("ui://triplanner/traveller-v999.html", "ui://other/results-v4.html",
+                        "ui://triplanner/unknown-v1.html", "ui://triplanner/traveller-v5.html?extra=1"):
+            with self.subTest(invalid=invalid):
+                self.assertEqual(request("resources/read", uri=invalid)["error"]["code"], -32602)
+
+    def test_missing_form_does_not_claim_success(self):
+        result = self.call("show_traveller_form", dict(origin="Shanghai", destination_city="London",
+                                                       mode="flights_only"))
+        self.assertEqual(result["destination_city"], "London")
+        self.assertFalse(result["departure_date"] or result["arrival_date"])
+        self.assertIn("Display is unconfirmed", result["instructions"])
+        self.assertIn("text reply", result["instructions"])
+
     def test_schema_and_connector_payload(self):
         response = self.client.post("/mcp", headers={"Accept": "application/json, text/event-stream"},
             json=dict(jsonrpc="2.0", id=3, method="tools/list"))
