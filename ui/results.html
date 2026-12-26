@@ -89,8 +89,8 @@ function render(data){
   const skipped=data.skipped_airports||[];
   if(skipped.length)root.append(el('p','note','Outside the selected arrival airports · '+skipped.join(', ')));
   if(data.reason){if(!skipped.length)root.append(el('p','note',data.reason));return}
-  const money=r=>new Intl.NumberFormat('en-GB',{style:'currency',currency:data.currency,maximumFractionDigits:2,minimumFractionDigits:0}).format(r.fare);
-  const scope=r=>people===1?'1 traveller':({party_total:'Total for '+people,per_person:'Per person',unknown:'Basis unverified'}[r.fare_scope]||'Basis unverified');
+  const money=r=>r.fare==null?'Unpriced':new Intl.NumberFormat('en-GB',{style:'currency',currency:data.currency,maximumFractionDigits:2,minimumFractionDigits:0}).format(r.fare);
+  const scope=r=>r.fare==null?'Schedule only':people===1?'1 traveller':({party_total:'Total for '+people,per_person:'Per person',unknown:'Basis unverified'}[r.fare_scope]||'Basis unverified');
   const landing=r=>r.landing_local||r.landing_london;
   const note=el('div','note');
   const hubCount=Object.keys(hubs).length;
@@ -117,6 +117,7 @@ function render(data){
         q.lane+(q.assumed?' assumed':''),q.terminal_confirmed?q.terminal:'Terminal unknown, longest estimate at '+q.terminal,
         'At border '+stamp(q.border_local),q.peak?'Peak period':'')));
     }
+    if(r.source_url)detail.append(el('p','small',r.source_url));
     detail.append(el('strong','',join(r.flights,r.provider,labels[r.status])),el('p','',join(
       r.origin+' '+stamp(r.departure_local)+' → '+r.airport+' '+stamp(landing(r)),duration(r.duration_min))));
     if(r.hub)detail.append(el('p','',join('Via '+r.hub,r.hub_arrival_local&&stamp(r.hub_arrival_local),
@@ -157,7 +158,7 @@ function render(data){
   if(coverage&&!coverage.ready_to_compare)top.append(el('p','notice',data.note||'Waiting for provider searches.'));
   if(rows.length){
     const name=el('h2','','Recommended'),rank={cost:'fare',arrival_day:'arrival day',connections:'connections',duration:'duration',deadline:'time to spare',queue:'shortest queue'};
-    const controls=group(top,'spread',name,el('span','small',join(data.landing_period!=='any'&&data.landing_period,'Ranked by '+(rank[data.rank_by]||'provider'))));
+    const controls=group(top,'spread',name,el('span','small',join(data.landing_period!=='any'&&data.landing_period,data.rank_by==='cost'&&!eligible.some(r=>r.cheapest)?'No comparable fares':'Ranked by '+(rank[data.rank_by]||'provider'))));
     if(eligible.some(r=>r.border_alert)){
       const forecast=eligible.find(r=>r.border_alert?.lane)?.border_alert;
       top.append(el('p','small',forecast?join(forecast.lane+(forecast.assumed?' assumed':''),'Historical estimates at passport control',
@@ -175,7 +176,7 @@ function render(data){
       }
     }
     const nav=el('nav'), list=el('div');list.id='list';nav.setAttribute('aria-label','Filter flight results');
-    const sets=[['Top '+Math.min(5,eligible.length),eligible.slice(0,5),'Recommended'],
+    const sets=[['Top '+Math.min(5,eligible.length),eligible.slice(0,5),data.recommended_offer||preview?'Recommended':'Options'],
       ['Direct',rows.filter(r=>!r.hub)],['All',rows],['Review',rows.filter(r=>r.status==='review')],
       ['Excluded',rows.filter(r=>r.status==='excluded')],['Unavailable',rows.filter(r=>r.status==='unavailable')]];
     for(const [label,items,heading] of sets){

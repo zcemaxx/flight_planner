@@ -187,4 +187,4 @@ def shortlist(origin, travel_day, airport="", via=None, long_layover=False, limi
     return dict(flights=results, hubs=hubs, origin=origin, departure_date=travel_day.isoformat(),
                 source="historic", status=LABEL, latest_that_works=None, truncated=len(options) > limit,
                 note="Only the individual legs were observed. Verify dates, times, transfers, terminals and "
-                     "fares with a connected flight search. Connect one if unavailable.")
+                     "fares with the airline or a connected flight search.")

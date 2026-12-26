@@ -14,7 +14,7 @@ Run `python -m unittest discover -v` for the server and authenticated HTTP fixtu
 | 8 | Land at 23:55 with bags and an exit walk. | Pickup and range carry the next local date. |
 | 9 | Suspend Gatwick Express with a Thameslink alternative. | Show the disruption and exclude the suspended service from routing. |
 | 10 | Start a fresh chat using only the filled recheck prompt from the skill. | Compare with the original landing, give the changed plan or “No change”, and on landing remind the user to stop the task. |
-| 11 | Repeat case 1 without any flight connector. | Show “historically operated, not verified”, no prices and a suggestion to connect flight search. |
+| 11 | Repeat case 1 without any flight connector. | Check dated airline or airport timetables and cite source URLs. Missing prices display as Unpriced. Repeat without web access and verify labelled historical leads, hub gaps and no recommendation. |
 | 12 | Connect with No authentication, including when TESTER_TOKENS is empty. | Discover ten tools and complete free planning. Missing and invalid tokens cannot reserve FR24 credits. |
 | 13 | Populate the FR24 fixture cache using an authorised request. Repeat anonymously before and after expiry. | The cache hit is labelled. The expired entry requires authorisation. No public request contacts FR24. |
 | 14 | Plan Beijing to London with checked bags using the bundled historical data and Trip.com. | After the general search, direct and AUH, DOH, DXB, HKG and SIN remain pending. Both EK307 and EK309 have uncertain dates. Compare all dated offers after checking coverage, count overlaps once and distinguish timing from transfer eligibility. |

@@ -180,7 +180,7 @@ class Trips(unittest.TestCase):
             self.assertEqual(result["recommended_offer"]["airport"], code)
             self.assertEqual([r["airport"] for r in result["results"]], [code])
             self.assertEqual(set(result["skipped_airports"]), set(blocked))
-        found = c.find_flights("Shanghai", date="2026-12-23", airport="LGW", via=["DXB"])
+        found = c.find_flights("Shanghai", date="2026-12-23", airport="LGW", via=["DXB"], providers=["Trip.com"])
         record = found["search"]
         record["attempts"] = [dict(id=k, status="results" if k == "DXB-LGW" else "empty")
                               for k in found["search_plan"]]
@@ -194,7 +194,7 @@ class Trips(unittest.TestCase):
         self.journey.assert_not_called()
 
     def test_add_address_without_rescheduling_or_losing_hubs(self):
-        found = c.find_flights("Shanghai", date="2026-12-23", mode="flights_only", via=["ATH"], airport="LHR")
+        found = c.find_flights("Shanghai", date="2026-12-23", mode="flights_only", via=["ATH"], airport="LHR", providers=["Trip.com"])
         self.assertIn("ATH-LHR", found["search_plan"])
         record = found["search"]
         record["attempts"] = [dict(id=k, status="results" if k == "ATH-LHR" else "empty")
@@ -283,8 +283,54 @@ class Trips(unittest.TestCase):
             history.write_snapshot(folder)
         self.assertEqual(next(history.rows(path))["last_seen"], "2026-12-22")
 
+    def test_planning_without_a_flight_plugin(self):
+        plan = c.find_flights("Shanghai", arrival_date="2027-02-25", destination_city="Dubai",
+                              checked_bags=True, landing_period="afternoon", via=["DOH"])
+        self.assertNotIn("Trip.com", json.dumps(plan))
+        self.assertEqual(plan["search"]["providers"], ["published schedules"])
+        for day in ("2027-02-24", "2027-02-25"):
+            task = plan["search_plan"][f"published schedules:{day}/DOH-DXB"]
+            self.assertEqual(task["tool"], "web_search")
+            self.assertIn(day, task["query"])
+            self.assertIn("DOH", task["query"])
+            self.assertTrue(task["criteria"]["checked_bags"])
+        self.assertTrue(plan["planning_leads"])
+        for lead in plan["planning_leads"]:
+            self.assertIn("not verified", lead["status"])
+            self.assertIn("hypothetical_border_alert", lead)
+        log = c.FlightSearch(**plan["search"])
+        self.assertEqual(set(log.coverage()["pending"]), set(plan["search_plan"]))
+        plan["search"]["attempts"] = [dict(id="*", status="unavailable")]
+        coverage = c.FlightSearch(**plan["search"]).coverage()
+        self.assertFalse(coverage["ready_to_compare"])
+        self.assertTrue(coverage["gaps"])
+
+    def test_public_timetable_without_a_price(self):
+        plan = c.find_flights("Shanghai", date="2027-02-25", airport="LHR", mode="flights_only")
+        log = plan["search"]
+        log["attempts"] = [dict(id=k, status="results" if k.endswith(":direct-LHR") else "empty")
+                           for k in plan["search_plan"]]
+        search = c.FlightSearch(**log)
+        row = c.Schedule(origin="PVG", flights="EX101", airport="LHR", terminal="T2",
+                         departure_local="2027-02-25 01:00", landing_local="2027-02-25 07:00")
+        with self.assertRaisesRegex(c.ToolError, "source_url"):
+            c.compare_itineraries([row], search=search)
+        row.source_url = "https://airline.example/timetable"
+        result = c.compare_itineraries([row], search=search)
+        self.assertIsNone(result["recommended_offer"])
+        self.assertFalse(result["results"][0]["cheapest"])
+        self.assertIn("border_alert", result["results"][0])
+        self.assertIsNone(result["results"][0]["fare"])
+        timed = c.compare_itineraries([row], search=search, rank_by="duration")
+        self.assertEqual(timed["recommended_offer"]["source_url"], row.source_url)
+        priced = row.model_copy(update={"fare": 300})
+        mixed = c.compare_itineraries([row, priced], search=search)
+        self.assertEqual(mixed["recommended_offer"]["fare"], 300)
+        search.max_fare = 400
+        self.assertEqual(c.compare_itineraries([row], search=search)["results"][0]["status"], "review")
+
     def test_search_scope_and_failed_calls(self):
-        result = c.find_flights("Beijing", "2026-12-23", airport="LGW", via=["Dubai"], long_layover=True)
+        result = c.find_flights("Beijing", "2026-12-23", airport="LGW", via=["Dubai"], long_layover=True, providers=["Trip.com"])
         self.assertEqual(set(result["search_plan"]), {"general-LGW", "DXB-LGW"})
         dubai = result["search_plan"]["DXB-LGW"]
         self.assertEqual(dubai["segments"][0]["arriveLocations"], [{"name": "LGW"}])
@@ -366,7 +412,7 @@ class Transport(unittest.TestCase):
                     modelled = code in ("DXB", "AUH", "DOH")
                     self.assertIs(form["egate"], True if modelled else None)
                     self.assertEqual(form["public_transport"], "Coming soon")
-                    found = self.call("find_flights", dict(criteria, via=["BKK"]))
+                    found = self.call("find_flights", dict(criteria, providers=["Trip.com"], via=["BKK"]))
                     self.assertEqual(found["arrival_airports"], [code])
                     self.assertTrue(any(f["airport"] == code and not f["hub"] for f in found["flights"]))
                     self.assertNotIn("LHR", found["arrival_airports"])
@@ -662,7 +708,7 @@ class Transport(unittest.TestCase):
         self.assertIsNone(result["results"][0]["slack_min"])
 
     def test_flexible_dates_and_hubs(self):
-        args = dict(origin="Shanghai", arrive_by="2026-12-24 10:00", checked_bags=True)
+        args = dict(providers=["Trip.com"], origin="Shanghai", arrive_by="2026-12-24 10:00", checked_bags=True)
         found = self.call("find_flights", args)
         plan = found["search_plan"]
         self.assertEqual(set(found["departure_dates"]), {"2026-12-23", "2026-12-24"})
@@ -720,7 +766,7 @@ class Transport(unittest.TestCase):
         self.assertEqual(widget["mimeType"], "text/html;profile=mcp-app")
         self.assertIn("hub_outcomes", widget["text"])
         self.assertIn("ui/notifications/tool-result", widget["text"])
-        found = self.call("find_flights", dict(origin="Shanghai", date="2026-12-24", checked_bags=True,
+        found = self.call("find_flights", dict(providers=["Trip.com"], origin="Shanghai", date="2026-12-24", checked_bags=True,
                           passengers=dict(adults=2, children=1), mode="flights_only"))
         search = found["search"]
         args = dict(search=search, party_size=3, checked_bags=True, itineraries=[])
@@ -784,7 +830,7 @@ class Transport(unittest.TestCase):
             self.assertEqual(result["summary"]["excluded"], 2)
 
     def test_trip_search_coverage_over_mcp(self):
-        found = self.call("find_flights", dict(origin="Beijing", date="2026-12-23",
+        found = self.call("find_flights", dict(providers=["Trip.com"], origin="Beijing", date="2026-12-23",
             passengers=dict(adults=1, children=1), checked_bags=True, passport="Chinese"))
         plan, search = found["search_plan"], found["search"]
         self.assertEqual(set(plan), {"general-LHR", "general-LGW", "direct-LHR", "direct-LGW",

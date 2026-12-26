@@ -32,7 +32,7 @@ def main():
     flexible = rpc("tools/call", dict(name="find_flights", arguments=criteria))["structuredContent"]
     for day in ("2026-12-23", "2026-12-24"):
         for route in ("direct-LGW", "DXB-LHR", "AUH-LHR", "DOH-LHR"):
-            assert day + "/" + route in flexible["search_plan"]
+            assert "published schedules:" + day + "/" + route in flexible["search_plan"]
     print("Traveller form and two-day search plan OK")
     for name, arguments in [
         ("check_passport", {"airport": "LHR"}),
