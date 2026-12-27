@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Triplanner — Flight comparison, airport exits and pickups</title>
+<meta name="description" content="Plan beyond landing with Triplanner. Compare flights, allow for passport control and bags, and estimate when you’ll reach your hotel or meet your driver.">
+<meta name="theme-color" content="#063d48">
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="style.css">
+<script defer src="demo.js"></script>
+</head>
+<body>
+<header class="wrap"><a class="brand" href="./"><img src="icon.svg" width="40" height="40" alt="">Triplanner</a>
+<nav><a href="#example">Try an example</a><a href="#coverage">Coverage</a><a href="#faq">FAQ</a></nav></header>
+<main>
+<section class="hero wrap">
+<div class="copy"><div class="label"><i></i> ChatGPT travel tool · Private beta</div>
+<h1>What time will<br>you <em>really</em> arrive?</h1>
+<p>Compare flights with time for passport control, baggage and the journey into town. See which arrival works for your plans.</p>
+<a class="cta" href="#example">Explore a sample trip <span aria-hidden="true">↓</span></a></div>
+<figure><img src="london.svg" alt="A plane flying over the London Eye, Westminster and the Thames at sunrise" width="600" height="462">
+<figcaption><div><b>07:10</b><small>Touchdown</small></div><div class="line"><span>+ 1 h 55 min</span></div><div><b>09:05</b><small>At the hotel</small></div></figcaption>
+</figure>
+</section>
+<section class="demo" id="example">
+<div class="wrap"><div class="label">A sample journey &nbsp; / &nbsp; London</div>
+<h2>From the runway to your day.</h2>
+<p class="intro">Try three ways to plan a trip. All times are local. These examples use fictional flights, fares and estimates.</p>
+<div class="tabs" role="group" aria-label="Choose a planning example">
+<button aria-pressed="true">Plan a trip</button><button aria-pressed="false">Door to door</button><button aria-pressed="false">Exit &amp; pickup</button>
+</div>
+<div class="board" aria-live="polite">
+<article><h3>Which flight suits you?</h3><p>Compare a morning nonstop with a cheaper connection. A queue alert flags a potential wait at passport control.</p>
+<label for="sort">Show first</label> <select id="sort"><option>Earlier landing</option><option>Lower fare</option></select></article>
+<div class="results" id="fares">
+<div class="offer"><div><strong>07:10 · Heathrow</strong><small>Beijing to London · Nonstop</small></div><b>£545</b><span>Estimated queue · 20–35 min</span></div>
+<div class="offer"><div><strong>11:40 · Heathrow</strong><small>Beijing to London · Via Doha</small></div><b>£465</b><span class="warn">Long queue possible · 60–75 min</span></div>
+</div></div>
+<noscript>Enable JavaScript to switch examples and sort flights.</noscript>
+</div>
+</section>
+<section id="coverage" class="wrap lower"><div class="label">Airport coverage</div><h2>Where you can plan.</h2>
+<div class="places"><article><h3>London</h3><p>Heathrow (LHR) and Gatwick (LGW)</p><small>Compare flights, estimate airport exits and plan public transport to a London address.</small></article>
+<article><h3>Middle East</h3><p>Dubai (DXB), Abu Dhabi (AUH) and Doha (DOH)</p><small>Compare arrivals and estimate when to meet a driver at the airport.</small></article>
+<article><h3>Asia</h3><p>Hong Kong (HKG) and Singapore (SIN)</p><small>Explore flight options and plan pickups. Queue forecasts depend on available airport data.</small></article></div>
+</section>
+<section class="wrap lower faq" id="faq"><h2>Before you travel</h2><div>
+<details open><summary>How do I use Triplanner?</summary><p>Triplanner is in private testing on ChatGPT. Anyone can try the examples above. Testers with access can open Triplanner in ChatGPT and ask “Can I get from Beijing to my London hotel by 10 am on Thursday?”</p></details>
+<details><summary>Are fares and arrival times guaranteed?</summary><p>Flight coverage depends on available travel providers and published schedules. Historical routes are leads to check. Border waits and arrival times are estimates. Confirm dates, prices, baggage and connections with the airline or booking provider.</p></details>
+<details><summary>Can I book a flight here?</summary><p>Triplanner helps you compare journeys. You complete bookings with the provider. We plan to introduce clearly labelled affiliate links, subject to approval. This demo contains no paid referrals.</p></details>
+<details><summary>What information does this demo collect?</summary><p>The examples run in your browser. They ask for no passenger details and send no flight searches. This page uses no analytics or advertising cookies. GitHub Pages hosts the site and may log requests under its <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">privacy statement</a>.</p></details>
+</div></section>
+</main>
+<footer><div class="wrap"><a href="./" class="brand"><img src="icon.svg" alt="" width="32" height="32">Triplanner</a><a href="https://github.com/zcemaxx/flight_planner">View project on GitHub ↗</a></div></footer>
+</body></html>
+
