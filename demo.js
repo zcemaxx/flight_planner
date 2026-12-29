@@ -30,3 +30,25 @@ function show(i) {
 }
 buttons.forEach((btn,i)=>btn.onclick=()=>show(i))
 show(0)
+
+// Enable only after the aggregate endpoint and privacy notice have been reviewed.
+const enableCounts = false
+if (enableCounts && location.origin === 'https://zcemaxx.github.io') {
+  const consent = document.querySelector('#countVisit')
+  let counted = false
+  consent.checked = false
+  document.querySelector('#counts').hidden = false
+  function count(event) {
+    if (!consent.checked) return
+    fetch('https://flight-planner-pf5y.onrender.com/site/count/' + event, {
+      method: 'POST', credentials: 'omit', referrerPolicy: 'no-referrer', redirect: 'error'
+    }).catch(() => {}) // Metrics never block the sample trip.
+  }
+  consent.onchange = () => {
+    if (consent.checked && !counted) {
+      counted = true
+      count('visit')
+    }
+  }
+  buttons.forEach((btn,i) => btn.addEventListener('click', () => count(['flights','door','pickup'][i])))
+}

@@ -81,3 +81,18 @@ figcaption small,.line{font-size:12px}
 footer .wrap{flex-wrap:wrap;gap:16px}
 }
 
+
+footer .wrap,.links{display:flex;gap:20px;flex-wrap:wrap;align-items:center}
+.links{font-size:15px}
+.info{max-width:720px;padding:65px 0}
+.info h1{font-size:clamp(39px,6vw,63px);margin:20px 0}
+.info h2{font:600 22px/1.3 'Segoe UI',sans-serif;letter-spacing:0;margin:32px 0 8px}
+.info p,.steps p{margin:6px 0;line-height:1.65}
+.tour .intro{color:var(--ink)}
+.tour video{display:block;width:100%;height:auto;border-radius:18px;background:var(--ink);margin:32px 0}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(235px,100%),1fr));gap:28px;list-style:none;padding:0;counter-reset:tour}
+.steps li{counter-increment:tour}
+.steps li::before{content:counter(tour,decimal-leading-zero);font:600 14px monospace;color:var(--green);margin-right:10px}
+.steps a{font-weight:600}
+.steps p,#counts{font-size:15px}
+#counts{padding:16px 0}

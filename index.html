@@ -11,7 +11,7 @@
 <script defer src="demo.js"></script>
 </head>
 <body>
-<header class="wrap"><a class="brand" href="./"><img src="icon.svg" width="40" height="40" alt="">Triplanner</a>
+<header class="wrap"><a class="brand" href="index.html"><img src="icon.svg" width="40" height="40" alt="">Triplanner</a>
 <nav><a href="#example">Try an example</a><a href="#coverage">Coverage</a><a href="#faq">FAQ</a></nav></header>
 <main>
 <section class="hero wrap">
@@ -40,6 +40,18 @@
 <noscript>Enable JavaScript to switch examples and sort flights.</noscript>
 </div>
 </section>
+<section class="wrap lower tour" aria-labelledby="tour">
+<div class="label">Inside Triplanner &nbsp; / &nbsp; 24 seconds</div>
+<h2 id="tour">Can a later flight get you there earlier?</h2>
+<p class="intro">Watch one traveller compare two Heathrow arrivals. This silent tour uses the Triplanner widgets with fictional fares and journeys.</p>
+<video controls playsinline preload="none" poster="compare.png" aria-label="Triplanner walkthrough with text summary below" width="1280" height="800">
+<source src="tour.mp4" type="video/mp4"><a href="tour.mp4">Download the tour</a></video>
+<ol class="steps">
+<li><a href="form.png">Choose a date</a><p>One traveller wants to land in London on 25 March. A 01:15 departure from Beijing means heading to the airport the night before.</p></li>
+<li><a href="compare.png">Check the queue</a><p>The 07:10 flight costs &pound;480 and has an estimated 85-minute wait. The 08:00 flight costs &pound;515 with a 52-minute wait.</p></li>
+<li><a href="door.png">Compare hotel times</a><p>With a quicker onward trip, the second flight gets there at 10:05, half an hour earlier. That leaves 55 minutes before an 11:00 meeting.</p></li>
+<li><a href="pickup.png">Plan a pickup</a><p>Choosing the first flight instead? With checked bags and a walk to the car, the estimated pickup window is 09:15 to 09:45.</p></li>
+</ol></section>
 <section id="coverage" class="wrap lower"><div class="label">Airport coverage</div><h2>Where you can plan.</h2>
 <div class="places"><article><h3>London</h3><p>Heathrow (LHR) and Gatwick (LGW)</p><small>Compare flights, estimate airport exits and plan public transport to a London address.</small></article>
 <article><h3>Middle East</h3><p>Dubai (DXB), Abu Dhabi (AUH) and Doha (DOH)</p><small>Compare arrivals and estimate when to meet a driver at the airport.</small></article>
@@ -49,9 +61,10 @@
 <details open><summary>How do I use Triplanner?</summary><p>Triplanner is in private testing on ChatGPT. Anyone can try the examples above. Testers with access can open Triplanner in ChatGPT and ask “Can I get from Beijing to my London hotel by 10 am on Thursday?”</p></details>
 <details><summary>Are fares and arrival times guaranteed?</summary><p>Flight coverage depends on available travel providers and published schedules. Historical routes are leads to check. Border waits and arrival times are estimates. Confirm dates, prices, baggage and connections with the airline or booking provider.</p></details>
 <details><summary>Can I book a flight here?</summary><p>Triplanner helps you compare journeys. You complete bookings with the provider. We plan to introduce clearly labelled affiliate links, subject to approval. This demo contains no paid referrals.</p></details>
-<details><summary>What information does this demo collect?</summary><p>The examples run in your browser. They ask for no passenger details and send no flight searches. This page uses no analytics or advertising cookies. GitHub Pages hosts the site and may log requests under its <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">privacy statement</a>.</p></details>
+<details><summary>What information does this demo collect?</summary><p>The examples run in your browser. They ask for no passenger details and send no flight searches. This page uses no analytics or advertising cookies. <a href="privacy.html">Read about optional usage counts</a>. GitHub Pages hosts the site and may log requests under its <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">privacy statement</a>.</p></details>
 </div></section>
+<div id="counts" class="wrap" hidden><label><input type="checkbox" id="countVisit"> Share this page visit and subsequent example tab clicks with Triplanner for daily totals. Optional. <a href="privacy.html">How counting works</a></label></div>
 </main>
-<footer><div class="wrap"><a href="./" class="brand"><img src="icon.svg" alt="" width="32" height="32">Triplanner</a><a href="https://github.com/zcemaxx/flight_planner">View project on GitHub ↗</a></div></footer>
+<footer><div class="wrap"><a href="index.html" class="brand"><img src="icon.svg" alt="" width="32" height="32">Triplanner</a><div class="links"><a href="privacy.html">Privacy</a><a href="terms.html">Terms</a><a href="disclosure.html">Affiliate disclosure</a><a href="contact.html">Contact</a></div><a href="https://github.com/zcemaxx/flight_planner">View project on GitHub ↗</a></div></footer>
 </body></html>
 
