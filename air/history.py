@@ -114,6 +114,61 @@ def database():
     return merged(ROOT)
 
 
+@lru_cache(maxsize=1)
+def patterns():
+    """Keep the weekly sample separate from the cumulative last-seen archive."""
+    codes = {a["icao"]: code for code, a in tt.airports().items() if a["icao"]}
+    arrivals = {(r["callsign"], r["airport"]): r for r in rows(ROOT / "flight_days.csv")}
+    arrivals.update({(r["callsign"], codes.get(r["hub_icao"])): r
+                     for r in rows(ROOT / "hub_arrivals.csv")})
+    departures = {(r["callsign"], r["hub_icao"], r["destination_icao"]): r
+                  for r in rows(ROOT / "hub_departures.csv")}
+    sample = json.loads((ROOT / "hourly_profile_meta.json").read_text())["days"]
+    out = {}
+    for route in rows(ROOT / "long_haul_flights.csv"):
+        origin, dest = route["origin_icao"], route["destination_icao"]
+        key = tt.key(route["flight_number"]), codes.get(origin), codes.get(dest)
+        a = arrivals.get((route["callsign"], key[2]))
+        if not a or a.get("origin_icao", origin) != origin:
+            continue
+        info = dict(sample_utc=sample, arrival_weekdays=a["days_seen"].split(),
+                    observed_landings=int(a["landings"]))
+        d = departures.get((route["callsign"], origin, dest))
+        if d and tt.key(d["flight_number"]) == key[0]:
+            info.update(typical_departure_local=d["typical_departure_local"],
+                        departure_weekdays=d["days_seen"].split())
+        out[key] = info
+    return out
+
+
+def transfer_pattern(legs, long_layover):
+    """Check typical hub-local clocks only. This cannot verify a through ticket."""
+    if len(legs) != 2:
+        return None
+    first, last = legs
+    start = first.get("typical_arrival_local")
+    stop = last.get("typical_departure_local")
+    if not start or not stop:
+        return None
+    if not first.get("arrival_weekdays") or not last.get("departure_weekdays"):
+        return None
+    try:
+        a, b = [datetime.strptime(t, "%H:%M") for t in (start, stop)]
+    except ValueError:
+        return None
+    weekdays = "Mon Tue Wed Thu Fri Sat Sun".split()
+    options = []
+    for offset in (0, 1):
+        gap = int((b + timedelta(days=offset) - a).total_seconds() / 60)
+        if gap <= 0 or not tt.connection(gap, long_layover)["matches_window"]:
+            continue
+        overlap = [day for i, day in enumerate(weekdays) if day in first.get("arrival_weekdays", [])
+                   and weekdays[(i + offset) % 7] in last.get("departure_weekdays", [])]
+        if overlap:
+            options.append(dict(typical_gap_min=gap, hub_arrival_weekdays=overlap))
+    return options or []
+
+
 def interleave(groups):
     return [item for row in zip_longest(*groups) for item in row if item]
 
@@ -145,7 +200,9 @@ def shortlist(origin, travel_day, airport="", via=None, long_layover=False, limi
             flags.append("uncertain IATA season")
         elif season(upper) != season(travel_day):
             flags.append("different IATA season")
-        result = dict(leg, flags=flags)
+        profile = patterns().get((leg["flight"], leg["origin"], leg["destination"]), {})
+        result = dict(leg, flags=flags, observed_season=season(upper) if season(lower) == season(upper) else None,
+                      target_season=season(travel_day), **profile)
         if result["last_seen"]:
             result.pop("last_seen_from", None)
             result.pop("last_seen_to", None)
@@ -161,6 +218,7 @@ def shortlist(origin, travel_day, airport="", via=None, long_layover=False, limi
         else:
             for first in firsts[last["origin"]]:
                 options.append([annotate(first), annotate(last)])
+    # A poor historical match is still worth a targeted dated search.
     options.sort(key=lambda legs: (any(l["flags"] for l in legs),
                                    legs[0]["flight"][:2] != legs[-1]["flight"][:2],
                                    -min(date.fromisoformat(l["last_seen"] or l["last_seen_from"]).toordinal()
@@ -174,13 +232,24 @@ def shortlist(origin, travel_day, airport="", via=None, long_layover=False, limi
             direct.append(legs)
         else:
             by_hub[legs[-1]["origin"]][legs[0]["flight"]].append(legs)
-    ranked = direct + interleave(interleave(inbound.values()) for inbound in by_hub.values())
+    for inbound in by_hub.values():
+        for connections in inbound.values():
+            connections.sort(key=lambda pair: transfer_pattern(pair, long_layover) == [])
+    connecting = interleave(interleave(inbound.values()) for inbound in by_hub.values())
+    reserve = min(len(by_hub), max(0, limit - int(bool(direct))))
+    split = max(0, limit - reserve)
+    ranked = direct[:split] + connecting + direct[split:]
     results = []
-    for legs in ranked[:limit]:
+    for legs in ranked:
+        if len(results) >= limit:
+            break
         end = legs[-1]
+        pattern = transfer_pattern(legs, long_layover)
+        if pattern == []:
+            continue
         results.append(dict(flights=" ".join(l["flight"] for l in legs), origin=legs[0]["origin"],
                             hub=end["origin"] if len(legs) > 1 else None, airport=end["destination"],
-                            terminal=end["terminal"], legs=legs, status=LABEL,
+                            terminal=end["terminal"], legs=legs, status=LABEL, transfer_pattern=pattern,
                             hint="Check transfer and minimum time" if len(legs) > 1 else "Direct"))
     hubs = {hub: sorted({leg["destination"] for leg in finals if leg["origin"] == hub})
             for hub in sorted(by_hub)}

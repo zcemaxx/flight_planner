@@ -219,7 +219,7 @@ class FlightSearch(SearchLog):
                     result["hubs"][code] = list(arrivals)
         return result
 
-    def plan(self, hubs, provider):
+    def plan(self, hubs, provider=None):
         # Each transfer is a filter on a through journey. Never synthesize a
         # connection by pricing two independent tickets.
         # A broad London query can return unsupported airports. Combining LHR
@@ -269,10 +269,12 @@ class FlightSearch(SearchLog):
         hubs = self.shortlist()["hubs"] if hubs is None else hubs
         for provider in providers:
             requests = self.plan(hubs, provider)
+            if provider == TRIP:
+                generic = self.plan(hubs)
             for key, args in requests.items():
                 task = dict(kind="flight", provider=provider, id=key)
                 if provider == TRIP:
-                    yield dict(task, tool="search_flights", arguments=args)
+                    yield dict(task, tool="search_flights", arguments=args, criteria=generic[key])
                     continue
                 criteria = args
                 if provider == PUBLISHED:
@@ -342,7 +344,7 @@ def search_coverage(*logs):
         action = "Disclose provider gaps. Compare available results as partial coverage only."
     else:
         action = "Compare returned results. Completed searches do not prove full inventory."
-    # Only the host can call the travel plugin. Offer exactly one retry for
+    # Server retries already appear in the log. Offer exactly one host retry for
     # a failed targeted hub query, never for a successful empty response.
     retries = [t for key, t in tasks.items()
                if t["kind"] == "flight" and "unsupported" not in t

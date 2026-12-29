@@ -196,7 +196,7 @@ h1{max-width:62%;overflow-wrap:anywhere;text-wrap:balance}
 <div class="row"><label>Children<input id="children" type="number" min="0" value="0" required></label><label>Infants<input id="infants" type="number" min="0" value="0" required></label></div></details>
 <div class="row wide" id="preferences">
 <label id="borderField"><span id="borderTitle">UK passport control</span><select id="border"><option value="">Unsure · staffed queue</option><option value="staffed">Staffed queue</option><option value="egate">I can use eGates</option></select></label>
-<label id="sortField">Sort flights by<select id="rank"><option value="cost">Lowest fare</option><option value="duration">Shortest flight time</option><option value="queue">Shortest queue</option><option value="connections">Fewest connections</option><option value="arrival_day">Arrive on the day</option><option value="deadline">Most time to spare</option></select></label>
+<label id="sortField">Sort flights by<select id="rank"><option value="cost">Lowest fare</option><option value="duration">Shortest flight time</option><option value="queue">Shortest queue</option><option value="connections">Fewest connections</option><option value="arrival_day">Arrive on the day</option><option value="door_arrival">Earliest door arrival on the day</option><option value="deadline">Most time to spare</option></select></label>
 <label id="walkField" hidden>Walk from hall to pickup (min)<input id="walk" type="number" min="0" max="240" value="10" required></label>
 </div>
 <button type="submit" class="primary" id="confirm"><span>Confirm and search</span><svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 10h14m-6-6 6 6-6 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg></button>
@@ -336,7 +336,7 @@ function refresh(){
   $('borderTitle').textContent=london?'UK passport control':'Passport control';
   $('less').disabled=adults<=1;
   $('adults').value=adults+(adults===1?' adult':' adults');
-  for(const opt of rank.options)opt.disabled=(!by&&['arrival_day','deadline'].includes(opt.value))||(!lane&&opt.value==='queue');
+  for(const opt of rank.options)opt.disabled=(!by&&['arrival_day','deadline','door_arrival'].includes(opt.value))||(!lane&&opt.value==='queue');
   if(rank.selectedOptions[0]?.disabled)rank.value='cost';
   $('arrivalNote').textContent=!city?'Choose your destination city.':!enabledAirports().length?'Coming soon. This city isn’t covered yet.':
     !lane?'Passport control uses a provisional allowance. Queue forecasts are unavailable.':
@@ -505,7 +505,7 @@ if(preview){
     else if(m.method==='ui/notifications/tool-input') fill(m.params?.arguments);
   });
   const resize=()=>send({method:'ui/notifications/size-changed',params:{height:Math.ceil(document.body.getBoundingClientRect().height)}});
-  request('ui/initialize',{appInfo:{name:'triplanner',version:'1.8.0'},appCapabilities:{},protocolVersion:'2026-01-26'})
+  request('ui/initialize',{appInfo:{name:'triplanner',version:'1.9.1'},appCapabilities:{},protocolVersion:'2026-01-26'})
     .then(()=>{
       initialized=true; send({method:'ui/notifications/initialized'});
       new ResizeObserver(resize).observe(document.body);

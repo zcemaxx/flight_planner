@@ -155,9 +155,14 @@ function render(data){
     box.append(summary,detail);return box;
   }
   const top=group(root,'section');
-  if(coverage&&!coverage.ready_to_compare)top.append(el('p','notice',data.note||'Waiting for provider searches.'));
+  if(coverage&&!coverage.ready_to_compare){
+    const day=data.search_day?' for '+data.search_basis+' on '+data.search_day:'';
+    top.append(el('p','notice',coverage.pending?.length
+      ?'Some searches are still pending'+day+'.'
+      :'We could not verify flights'+day+'. Check the airline for current schedules and fares.'));
+  }
   if(rows.length){
-    const name=el('h2','','Recommended'),rank={cost:'fare',arrival_day:'arrival day',connections:'connections',duration:'duration',deadline:'time to spare',queue:'shortest queue'};
+    const name=el('h2','','Recommended'),rank={door_arrival:'earliest door arrival on the day',cost:'fare',arrival_day:'arrival day',connections:'connections',duration:'duration',deadline:'time to spare',queue:'shortest queue'};
     const controls=group(top,'spread',name,el('span','small',join(data.landing_period!=='any'&&data.landing_period,data.rank_by==='cost'&&!eligible.some(r=>r.cheapest)?'No comparable fares':'Ranked by '+(rank[data.rank_by]||'provider'))));
     if(eligible.some(r=>r.border_alert)){
       const forecast=eligible.find(r=>r.border_alert?.lane)?.border_alert;
@@ -167,6 +172,7 @@ function render(data){
         const sort=el('select');
         sort.setAttribute('aria-label','Reorder flights');
         for(const [key,label] of Object.entries(rank)){
+          if(key==='door_arrival'&&(!data.arrive_by||data.mode!=='door_to_door'))continue;
           if(!data.arrive_by&&['arrival_day','deadline'].includes(key))continue;
           sort.add(new Option('Sort by '+label,key));
         }
@@ -204,6 +210,32 @@ function render(data){
     else if(eligible[0].midnight_reminder)top.append(el('p','notice',eligible[0].midnight_reminder));
     top.append(list);nav.firstChild.click();
   }else if(!coverage||coverage.ready_to_compare)top.append(el('p','empty','No dated offers supplied.'));
+  if(data.planning_leads?.length){
+    const routes=group(root,'section');
+    routes.append(el('h2','','Historical routes to check'),
+      el('p','notice','Individual legs only. Dates, transfers, seats and fares are unverified.'));
+    for(const lead of data.planning_leads){
+      const item=el('details'),summary=el('summary');
+      summary.textContent=join([lead.origin,lead.hub,lead.airport].filter(Boolean).join(' / '),
+        lead.flights,lead.typical_arrival_local&&'Typical arrival '+lead.typical_arrival_local);
+      item.append(summary);
+      const body=group(item,'detail');
+      for(const leg of lead.observations||[]){
+        const seen=leg.last_seen||[leg.last_seen_from,leg.last_seen_to].filter(Boolean).join(' to ');
+        body.append(el('p','',join(leg.flight,seen&&'Last observed '+seen,
+          leg.typical_departure_local&&'Typical departure '+leg.typical_departure_local,
+          leg.observed_landings&&leg.observed_landings+' landings in sample',
+          leg.arrival_weekdays?.join(' '),leg.sample_utc?.join(' to '),leg.flags?.join(', '))));
+      }
+      if(lead.hub)body.append(el('p','',lead.transfer_pattern?.length?
+        'Typical gap at hub '+lead.transfer_pattern[0].typical_gap_min+' min. Check minimum transfer time and through ticket.':
+        'Hub timing unknown. Check a through itinerary.'));
+      const q=lead.hypothetical_border_alert;
+      if(q)body.append(el('p','',q.wait_max==null?'Queue estimate unavailable':
+        'Hypothetical border wait at the typical arrival time, '+q.wait_min+' to '+q.wait_max+' min.'));
+      routes.append(item);
+    }
+  }
   const section=group(root,'section hubs');
   group(section,'spread',el('h2','','Transfer hubs'),el('span','small','Select a hub for details'));
   for(const [code,info] of Object.entries(hubs)){

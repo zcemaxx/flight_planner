@@ -14,7 +14,6 @@ from pathlib import Path
 from typing import Literal
 
 from dotenv import load_dotenv
-from pydantic import AliasChoices, BaseModel, Field, ConfigDict
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp.server.transport_security import TransportSecuritySettings
@@ -34,6 +33,7 @@ import ground_plan as gp
 import services
 import tfl_api as tfl
 from air import alerts
+from air.providers import Schedule, collect, BACKENDS
 from air.search import LandingPeriod
 from ground import hotel
 
@@ -41,7 +41,7 @@ LATE_MARGIN_MIN = 15
 MAX_FLIGHTS_TESTED = 20
 MAX_SHOPPING_OFFERS = 42  # Bound the number of external ground-journey lookups.
 MAX_LOCAL_OFFERS = 250
-WIDGET_VERSIONS = {"traveller": 6, "results": 6, "arrival": 1}
+WIDGET_VERSIONS = {"traveller": 7, "results": 7, "arrival": 2}
 
 
 def widget_uri(name, version):
@@ -55,7 +55,7 @@ WIDGET_ALIASES = {widget_uri(name, old): widget_uri(name, current)
 FORM_URI = widget_uri("traveller", WIDGET_VERSIONS["traveller"])
 RESULTS_URI = widget_uri("results", WIDGET_VERSIONS["results"])
 ARRIVAL_URI = widget_uri("arrival", WIDGET_VERSIONS["arrival"])
-Ranking = Literal["arrival_day", "cost", "duration", "connections", "deadline", "queue"]
+Ranking = Literal["door_arrival", "arrival_day", "cost", "duration", "connections", "deadline", "queue"]
 LABELS = {"live": "TfL journey and status, FR24 confirmed status or dated flight connector",
           "model": "border queue, scenario slack and pickup range", "estimate": "airport movement and bags",
           "historic": "observed flights only", "input": "traveller or ticket"}
@@ -101,6 +101,7 @@ timetables. Cite dated pages. If unavailable, give unverified planning leads and
 After a flight or accommodation search, call
 check_search_coverage with all active logs. Record provider, id and outcome in the correct attempts list.
 Run pending_searches and retry_searches via the provider's native tool and recheck. Retry a failed hub once.
+Show planning_leads separately if dated results are sparse, even with an installed provider.
 Use only selected providers. Report unavailable plugins and unsupported filters. Never invent a call.
 Pass the same search and ALL dated offers including every hub with provider and fare_scope to
 compare_itineraries even without an address. Reuse the offers when adding a hotel later. Only direct or
@@ -485,13 +486,30 @@ def _planning_leads(search, flights):
     for flight in (first + rest)[:5]:
         clock = flight["legs"][-1]["typical_arrival_local"]
         lead = {k: flight[k] for k in ("flights", "origin", "hub", "airport", "status")}
-        lead.update(typical_arrival_local=clock, check=flight["hint"])
+        observations = []
+        for leg in flight["legs"]:
+            observations.append({k: leg[k] for k in (
+                "flight", "origin", "destination", "last_seen", "last_seen_from", "last_seen_to",
+                "flags", "sample_utc", "observed_landings", "arrival_weekdays", "observed_season",
+                "target_season", "typical_arrival_local", "typical_departure_local", "departure_weekdays") if k in leg})
+        lead.update(typical_arrival_local=clock, check=flight["hint"], observations=observations,
+                    transfer_pattern=flight.get("transfer_pattern"))
         if clock and (search.arrival_date or search.arrival_deadline):
             when = f"{search.departure_date} {clock}"
             lead["hypothetical_border_alert"] = alerts.forecast(
                 flight["airport"], flight["terminal"], when, search.egate)
         leads.append(lead)
     return leads
+
+
+def _fallback(search, results):
+    if not search:
+        return []
+    seen = {(_numbers(row["flights"]), row["airport"], row.get("hub")) for row in results}
+    return _planning_leads(search, [
+        f for f in search.shortlist().get("flights", [])
+        if (_numbers(f["flights"]), f["airport"], f["hub"]) not in seen
+    ])
 
 
 @_tool
@@ -510,9 +528,9 @@ def find_flights(origin: str, date: str = "", destination: str = "", arrive_by: 
     No address needed. LHR, LGW, DXB, DOH, AUH, HKG and SIN are enabled. Use via for transfer IATA codes.
     Omit date to search departures on both the deadline date and the day before. Supply date YYYY-MM-DD
     only for an explicitly fixed origin departure day or if no deadline. Include passengers
-    (default one adult) and checked_bags. Omit airport for all covered arrivals. No live calls.
-    Name only installed flight providers. Omit providers for public airline timetable research
-    via host web search. Use check_search_coverage for any source.
+    (default one adult) and checked_bags. Omit airport for all covered arrivals.
+    Name installed providers or omit providers to use configured server sources, falling back to
+    host web research when none are configured. Use check_search_coverage for any source.
     Legacy scheduled_legs mode instead tests supplied legs by arrival date and requires a deadline."""
     if not origin.strip():
         raise ValueError("Supply departure city or airport")
@@ -539,18 +557,20 @@ def find_flights(origin: str, date: str = "", destination: str = "", arrive_by: 
                               landing_period=landing_period, max_fare=max_fare,
                               arrival_deadline=arrive_by if not date else "",
                               checked_bags=checked_bags, airport=airport, via=via, long_layover=long_layover,
-                              providers=providers or [PUBLISHED])
+                              providers=providers or list(BACKENDS) or [PUBLISHED])
         historic = search.shortlist()
         tasks = search.tasks(search.providers, historic["hubs"])
-        plan = {task_key(t["provider"], t["id"]): t.get("arguments", t) for t in tasks if "unsupported" not in t}
+        collected = collect(search, tasks, BACKENDS)
         dates = [d.isoformat() for d in search.dates()]
         if len(dates) > 1:
             historic.pop("departure_date")
-        return dict(search=search.model_dump(mode="json"), departure_dates=dates, search_plan=plan,
-                    planning_leads=_planning_leads(search, historic.get("flights", [])) if PUBLISHED in search.providers else [],
+        return dict(search=search.model_dump(mode="json"), departure_dates=dates, **collected,
+                    planning_leads=_planning_leads(search, historic.get("flights", [])),
                     planning_note="Historical routes only. Alerts simulate typical arrival on the target day. "
                     "Neither date, connection, seats nor fare is confirmed.",
-                    instructions="Search every listed local departure date. Never reuse another day's flight. "
+                    instructions="Keep backend_offers and their reported attempts. Run only remaining search_plan tasks. "
+                    "Show unverified planning_leads separately when fewer than five eligible offers remain. "
+                    "Search every listed local departure date. Never reuse another day's flight. "
                     "Keep date prefixes on IDs. Use installed providers' native tools or host web search "
                     "for published schedules. Open official airline or airport pages, verify operating days "
                     "and through connections. Cite source_url. Omit unknown fares. If web is unavailable "
@@ -681,28 +701,10 @@ def check_search_coverage(search: FlightSearch | None = None, hotel: HotelSearch
     Execute pending_searches via their native plugins, then recheck. No network calls or stored sessions."""
     if not search and not hotel:
         raise ValueError("Supply a flight search, a hotel stay or both")
-    return search_coverage(*(log for log in (search, hotel) if log is not None))
-
-
-class Schedule(BaseModel):
-    """One through itinerary. All times use each airport's local date and clock."""
-    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
-    flights: str = Field(min_length=1, max_length=120)
-    airport: str
-    terminal: str = ""
-    departure_local: str
-    landing_london: str = Field(validation_alias=AliasChoices("landing_local", "landing_london"))
-    origin: str = ""
-    fare: float | None = Field(default=None, ge=0)
-    source_url: str | None = Field(default=None, pattern=r"^https://[^/\s?#@]+(?:[/?#][^\s]*)?$", max_length=2048)
-    fare_scope: Literal["party_total", "per_person", "unknown"] = "unknown"
-    provider: Provider | None = None
-    hub: str | None = None
-    hub_arrival_local: str | None = None
-    hub_departure_local: str | None = None
-    connection_min: int | None = Field(default=None, ge=0)
-    minimum_connection_min: int | None = Field(default=None, ge=0)
-    separate_tickets: bool = False
+    report = search_coverage(*(log for log in (search, hotel) if log is not None))
+    if search and (report["gaps"] or report["empty"]):
+        report["planning_leads"] = _fallback(search, [])
+    return report
 
 
 def _numbers(value):
@@ -830,6 +832,9 @@ def compare_itineraries(itineraries: list[Schedule], destination: str = "", arri
         if not coverage["ready_to_compare"]:
             return dict(coverage=coverage, results=[], missing=[], recommended=None, note=coverage["action"],
                         origin=search.origin, destination_city=city, mode=mode,
+                        search_day=search.departure_date.isoformat(),
+                        search_basis="arrival" if search.arrival_date or search.arrival_deadline else "departure",
+                        planning_leads=_fallback(search, []), recommended_offer=None,
                         hub_outcomes=_hub_outcomes(search, coverage, []))
         if search.arrival_deadline:
             if arrive_by and tt.minutes(tt.local(arrive_by, airports[0]), tt.local(search.arrival_deadline, airports[0])):
@@ -846,6 +851,8 @@ def compare_itineraries(itineraries: list[Schedule], destination: str = "", arri
     if min(buffer_min, late_margin_min) < 0 or party_size < 1:
         raise ValueError("Provide a party size and nonnegative margins")
     rank_by = rank_by or ("arrival_day" if arrive_by else "cost")
+    if rank_by == "door_arrival" and (mode != "door_to_door" or not arrive_by):
+        raise ValueError("Door arrival ranking requires a London address and deadline")
     if rank_by in ("deadline", "arrival_day") and not arrive_by:
         raise ValueError("A deadline is required for deadline ranking")
     if departure_date:
@@ -1042,7 +1049,10 @@ def compare_itineraries(itineraries: list[Schedule], destination: str = "", arri
         return (False, row["fare"])
 
     def ranking(row):
-        scores = {"cost": price(row), "duration": row["duration_min"],
+        # Door slack includes the delay scenario, terminal, bags, border wait and ground journey.
+        # Keep same-day arrivals ahead of prior-day arrivals, even when the latter have more slack.
+        scores = {"door_arrival": (not row.get("arrival_day_match"), -(row.get("slack_min") or 0)),
+                  "cost": price(row), "duration": row["duration_min"],
                   "queue": row.get("border_alert", {}).get("wait_max", float("inf")),
                   "arrival_day": not row.get("arrival_day_match"),
                   "connections": row["connections"], "deadline": -(row.get("slack_min") or 0)}
@@ -1072,6 +1082,8 @@ def compare_itineraries(itineraries: list[Schedule], destination: str = "", arri
                        else "Lowest fare" if row["cheapest"] else "Shortest" if row["shortest"]
                        else "Direct" if not row["connections"] else "Allow for the transfer")
 
+    if choice and rank_by == "door_arrival":
+        choice["hint"] = f"At the address {choice['slack_min']} min before the deadline including delay allowance"
     found = {_numbers(row["flights"]) for row in results}
     missing = [dict(flights=f, status="not in supplied offers") for f in (shortlist or [])
                if _numbers(f) not in found]
@@ -1083,6 +1095,7 @@ def compare_itineraries(itineraries: list[Schedule], destination: str = "", arri
                                       for row in results)
     return dict(currency=currency.upper(), party_size=party_size, rank_by=rank_by,
                 skipped_airports=sorted(skipped),
+                planning_leads=_fallback(search, results) if len(eligible) < 5 or (coverage and coverage["gaps"]) else [],
                 price_note=("Unpriced schedules do not confirm seats, baggage or budget. Only comparable quotes are ranked by price."
                             if any(row["fare"] is None for row in results)
                             else "Only confirmed group totals count towards price ranking."
@@ -1103,7 +1116,7 @@ def compare_itineraries(itineraries: list[Schedule], destination: str = "", arri
                 "do not recommend a flight. Include the midnight reminder. Show a line for each "
                 "hub outside the top five with its best option, reason excluded, or search gap. "
                 "Never imply availability on another date. Flag arrivals the day before. "
-                "If the results widget fails, show a Markdown table of up to five eligible flights "
+                "Keep historical leads separate and unverified. If the results widget fails, show a Markdown table of up to five eligible flights "
                 "with dates, fares, connections and border alerts from these results. Do not rerun the search.",
                 coverage=coverage,
                 buffer_min=buffer_min, late_margin_min=late_margin_min, labels=LABELS,
@@ -1277,6 +1290,20 @@ def http_app():
         json_response=True, stateless_http=True,
         transport_security=TransportSecuritySettings(allowed_hosts=_hosts(), allowed_origins=["https://chatgpt.com"]))
     app.add_route("/health", lambda request: PlainTextResponse("ok"), methods=["GET", "HEAD"])
+    if os.getenv("TRIPLANNER_SITE_COUNTS") == "1":
+        from starlette.responses import Response
+
+        def count_event(request):
+            # A small, closed set of aggregate counters. Never read or log request bodies.
+            origin = "https://zcemaxx.github.io"
+            event = request.path_params["event"]
+            if (request.headers.get("origin") != origin or event not in {"visit", "flights", "door", "pickup"}
+                    or request.headers.get("content-length", "0") != "0" or request.url.query):
+                return Response(status_code=400)
+            usage.record("site:" + event)
+            return Response(status_code=204, headers={"Access-Control-Allow-Origin": origin})
+
+        app.add_route("/site/count/{event}", count_event, methods=["POST"])
     tokens = {hashlib.sha256(v.strip().encode()).hexdigest()
               for v in os.getenv("TESTER_TOKENS", "").split(",") if v.strip()}
 
