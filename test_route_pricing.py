@@ -38,6 +38,139 @@ def page(*offers, day=DAY, sort="BEST"):
     return QuotePage(task="Booking.com:" + day + "/general-DXB", sort_by=sort, flight_offers=list(offers))
 
 
+class OpenProviderPricing(unittest.TestCase):
+    """Synthetic quotes exercise matching and comparison independently of any live site."""
+
+    def setUp(self):
+        self.legs = [INBOUND.model_copy(update={"flight": "QR893"}),
+                     ONWARD.model_copy(update={"flight": "FZ2"})]
+        self.sources = ["Booking.com", "Expedia", "example fares"]
+        self.plan = self.make_plan(self.sources)
+        self.by_provider = {v["provider"]: k for k, v in self.plan["search_plan"].items()}
+
+    def make_plan(self, providers):
+        return c.find_flights("Beijing", destination_city="Dubai", arrival_date=DAY,
+                              providers=providers, landing_period="afternoon", route_legs=self.legs)
+
+    def batch(self, name, price=300, currency="GBP", **updates):
+        url = None
+        if name == "Booking.com":
+            url = ("https://flights.booking.com/flights/?type=MULTISTOP&from=PEK.AIRPORT%7CDOH.AIRPORT"
+                   "&to=DOH.AIRPORT%7CDXB.AIRPORT&multiStopDates=2027-03-31%7C2027-03-31&adults=1&sort=BEST&stops=0")
+        values = dict(airlines=["Qatar Airways","Fly Dubai"], departure_time="00:05", arrival_time="12:15",
+                      origin="PEK", airport="DXB", hub="DOH", total_price=dict(amount=price,currency=currency))
+        return QuotePage(task=self.by_provider[name], provider=name, leg_dates=[DAY, DAY], search_url=url,
+                         flight_offers=[quote(**dict(values, **updates))])
+
+    def compare(self, *pages, log=None, supplied=None):
+        return c.compare_itineraries(supplied or [], search=log or log_for(self.plan),
+                                     route_legs=self.legs, quote_pages=list(pages))
+
+    def test_open_fare_tasks_are_identical_across_sellers(self):
+        for legs in ([], self.legs):
+            self.legs = legs
+            jobs = self.make_plan(self.sources + ["Trip.com"])["search_plan"]
+            by_seller = {}
+            for task in jobs.values():
+                self.assertIsNone(task["tool"])
+                self.assertNotIn("arguments", task)
+                by_seller.setdefault(task["provider"], []).append(
+                    {k: v for k, v in task.items() if k != "provider"})
+            self.assertEqual(len(by_seller), 4)
+            self.assertTrue(all(group == by_seller["example fares"] for group in by_seller.values()))
+
+    def test_unlisted_seller_can_price_a_journey_on_its_own(self):
+        solo = self.make_plan(["example fares"])
+        result = self.compare(self.batch("example fares"), log=log_for(solo))
+        self.assertEqual(result["pricing"]["displayed_connections"], 1)
+        self.assertNotIn("Booking.com", str(result["pricing"]))
+        with self.assertRaises(ValueError):
+            QuotePage(task="general-DXB", flight_offers=[quote()])
+
+    def test_each_selected_provider_gets_the_same_dated_route(self):
+        self.assertEqual(list(self.by_provider), self.sources)
+        tasks = list(self.plan["search_plan"].values())
+        self.assertTrue(all(t["criteria"]["routes"] == tasks[0]["criteria"]["routes"] for t in tasks))
+        self.assertIsNone(tasks[2]["tool"])
+        self.assertEqual(tasks[1]["sorts"], ["BEST"])
+        solo = self.make_plan(["Expedia"])
+        self.assertEqual(list(solo["search_plan"]), [self.by_provider["Expedia"]])
+        self.assertNotIn("Booking.com", str(solo["search_plan"]))
+        self.assertFalse(self.compare(self.batch("Expedia"), log=log_for(solo))["pricing"]["missing_sorts"])
+        self.assertTrue(all(t["tool"] == "web_search" for t in
+                            self.make_plan(["published schedules"])["search_plan"].values()))
+
+    def test_cheapest_fare_by_source_and_equal_prices_are_not_deduplicated(self):
+        pages = [self.batch(p, price) for p, price in zip(self.sources, [320, 300, 300])]
+        result = self.compare(*pages, pages[-1])
+        self.assertEqual(result["pricing"]["unique_summaries"], 3)
+        fares = result["pricing"]["comparisons"][0]["fares"]
+        self.assertEqual({q["provider"] for q in fares if q["lowest_quote"]}, {"Expedia","example fares"})
+        self.assertEqual(result["results"][0]["display_fare"]["provider"], "Expedia")
+        self.assertIsNone(result["recommended_offer"])
+
+    def test_different_terms_or_currency_never_win(self):
+        for page in [self.batch("Expedia", 10, "USD"), self.batch("Expedia", 30, bags_included=False),
+                     self.batch("Expedia", 25, through_ticket=False)]:
+            result = self.compare(self.batch("Booking.com"), page)
+            fares = result["pricing"]["comparisons"][0]["fares"]
+            self.assertFalse(any(q.get("lowest_quote") for q in fares))
+            self.assertEqual({q["provider"] for q in fares}, set(self.sources))
+
+    def test_provider_journey_stops_and_missing_dated_evidence(self):
+        self.assertFalse(self.compare(self.batch("Expedia", hub_departure_local=DAY+" 08:30"))["pricing"]["quotes"])
+        page = self.batch("Expedia", stops=1)
+        self.assertFalse(self.compare(page)["pricing"]["quotes"])
+        page.stop_scope = "journey"
+        self.assertEqual(self.compare(page)["pricing"]["quotes"][0]["provider"], "Expedia")
+        page.leg_dates = []
+        with self.assertRaises(c.ToolError):
+            self.compare(page)
+        with self.assertRaises(ValueError):
+            QuotePage(task=self.by_provider["Expedia"], provider="example fares",flight_offers=[])
+        with self.assertRaises(ValueError):
+            QuotePage(task=self.by_provider["Expedia"], search_url="https://expedia.com.invalid/",flight_offers=[])
+        with self.assertRaises(c.ToolError):
+            self.compare(self.batch("Expedia"), log=log_for(self.make_plan(["Booking.com"])))
+
+    def test_empty_and_unavailable_providers_stay_distinct(self):
+        data = self.plan["search"].copy()
+        data["attempts"] = [dict(id=k, status=s) for k,s in
+                            zip(self.by_provider.values(), ["partial","empty","unavailable"])]
+        result = self.compare(self.batch("Booking.com"), log=c.FlightSearch(**data))
+        fares = result["pricing"]["comparisons"][0]["fares"]
+        self.assertEqual({q["provider"]:q.get("status") for q in fares},
+                         {"Booking.com":None,"Expedia":"no_match","example fares":"unavailable"})
+        self.assertFalse(any(q.get("lowest_quote") for q in fares))
+
+    def test_provider_backend_matches_dated_task(self):
+        from air.providers import normalize
+        offer = c.Schedule(flights="QR893 FZ2", airport="DXB", origin="PEK", hub="DOH",
+                           departure_local=DAY+" 00:05", landing_local=DAY+" 12:15",
+                           hub_arrival_local=DAY+" 05:25", hub_departure_local=DAY+" 06:45",
+                           connection_min=80, fare=420, fare_scope="party_total", provider="Expedia")
+        criteria = self.plan["search_plan"][self.by_provider["Expedia"]]["criteria"]
+        self.assertEqual(normalize(offer, "Expedia", criteria).hub,"DOH")
+        result = self.compare(self.batch("Booking.com"), supplied=[offer])
+        fares = result["pricing"]["comparisons"][0]["fares"]
+        self.assertEqual({q["provider"]:q["amount"] for q in fares if "amount" in q},
+                         {"Expedia":420,"Booking.com":300})
+
+    def test_direct_price_is_named_without_implying_a_connection_or_exact_flight(self):
+        self.legs = [leg("EK309","PEK","DXB","07:25","11:50")]
+        self.plan = c.find_flights("Beijing", destination_city="Dubai", arrival_date=DAY,
+                                   providers=["Expedia"], route_legs=self.legs)
+        key, = self.plan["search_plan"]
+        page = QuotePage(task=key, leg_dates=[DAY], flight_offers=[
+            quote(airlines=["Emirates"], origin="PEK", airport="DXB")])
+        result = self.compare(page)
+        row, = result["results"]
+        self.assertEqual(row["display_fare"]["provider"], "Expedia")
+        self.assertNotIn("connection_warning", row)
+        self.assertIsNone(row["fare"])
+        self.assertIsNone(result["recommended_offer"])
+
+
 class RoutePricing(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -59,7 +192,7 @@ class RoutePricing(unittest.TestCase):
         self.assertEqual(transfer["hub"], "DOH")
         self.assertTrue(transfer["preferred"])
         self.assertFalse(nonstop["preferred"])
-        self.assertEqual(sum(len(t["sorts"]) for t in plan()["search_plan"].values()), 8)
+        self.assertTrue(all(t["sorts"] == ["BEST"] for t in plan()["search_plan"].values()))
         self.assertEqual(len(self.result["search_plan"]), 1)
         data = self.compare(search=log_for(self.result, True))
         self.assertEqual(data["summary"]["different_date"], 0)
@@ -92,7 +225,8 @@ class RoutePricing(unittest.TestCase):
         data = plan(legs)
         key, = data["search_plan"]
         task = data["search_plan"][key]
-        self.assertEqual(task["sorts"], ["BEST", "CHEAPEST", "FASTEST"])
+        self.assertEqual(task["sorts"], ["BEST"])
+        self.assertEqual(task["optional_sorts"], ["CHEAPEST", "FASTEST"])
         self.assertEqual([s["arrival"]["iata_code"] for s in task["criteria"]["routes"]], ["DOH", "DXB"])
         self.assertTrue(task["criteria"]["non_stop_only"])
         log = log_for(data)
@@ -111,7 +245,7 @@ class RoutePricing(unittest.TestCase):
         self.assertEqual(result["pricing"]["displayed_connections"], 2)
         self.assertEqual(result["pricing"]["matched_fares"], 0)
         self.assertEqual(result["pricing"]["unique_summaries"], 2)
-        self.assertEqual(result["pricing"]["missing_sorts"][key], ["CHEAPEST","FASTEST"])
+        self.assertNotIn(key, result["pricing"]["missing_sorts"])
         self.assertIsNone(result["recommended_offer"])
         for row in result["results"]:
             if row["hub"]:
@@ -218,7 +352,7 @@ class RoutePricing(unittest.TestCase):
                 "search_url": "https://flights.booking.com/flights/?depart=2027-03-30"})
             self.compare(wrong_day)
         with self.assertRaises(ValueError):
-            QuotePage(task="general-DXB", search_url="https://flights.booking.com.invalid/", flight_offers=[])
+            QuotePage(task="Booking.com:general-DXB", search_url="https://flights.booking.com.invalid/", flight_offers=[])
         with self.assertRaises(c.ToolError):
             plan([DIRECT.model_copy(update={"source":"historical observation"})])
 

@@ -52,7 +52,8 @@ def normalize(offer, provider, criteria):
     hub = offer.hub.upper() if offer.hub else None
     if (origin not in tt.airports() or not tt.matches(origin, criteria["origin"])
             or airport != criteria["arrival"] or offer.departure_local[:10] != criteria["departure_date"]
-            or (criteria.get("non_stop_only") and hub)
+            or (criteria.get("non_stop_only") and hub and not criteria.get("routes"))
+            or (criteria.get("routes") and (offer.hub_departure_local or "")[:10] != criteria["routes"][1]["flight_date"])
             or (criteria.get("transfer_airport") and hub != criteria["transfer_airport"])
             or (offer.provider and offer.provider != provider)):
         raise ValueError("Offer outside search scope")

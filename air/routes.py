@@ -124,5 +124,5 @@ def discover(search, legs, depart_after, margin, hubs):
     return dict(observed=route_map(search, hubs), dated=dated, allowed_hubs=hubs,
                 verify_first="Never discover additional hubs. Verify only the listed hubs. Check dated schedules for direct flights and hub-to-destination legs, then inbound legs. "
                 "Use route_legs with dated sources. Keep provisional leads separate from schedules.",
-                price_next="Use each search_plan task once per listed sort. Submit both criteria.routes in one "
-                "multi-city request, each leg nonstop. Never sum separate leg prices or assume one ticket.")
+                price_next="Ask each selected provider for the same two legs together. Use its multi-city search "
+                "or verify the same one-stop journey. Never sum separate leg prices or assume one ticket.")

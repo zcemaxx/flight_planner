@@ -3,7 +3,7 @@ from datetime import date, timedelta
 from functools import lru_cache
 from typing import Annotated, ClassVar, Literal
 
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field, model_validator
+from pydantic import AfterValidator, AliasChoices, BaseModel, ConfigDict, Field, model_validator
 
 from air import history, hubs as international, registry, timetable as tt
 
@@ -83,8 +83,9 @@ Provider = Annotated[str, Field(max_length=60), AfterValidator(provider_name)]
 
 
 def task_key(provider, task):
-    # Keep the original single-provider Trip.com keys valid for existing clients.
-    return task if provider == TRIP else f"{provider}:{task}"
+    # Older Trip.com tasks (hotel or category-airport) used unqualified IDs.
+    legacy = task.rsplit("/", 1)[-1].count("-") <= 1
+    return task if provider == TRIP and legacy else f"{provider}:{task}"
 
 
 class Party(BaseModel):
@@ -97,7 +98,7 @@ class Party(BaseModel):
 class Attempt(BaseModel):
     """One reported outcome. Use '*' with unavailable for an inaccessible plugin."""
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
-    id: str = Field(min_length=1, max_length=80)
+    id: str = Field(min_length=1, max_length=128)
     provider: Provider | None = None
     status: Literal["results", "empty", "failed", "partial", "unsupported", "unavailable"]
     detail: str = Field(default="", max_length=240)
@@ -155,7 +156,7 @@ class HotelSearch(SearchLog):
             yield dict(kind="hotel", provider=provider, id="hotel", tool=tool, criteria=stay)
 
 
-class BookingRoute(BaseModel):
+class FareRoute(BaseModel):
     """One dated airport pair of legs, shared by all matching flight combinations."""
     model_config = ConfigDict(extra="forbid", frozen=True)
     origin: str = Field(pattern="^[A-Z]{3}$")
@@ -164,12 +165,20 @@ class BookingRoute(BaseModel):
     departure: date
     onward: date
 
+    @property
+    def task_id(self):
+        return f"{self.departure}/{self.hub}-{self.airport}-{self.origin}-{self.onward}"
+
+    def matches(self, origin, hub, airport, departure, onward):
+        return (self.origin == origin and self.hub == hub and self.airport == airport
+                and str(self.departure) == departure[:10] and str(self.onward) == (onward or "")[:10])
+
     def criteria(self, search, hubs):
         if (self.origin not in tt.airports() or not tt.matches(self.origin, search.origin)
                 or self.airport not in arrival_airports(search.destination_city, search.airport)
                 or self.airport not in hubs.get(self.hub, ())
                 or self.departure not in search.dates() or self.onward < self.departure):
-            raise ValueError("Booking.com connection outside the dated search")
+            raise ValueError("Connection outside the dated search")
 
         def sector(a, b, day):
             return dict(departure=dict(iata_code=a, iata_type="AIRPORT"),
@@ -202,10 +211,12 @@ class FlightSearch(SearchLog):
     airport: str = ""
     via: list[str] | None = None
     long_layover: bool = False
-    booking_routes: list[BookingRoute] = Field(default_factory=list, max_length=250)
-    booking_direct: list[str] = Field(default_factory=list, max_length=32)
+    fare_routes: list[FareRoute] = Field(default_factory=list, max_length=250,
+        validation_alias=AliasChoices("fare_routes", "booking_routes"))
+    fare_direct: list[str] = Field(default_factory=list, max_length=32,
+        validation_alias=AliasChoices("fare_direct", "booking_direct"))
 
-    def target_booking(self, candidates):
+    def target_fares(self, candidates):
         """Use local departure dates, including the day after an overnight transfer."""
         routes, direct = {}, {}
         for item in candidates:
@@ -213,12 +224,12 @@ class FlightSearch(SearchLog):
                 continue
             day = item["departure_local"][:10]
             if item["hub"]:
-                routes[BookingRoute(origin=item["origin"], hub=item["hub"], airport=item["airport"],
+                routes[FareRoute(origin=item["origin"], hub=item["hub"], airport=item["airport"],
                                     departure=day, onward=item["hub_departure_local"][:10])] = None
             elif not self.long_layover:
                 direct[self.query_id(day, "direct", item["airport"])] = None
-        self.booking_routes = list(routes)
-        self.booking_direct = list(direct)
+        self.fare_routes = list(routes)
+        self.fare_direct = list(direct)
 
     @model_validator(mode="after")
     def valid_window(self):
@@ -257,7 +268,7 @@ class FlightSearch(SearchLog):
         return history.shortlist(self.origin, self.departure_date, arrivals[0] if len(arrivals) == 1 else "",
                                  self.via, self.long_layover)
 
-    def plan(self, hubs, provider=None):
+    def plan(self, hubs):
         # Each transfer is a filter on a through journey. Never synthesize a
         # connection by pricing two independent tickets.
         # A broad London query can return unsupported airports. Combining LHR
@@ -267,28 +278,13 @@ class FlightSearch(SearchLog):
             raise registry.Uncovered()
 
         def request(day, airport, transfers=None, hub=None):
-            if provider != TRIP:
-                criteria = dict(origin=self.origin, arrival=airport, departure_date=day.isoformat(),
-                                passengers=self.passengers.model_dump(), checked_bags=self.checked_bags)
-                if transfers == 0:
-                    criteria["non_stop_only"] = True
-                if hub:
-                    criteria.update(transfer_airport=hub, transfers=1)
-                return criteria
-            segment = dict(departLocations=[{"name": self.origin}], arriveLocations=[{"name": airport}],
-                           departDate=day.strftime("%Y%m%d"))
-            args = dict(tripType="oneWay", locale="en-US", segments=[segment],
-                        passengers=self.passengers.model_dump())
-            filters = {}
-            if self.checked_bags:
-                filters["hasCheckedBaggage"] = True
+            criteria = dict(origin=self.origin, arrival=airport, departure_date=day.isoformat(),
+                            passengers=self.passengers.model_dump(), checked_bags=self.checked_bags)
+            if transfers == 0:
+                criteria["non_stop_only"] = True
             if hub:
-                filters["transferCities"] = [tt.airports()[hub]["city"] or hub]
-            if filters:
-                args["filters"] = filters
-            if transfers is not None:
-                args["preferences"] = {"transferCount": {"filter": {"values": [transfers]}}}
-            return args
+                criteria.update(transfer_airport=hub, transfers=1)
+            return criteria
 
         requests = {}
         for day in self.dates():
@@ -305,23 +301,14 @@ class FlightSearch(SearchLog):
 
     def tasks(self, providers, hubs=None):
         hubs = self.shortlist()["hubs"] if hubs is None else hubs
-        for provider in providers:
-            requests = self.plan(hubs, provider)
-            if provider == BOOKING and self.booking_routes:
-                for route in dict.fromkeys(self.booking_routes):
-                    key = f"{route.departure}/{route.hub}-{route.airport}-{route.origin}-{route.onward}"
-                    yield dict(kind="flight", provider=provider, id=key, tool="flights_search",
-                               sorts=["BEST", "CHEAPEST", "FASTEST"], criteria=route.criteria(self, hubs))
+        for provider in dict.fromkeys(providers):
+            requests = self.plan(hubs)
+            if provider != PUBLISHED and (self.fare_routes or self.fare_direct):
+                for route in dict.fromkeys(self.fare_routes):
+                    yield self.fare_task(provider, route.task_id, route.criteria(self, hubs))
                 requests = {key: args for key, args in requests.items()
-                            if key in self.booking_direct and args.get("non_stop_only")}
-            if provider == TRIP:
-                generic = self.plan(hubs)
-            for key, args in requests.items():
-                task = dict(kind="flight", provider=provider, id=key)
-                if provider == TRIP:
-                    yield dict(task, tool="search_flights", arguments=args, criteria=generic[key])
-                    continue
-                criteria = args
+                            if key in self.fare_direct}
+            for key, criteria in requests.items():
                 if provider == PUBLISHED:
                     via = criteria.get("transfer_airport")
                     allowed = sorted(code for code, destinations in hubs.items()
@@ -335,11 +322,15 @@ class FlightSearch(SearchLog):
                         route = ("via " if self.long_layover else "nonstop or via ") + ", ".join(allowed) + " only"
                     query = (f"{self.origin} to {criteria['arrival']} {route} "
                              f"{criteria['departure_date']} official airline timetable")
-                    yield dict(task, tool="web_search", query=query, criteria=criteria)
+                    yield dict(kind="flight", provider=provider, id=key, tool="web_search", query=query, criteria=criteria)
                     continue
-                if provider == BOOKING and "transfer_airport" in criteria:
-                    task["unsupported"] = "Provide dated legs to target a Booking.com multi-city search"
-                yield dict(task, tool="flights_search" if provider == BOOKING else None, criteria=criteria)
+                yield self.fare_task(provider, key, criteria)
+
+    @staticmethod
+    def fare_task(provider, key, criteria):
+        """Let the host choose the seller's available interface and supported filters."""
+        return dict(kind="flight", provider=provider, id=key, tool=None, criteria=criteria,
+                    sorts=["BEST"], optional_sorts=["CHEAPEST", "FASTEST"])
 
     def coverage(self):
         return search_coverage(self)
@@ -387,7 +378,7 @@ def search_coverage(*logs):
     if pending:
         action = ("Run each pending_searches item with its named provider, then recheck. "
                   "Use host web search for published schedules. Otherwise use arguments or map criteria to the installed tool's schema. "
-                  "A null tool means select the matching native search tool. "
+                  "For a null tool use the matching provider's available search tool or public search page. "
                   "Report unsupported filters or unavailable plugins as gaps. Never book.")
     elif not ready:
         action = "No usable " + " or ".join(sorted(kinds - usable)) + " searches. Disclose gaps."
