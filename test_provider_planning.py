@@ -7,12 +7,23 @@ from starlette.testclient import TestClient
 
 import agent_connector as c
 from air import history
+from air.search import Attempt
 from air.providers import Batch, collect
 
 
 def flight(code="EX42", landing="07:10", price=450):
     return c.Schedule(flights=code, origin="PEK", airport="LHR", terminal="T3",
                       departure_local="2027-03-25 02:00", landing_local="2027-03-25 " + landing, fare=price)
+
+
+def dated_legs():
+    def sector(number, origin, dest, dep, arr):
+        return c.tt.Leg(flight=number, origin=origin, destination=dest, terminal="T3" if dest == "LHR" else "",
+                        departure_local="2027-03-25 "+dep, arrival_local="2027-03-25 "+arr,
+                        source="https://example.org/schedule")
+    return [sector("EX42", "PEK", "LHR", "02:00", "07:10"),
+            sector("EX43", "PEK", "DOH", "01:00", "06:10"),
+            sector("EX44", "DOH", "LHR", "08:00", "12:10")]
 
 
 class Fixture:
@@ -54,17 +65,37 @@ class ProviderTests(unittest.TestCase):
         second["typical_departure_local"] = "unknown"
         self.assertIsNone(history.transfer_pattern([first, second], False))
 
+    def test_no_price_lookups_before_shortlisting(self):
+        backend = Fixture(425)
+        with patch.dict(c.BACKENDS, {"one": backend}, clear=True):
+            for legs in (None, [], dated_legs()[1:2], dated_legs()[:1]):
+                result = c.find_flights("Beijing", date="2027-03-25", airport="LHR",
+                                        providers=["one", "Booking.com"], route_legs=legs,
+                                        landing_period="evening")
+                self.assertFalse(result["pricing_ready"])
+                self.assertEqual(result["shortlisted_count"], 0)
+                self.assertNotIn("price_next", result["discovery"])
+                self.assertEqual(result["backend_requests"], 0)
+                self.assertTrue(result["search_plan"])
+                self.assertTrue(all(t["provider"] == c.PUBLISHED for t in result["search_plan"].values()))
+                log = c.FlightSearch(**result["search"])
+                self.assertTrue(all(t["provider"] == c.PUBLISHED for t in log.coverage()["pending_searches"]))
+                log.attempts.append(Attempt(id="DOH-LHR", provider="Booking.com", status="failed"))
+                with self.assertRaises(ValueError):
+                    log.coverage()
+            self.assertEqual(backend.calls, [])
+
     def test_merge_servers_and_preserve_privacy(self):
         a, b = Fixture(400), Fixture(360)
         with patch.dict(c.BACKENDS, {"one": a, "two": b}, clear=True):
-            plan = c.find_flights("Beijing", date="2027-03-25", airport="LHR", egate=True)
+            plan = c.find_flights("Beijing", date="2027-03-25", airport="LHR", egate=True, route_legs=dated_legs())
         self.assertNotIn("egate", str(a.calls))
         self.assertFalse(plan["search_plan"])
         self.assertEqual(plan["backend_requests"], len(a.calls) + len(b.calls))
-        self.assertEqual(len(plan["backend_offers"]), 4)
+        self.assertEqual(len(plan["backend_offers"]), 2)
         result = c.compare_itineraries([c.Schedule(**row) for row in plan["backend_offers"]],
                                        search=c.FlightSearch(**plan["search"]))
-        self.assertEqual(result["summary"]["duplicates_removed"], 3)
+        self.assertEqual(result["summary"]["duplicates_removed"], 1)
         self.assertEqual(result["recommended_offer"]["provider"], "two")
         self.assertTrue(result["planning_leads"])
 
@@ -72,7 +103,7 @@ class ProviderTests(unittest.TestCase):
         a = Fixture(None)
         with patch.dict(c.BACKENDS, {"one": a}, clear=True):
             plan = c.find_flights("Beijing", date="2027-03-25", airport="LHR",
-                                  providers=["one", "Booking.com"])
+                                  providers=["one", "Booking.com"], route_legs=dated_legs())
             self.assertTrue(all(key.startswith("Booking.com:") for key in plan["search_plan"]))
             self.assertNotIn("private diagnostic", str(plan))
             self.assertTrue(any(x["status"] == "failed" for x in plan["search"]["attempts"]))
@@ -84,14 +115,14 @@ class ProviderTests(unittest.TestCase):
         a = Fixture(None)
         with patch.object(a, "search", side_effect=TimeoutError("redact me")), patch.dict(
                 c.BACKENDS, {"example": a}, clear=True):
-            plan = c.find_flights("Beijing", date="2027-03-25", airport="LHR", via=["DOH"])
-        self.assertEqual(plan["backend_requests"], 4)  # nonstop, general, hub x 2
+            plan = c.find_flights("Beijing", date="2027-03-25", airport="LHR", via=["DOH"], route_legs=dated_legs())
+        self.assertEqual(plan["backend_requests"], 3)  # nonstop and two hub attempts
         self.assertNotIn("redact me", str(plan))
         self.assertFalse(c.FlightSearch(**plan["search"]).coverage()["retry_searches"])
 
     def test_limit_and_invalid_rows(self):
         search = c.FlightSearch(**c.find_flights("Beijing", date="2027-03-25",
-                                                airport="LHR", providers=["one"])["search"])
+                                                airport="LHR", providers=["one"], route_legs=dated_legs())["search"])
         a = Fixture(100)
         with patch.object(a, "search", return_value=Batch(currency="GBP", offers=[
                 flight(), flight().model_copy(update={"origin": "PVG"})])):

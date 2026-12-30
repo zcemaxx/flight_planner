@@ -41,7 +41,7 @@ LATE_MARGIN_MIN = 15
 MAX_FLIGHTS_TESTED = 20
 MAX_SHOPPING_OFFERS = 42  # Bound the number of external ground-journey lookups.
 MAX_LOCAL_OFFERS = 250
-WIDGET_VERSIONS = {"traveller": 7, "results": 9, "arrival": 2}
+WIDGET_VERSIONS = {"traveller": 9, "results": 9, "arrival": 2}
 
 
 def widget_uri(name, version):
@@ -68,7 +68,7 @@ Only ask for missing essentials in plain text if the widget is unavailable or a 
 Use origin and destination_city for cities. Only door_to_door needs a destination address.
 Plan a trip (flights_only) needs only a local arrival_date OR departure date (map date to find_flights.date),
 no address or time. Pass flex_days, landing_period, max_fare per person in GBP, party, checked_bags, egate
-and requested providers to find_flights. Pass rank_by to compare_itineraries. No FR24 for shopping.
+to find_flights. Include selected providers only with dated route_legs. Pass rank_by to compare_itineraries. No FR24 for shopping.
 For Door-to-door, only pass arrive_by when requested. For London shopping use find_flights then compare
 with destination. For known flights skip shopping, call plan_trip. Public transport is London TfL only.
 For car/taxi obtain road minutes and upper estimate to the exact address from a route planner, hotel
@@ -95,14 +95,20 @@ or inference from 24h reception. Omit policy and set lookup_complete=true on fai
 Compare at reception using returned door time(s) and route_source, or pickup_range + sourced road transfer,
 or landing and terminal details for TfL. Pass actual stay_date if known. No notifications after opening
 unless a late arrival requires action. Editable drafts only. Never send, book or request credentials.
-For shopping call find_flights FIRST. Build independent routes from history and dated schedules.
+A confirmed search with a Triplanner discovery summary already ran find_flights in the form.
+Use its departure_dates and allowed_hubs to check dated timetables next. Do not repeat discovery.
+For a text-only request or a missing summary call find_flights alone first without providers.
+Never run seller searches concurrently with discovery.
+Use only published timetable sources for discovery. Submit dated route_legs to find_flights with the
+selected providers. Only stage=pricing permits commercial searches, limited to the returned tasks.
+If no matches, show alternatives or historical leads without price checks.
 Use only discovery.allowed_hubs for each destination. Never search for or add any other hub.
 Work backwards from arrivals. Pass verified airline legs as route_legs, never invent dates or connections.
 Only then ask each selected provider for prices. Use the provider's native search for both dated legs
 together or verify both legs in a complete one-stop offer. Never add separate fares. Preserve partial responses
 as quote_pages in compare_itineraries, even without complete schedules. Show every currency as an ISO code.
 Search every returned local departure date. History is unverified.
-Use installed flight tools if available. Otherwise use host web search for official airline or airport
+Use host web search for official airline or airport
 timetables. Cite dated pages. If unavailable, give unverified planning leads and disclose gaps.
 After a flight or accommodation search, call
 check_search_coverage with all active logs. Record provider, id and outcome in the correct attempts list.
@@ -266,6 +272,9 @@ def _tool(fn):
            "predict_pickup": ARRIVAL_URI, "plan_trip": ARRIVAL_URI,
            "check_hotel_arrival": ARRIVAL_URI}.get(fn.__name__)
     meta = {"ui": {"resourceUri": uri}, "openai/outputTemplate": uri} if uri else None
+    if fn.__name__ == "find_flights":
+        # A form calls discovery directly. It returns data without opening another widget.
+        meta = {"ui": {"visibility": ["model", "app"]}, "openai/widgetAccessible": True}
     server.tool(meta=meta, annotations=ToolAnnotations(
         readOnlyHint=True, destructiveHint=False, openWorldHint=not local))(invoke)
     return checked
@@ -529,7 +538,8 @@ def find_flights(origin: str, date: str = "", destination: str = "", arrive_by: 
                  mode: Mode | None = None, arrival_date: str = "", flex_days: int = 0,
                  landing_period: LandingPeriod = "any", max_fare: float | None = None,
                  route_legs: list[tt.Leg] | None = None) -> dict[str, object]:
-    """Start here BEFORE price lookup. Supply origin and destination_city. Build direct and one-stop
+    """Start here alone BEFORE any price lookup. First omit providers. Only call sellers when
+    stage=pricing after supplying route_legs. Supply origin and destination_city. Build direct and one-stop
     routes backwards from arrivals. Include route_legs for dated airline legs with HTTPS sources,
     including hub legs. Reuse them at comparison. For date-only travel give arrival_date OR origin date,
     optional flex_days=1, landing_period and per-person max_fare in the comparison currency.
@@ -572,36 +582,42 @@ def find_flights(origin: str, date: str = "", destination: str = "", arrive_by: 
                               providers=providers or list(BACKENDS) or [PUBLISHED])
         historic = search.shortlist()
         discovery = routes.discover(search, route_legs or [], depart_after_local, late_margin_min, historic["hubs"])
-        search.target_fares(discovery["dated"]["candidates"])
+        candidates = discovery["dated"]["candidates"]
+        search.set_stage(candidates, bool(route_legs))
+        pricing = search.stage == "pricing"
+        if not pricing:
+            discovery.pop("price_next", None)
         tasks = search.tasks(search.providers, historic["hubs"])
-        collected = collect(search, tasks, BACKENDS)
+        collected = collect(search, tasks, BACKENDS if pricing else {})
+        if pricing:
+            instructions = (
+                "Price only shortlisted routes using the returned tasks. No general searches. "
+                "Use the exact local departure dates, airports and passengers. Search both nonstop legs "
+                "as one multi-city request or verify the identical one-stop journey. Never sum separate fares. "
+                "Keep backend_offers and their attempts. Use only remaining search_plan entries. "
+                "Log each provider, id and status. Recheck coverage and retry failed hubs once. "
+                "Preserve leg_dates, public search_url, route_label, raw stops and stop_scope in quote_pages. "
+                "Use default results and optional_sorts where supported. Mark incomplete results partial. "
+                "Pass the search, route_legs and quote_pages to compare_itineraries even without full offers. "
+                "Check whether to collect and re-check luggage and who pays for a missed connection.")
+        else:
+            instructions = (
+                "No commercial searches. Check direct flights and only discovery.allowed_hubs using public "
+                "airline or airport timetables for each local date. Work backwards from arrivals. "
+                "Call find_flights again with dated route_legs and selected sellers when available. "
+                "Only stage=pricing permits fare lookups. If no matching routes or seller access, "
+                "show dated alternatives or historical planning_leads with fares unavailable. "
+                "Never infer availability from schedules or repeat completed checks.")
         dates = [d.isoformat() for d in search.dates()]
         if len(dates) > 1:
             historic.pop("departure_date")
-        return dict(discovery=discovery, search=search.model_dump(mode="json"), departure_dates=dates, **collected,
+        return dict(stage=search.stage, pricing_ready=pricing,
+                    shortlisted_count=sum(item["preferred"] for item in candidates),
+                    discovery=discovery, search=search.model_dump(mode="json"), departure_dates=dates, **collected,
                     planning_leads=_planning_leads(search, historic.get("flights", [])),
                     planning_note="Historical routes only. Alerts simulate typical arrival on the target day. "
                     "Neither date, connection, seats nor fare is confirmed.",
-                    instructions="Check discovery first. Never look for additional hubs. Verify only direct flights and "
-                    "connections through discovery.allowed_hubs for each destination before pricing. Use route_legs to build "
-                    "routes independently. Respect the traveller's chosen sources. Otherwise use relevant accessible "
-                    "travel agencies or airlines. Pass their names as providers and map criteria.routes "
-                    "to a multi-city search with nonstop legs or check the same itinerary as a one-stop journey. "
-                    "For each provider preserve both local leg_dates, the search_url, route_label, raw stops and "
-                    "stop_scope (legs or journey). Use default results and optional_sorts when supported. Never add separate fares. "
-                    "Record incomplete clocks-only responses as partial. Return them as quote_pages to "
-                    "compare_itineraries even when itineraries is empty. No guessed arrival dates or flight numbers. "
-                    "Keep backend_offers and their reported attempts. Run only remaining search_plan tasks. "
-                    "Show unverified planning_leads separately when fewer than five eligible offers remain. "
-                    "Search every listed local departure date. Never reuse another day's flight. "
-                    "Keep date prefixes on IDs. Use available flight tools or sellers' public pages for fares and host web search "
-                    "for published schedules. Open official airline or airport pages, verify operating days "
-                    "and through connections. Cite source_url. Omit unknown fares. If web is unavailable "
-                    "record * unavailable and show planning_leads as unverified scenarios. Append provider, id, "
-                    "status and any error detail to search.attempts per task after its sorts. Call check_search_coverage "
-                    "after any flight or hotel plugin, run pending_searches and retry_searches and recheck. "
-                    "Disclose and omit offers with multiple transfers or unsupported airports. Never infer an empty "
-                    "search from a failure or an omitted route. Never infer seats or prices from a timetable.",
+                    instructions=instructions,
                     arrival_airports=list(airports), arrival_timezone=tt.airports()[airports[0]]["tz"],
                     public_transport=international.TRANSPORT if hub else None,
                     passport_assumption=(_assumption(passport, egate) if london(destination_city)
@@ -718,13 +734,19 @@ def find_flights(origin: str, date: str = "", destination: str = "", arrive_by: 
 def check_search_coverage(search: FlightSearch | None = None, hotel: HotelSearch | None = None) -> dict[str, object]:
     """Check after any public timetable or connected travel search. Supply the
     flight search from find_flights and/or a requested hotel stay with providers and dates.
-    Append provider, id (general-LHR, DXB-LGW or hotel), status and issue detail in each log.
+    Copy provider and id from the current task. Append status and issue detail in each log.
     Use results or empty for success, partial for incomplete results, failed for errors,
     unsupported for missing filters or id '*' with unavailable for an inaccessible provider.
-    Execute pending_searches via their native plugins, then recheck. No network calls or stored sessions."""
+    Check schedules only until stage=pricing. Execute only returned tasks, then recheck. Stateless."""
     if not search and not hotel:
         raise ValueError("Supply a flight search, a hotel stay or both")
     report = search_coverage(*(log for log in (search, hotel) if log is not None))
+    if search:
+        report["stage"] = search.stage
+        report["pricing_ready"] = search.stage == "pricing"
+        if not report["pricing_ready"]:
+            report["action"] = ("Check public timetables only for flights. Submit dated route_legs to "
+                                "find_flights before requesting fares. Keep hotel work separate.")
     if search and (report["gaps"] or report["empty"]):
         report["planning_leads"] = _fallback(search, [])
     return report

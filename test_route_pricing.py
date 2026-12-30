@@ -29,6 +29,16 @@ def log_for(result, unavailable=False):
     return c.FlightSearch(**dict(result["search"], attempts=attempts))
 
 
+def archived_log(**kw):
+    """Old saved general results may be read, but must never initiate another search."""
+    record = plan(**kw)["search"]
+    record.pop("stage")
+    record["providers"] = ["Booking.com"]
+    record["attempts"] = [dict(id=day + "/general-DXB", status="partial")
+                          for day in ("2027-03-30", DAY)]
+    return c.FlightSearch(**record)
+
+
 def quote(**fields):
     return Quote(**dict(dict(airlines=["Example"], departure_time="07:25", arrival_time="11:50",
                              stops=0, total_price={"amount": 300, "currency": "GBP"}), **fields))
@@ -67,7 +77,7 @@ class OpenProviderPricing(unittest.TestCase):
                                      route_legs=self.legs, quote_pages=list(pages))
 
     def test_open_fare_tasks_are_identical_across_sellers(self):
-        for legs in ([], self.legs):
+        for legs in ([DIRECT.model_copy(update={"arrival_local": DAY+" 12:10"})], self.legs):
             self.legs = legs
             jobs = self.make_plan(self.sources + ["Trip.com"])["search_plan"]
             by_seller = {}
@@ -176,7 +186,7 @@ class RoutePricing(unittest.TestCase):
     def setUpClass(cls):
         cls.legs = [DIRECT, ONWARD, INBOUND]
         cls.result = plan(cls.legs)
-        cls.log = log_for(plan())  # Legacy general searches before dated routes are supplied.
+        cls.log = archived_log()
 
     def compare(self, *pages, **kw):
         args = dict(search=self.log, quote_pages=list(pages), route_legs=self.legs)
@@ -192,7 +202,7 @@ class RoutePricing(unittest.TestCase):
         self.assertEqual(transfer["hub"], "DOH")
         self.assertTrue(transfer["preferred"])
         self.assertFalse(nonstop["preferred"])
-        self.assertTrue(all(t["sorts"] == ["BEST"] for t in plan()["search_plan"].values()))
+        self.assertTrue(all(t["tool"] == "web_search" for t in plan()["search_plan"].values()))
         self.assertEqual(len(self.result["search_plan"]), 1)
         data = self.compare(search=log_for(self.result, True))
         self.assertEqual(data["summary"]["different_date"], 0)
@@ -325,7 +335,7 @@ class RoutePricing(unittest.TestCase):
         self.assertIsNone(self.compare(page(q), currency="JPY")["recommended_offer"])
         wrong = q.model_copy(update={"arrival_date":date(2027, 4, 1)})
         self.assertEqual(self.compare(page(wrong))["pricing"]["matched_fares"], 0)
-        with_bags = log_for(plan(checked_bags=True))
+        with_bags = archived_log(checked_bags=True)
         self.assertIsNone(self.compare(page(q), search=with_bags, checked_bags=True)["recommended_offer"])
 
     def test_connection_needs_protected_ticket_and_minimum(self):

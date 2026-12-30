@@ -95,7 +95,7 @@ def collect(search: FlightSearch, tasks, adapters: dict[str, Adapter], currency=
     host, offers, used = {}, [], 0
     for task in tasks:
         name, query = task["provider"], task["id"]
-        if "unsupported" in task:
+        if "unsupported" in task or task.get("archived"):
             continue
         if name not in adapters:
             host[task_key(name, query)] = task.get("arguments", task)

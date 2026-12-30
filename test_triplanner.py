@@ -15,6 +15,23 @@ from air import history, live
 import usage
 
 
+def timetable_tasks(found):
+    """Index discovery queries by their unqualified id for single-source reports."""
+    assert found["stage"] == "discovery"
+    assert all(t["provider"] == c.PUBLISHED for t in found["search_plan"].values())
+    return {t["id"]: t for t in found["search_plan"].values()}
+
+
+def london_legs():
+    def dated(number, start, end, depart, arrive):
+        return dict(flight=number, origin=start, destination=end, terminal="T2" if end == "LHR" else "",
+                    departure_local="2026-12-23 "+depart,
+                    arrival_local="2026-12-23 "+arrive, source="https://example.org/airline")
+    return [dated("CA937", "PEK", "LHR", "14:30", "17:50"),
+            dated("EK307", "PEK", "DXB", "00:40", "05:30"),
+            dated("EK001", "DXB", "LHR", "07:45", "11:40")]
+
+
 def ride(line="elizabeth", start="2026-12-24T08:30", end="2026-12-24T09:20"):
     return dict(arrivalDateTime=end, duration=50, legs=[
         dict(departureTime=start, duration=50, mode={"id": "national-rail"},
@@ -183,8 +200,8 @@ class Trips(unittest.TestCase):
         found = c.find_flights("Shanghai", date="2026-12-23", airport="LGW", via=["DXB"], providers=["Trip.com"])
         record = found["search"]
         record["attempts"] = [dict(id=k, status="results" if k == "DXB-LGW" else "empty")
-                              for k in found["search_plan"]]
-        dubai = c.Schedule(flights="EX10 EX11", origin="PVG", airport="LGW", fare=800,
+                              for k in timetable_tasks(found)]
+        dubai = c.Schedule(source_url="https://example.org/schedule", flights="EX10 EX11", origin="PVG", airport="LGW", fare=800,
                            departure_local="2026-12-23 18:00", landing_local="2026-12-24 07:00",
                            hub="DXB", hub_arrival_local="2026-12-23 23:00",
                            hub_departure_local="2026-12-24 00:30", minimum_connection_min=60)
@@ -195,11 +212,11 @@ class Trips(unittest.TestCase):
 
     def test_add_address_without_rescheduling_or_losing_hubs(self):
         found = c.find_flights("Shanghai", date="2026-12-23", mode="flights_only", via=["DOH"], airport="LHR", providers=["Trip.com"])
-        self.assertIn("DOH-LHR", found["search_plan"])
+        self.assertIn("DOH-LHR", timetable_tasks(found))
         record = found["search"]
         record["attempts"] = [dict(id=k, status="results" if k == "DOH-LHR" else "empty")
-                              for k in found["search_plan"]]
-        flight = c.Schedule(origin="PVG", airport="LHR", terminal="T2", flights="EX1 EX2", fare=700,
+                              for k in timetable_tasks(found)]
+        flight = c.Schedule(source_url="https://example.org/schedule", origin="PVG", airport="LHR", terminal="T2", flights="EX1 EX2", fare=700,
                             hub="DOH", minimum_connection_min=50, departure_local="2026-12-23 12:00",
                             hub_arrival_local="2026-12-23 19:20", hub_departure_local="2026-12-23 21:00",
                             landing_local="2026-12-24 05:00")
@@ -331,19 +348,19 @@ class Trips(unittest.TestCase):
 
     def test_search_scope_and_failed_calls(self):
         result = c.find_flights("Beijing", "2026-12-23", airport="LGW", via=["Dubai"], long_layover=True, providers=["Trip.com"])
-        self.assertEqual(set(result["search_plan"]), {"general-LGW", "DXB-LGW"})
-        dubai = result["search_plan"]["DXB-LGW"]
+        self.assertEqual(set(timetable_tasks(result)), {"general-LGW", "DXB-LGW"})
+        dubai = timetable_tasks(result)["DXB-LGW"]
         self.assertEqual(dubai["criteria"]["arrival"], "LGW")
         self.assertEqual(dubai["criteria"]["transfer_airport"], "DXB")
         record = result["search"]
-        record["attempts"] = [dict(id=k, status="failed", detail="timeout") for k in result["search_plan"]]
+        record["attempts"] = [dict(id=k, status="failed", detail="timeout") for k in timetable_tasks(result)]
         check = c.check_search_coverage(c.FlightSearch(**record))
         self.assertFalse(check["complete"])
         self.assertFalse(check["ready_to_compare"])
         self.assertEqual(len(check["gaps"]), 2)
         record["attempts"].append(dict(id="general-LGW", status="empty"))
         check = c.check_search_coverage(c.FlightSearch(**record))
-        self.assertEqual(check["empty"], ["general-LGW"])
+        self.assertEqual(check["empty"], ["published schedules:general-LGW"])
         self.assertEqual([gap["id"] for gap in check["gaps"]], ["DXB-LGW"])
         self.assertFalse(check["complete"])
         record["attempts"].append(dict(id="unknown", status="results"))
@@ -385,6 +402,47 @@ class Transport(unittest.TestCase):
         self.assertEqual(r.status_code, 200)
         return r.json()["result"]["structuredContent"]
 
+    def test_beijing_dubai_shortlist_precedes_all_fare_requests(self):
+        args = dict(origin="Beijing", destination_city="Dubai", arrival_date="2027-03-31",
+                    landing_period="afternoon", mode="flights_only")
+        self.call("show_traveller_form", args)
+        first = self.call("find_flights", args)
+        sources = ["example fares", "Booking.com"]
+        early = self.call("find_flights", dict(args, providers=sources))
+        self.assertEqual(first["search_plan"], early["search_plan"])
+        self.assertFalse(first["pricing_ready"])
+        self.assertEqual(first["stage"], "discovery")
+        self.assertEqual(set(first["discovery"]["allowed_hubs"]), {"SIN", "DOH", "HKG"})
+        log = first["search"]
+        log["attempts"] = [dict(id=k, status="failed") for k in first["search_plan"]]
+        coverage = self.call("check_search_coverage", dict(search=log))
+        self.assertFalse(coverage["pricing_ready"])
+        self.assertTrue(coverage["retry_searches"])
+        self.assertTrue(all(t["provider"] == c.PUBLISHED for t in coverage["retry_searches"]))
+
+        def leg(number, start, end, dep, arr):
+            return dict(flight=number, origin=start, destination=end, departure_local="2027-03-31 "+dep,
+                        arrival_local="2027-03-31 "+arr, source="https://example.org/schedule")
+        legs = [leg("EX10", "PEK", "DXB", "07:25", "11:50"),
+                leg("EX11", "PEK", "SIN", "00:05", "06:25"),
+                leg("EX12", "PEK", "SIN", "00:25", "06:50"),
+                leg("EX13", "SIN", "DXB", "10:35", "13:45"),
+                leg("EX14", "PKX", "DOH", "01:45", "06:05"),
+                leg("EX15", "DOH", "DXB", "09:55", "12:10")]
+        partial = self.call("find_flights", dict(args, route_legs=legs[:3], providers=sources))
+        self.assertEqual(partial["stage"], "unpriced")
+        self.assertFalse(partial["pricing_ready"])
+        self.assertTrue(all(t["provider"] == c.PUBLISHED for t in partial["search_plan"].values()))
+        priced = self.call("find_flights", dict(args, route_legs=legs, providers=sources))
+        self.assertTrue(priced["pricing_ready"])
+        self.assertEqual(priced["stage"], "pricing")
+        self.assertEqual(priced["shortlisted_count"], 3)
+        self.assertEqual(len(priced["search_plan"]), 4)
+        self.assertEqual({(t["provider"], t["criteria"]["transfer_airport"])
+                          for t in priced["search_plan"].values()},
+                         {(p,h) for p in sources for h in ("DOH", "SIN")})
+        self.request.assert_not_called()
+
     def test_health_auth_and_date_question(self):
         self.assertEqual(self.client.get("/health").text, "ok")
         self.assertEqual(self.client.post("/internal/refresh").status_code, 403)
@@ -418,16 +476,16 @@ class Transport(unittest.TestCase):
                     self.assertTrue(any(f["airport"] == code and not f["hub"] for f in found["flights"]))
                     self.assertNotIn("LHR", found["arrival_airports"])
                     self.assertEqual(len(found["departure_dates"]), 2)
-                    for key, args in found["search_plan"].items():
+                    for key, args in timetable_tasks(found).items():
                         self.assertEqual(args["criteria"]["arrival"], code)
                         self.assertTrue(key.endswith("-"+code))
                     record = found["search"]
-                    self.assertIn("2026-12-24/"+transfer+"-"+code, found["search_plan"])
+                    self.assertIn("2026-12-24/"+transfer+"-"+code, timetable_tasks(found))
                     hits = {"2026-12-24/direct-"+code, "2026-12-24/"+transfer+"-"+code}
                     record["attempts"] = [dict(id=k, status="results" if k in hits else "empty")
-                                          for k in found["search_plan"]]
+                                          for k in timetable_tasks(found)]
                     self.assertTrue(self.call("check_search_coverage", {"search":record})["complete"])
-                    direct = dict(airport=code, origin="PVG", terminal=terminal, flights="EX12", fare=150,
+                    direct = dict(source_url="https://example.org/schedule", airport=code, origin="PVG", terminal=terminal, flights="EX12", fare=150,
                                   departure_local="2026-12-24 10:00", landing_local="2026-12-24 23:30")
                     via = dict(direct, hub=transfer, hub_arrival_local="2026-12-24 14:00", fare=250,
                                hub_departure_local="2026-12-24 16:00", minimum_connection_min=65,
@@ -528,7 +586,9 @@ class Transport(unittest.TestCase):
 
     def test_gulf_channel_survives_search_without_sending_it_to_providers(self):
         found = self.call("find_flights", dict(origin="PVG", airport="AUH", date="2026-12-24",
-                          mode="airport_arrival", egate=True, providers=["Trip.com", "Booking.com"]))
+                          mode="airport_arrival", egate=True, route_legs=[dict(flight="EX12", origin="PVG", destination="AUH",
+                          departure_local="2026-12-24 08:00", arrival_local="2026-12-24 12:00",
+                          source="https://example.org/schedule")], providers=["Trip.com", "Booking.com"]))
         self.assertNotIn("egate", json.dumps(found["search_plan"]))
         search = found["search"]
         self.assertIs(search["egate"], True)
@@ -642,7 +702,7 @@ class Transport(unittest.TestCase):
 
         listed = request("resources/list")["result"]["resources"]
         self.assertEqual({r["uri"] for r in listed}, {c.FORM_URI, c.RESULTS_URI, c.ARRIVAL_URI})
-        for kind, versions, current in (("traveller", range(1, 6), c.FORM_URI),
+        for kind, versions, current in (("traveller", range(1, c.WIDGET_VERSIONS["traveller"]), c.FORM_URI),
                                         ("results", range(1, 5), c.RESULTS_URI)):
             canonical, = request("resources/read", uri=current)["result"]["contents"]
             for version in versions:
@@ -678,13 +738,17 @@ class Transport(unittest.TestCase):
             self.assertIn(text, html)
         self.assertNotIn('type="time"', html)
         self.assertNotIn("INLINE_HOST", html)
+        discovery = next(t for t in tools if t["name"] == "find_flights")
+        self.assertEqual(discovery["_meta"]["ui"]["visibility"], ["model", "app"])
+        self.assertTrue(discovery["_meta"]["openai/widgetAccessible"])
+        self.assertNotIn("resourceUri", discovery["_meta"]["ui"])
         form = next(t for t in tools if t["name"] == "show_traveller_form")
         uri = form["_meta"]["ui"]["resourceUri"]
         response = self.client.post("/mcp", headers={"Accept": "application/json, text/event-stream"},
             json=dict(jsonrpc="2.0", id=4, method="resources/read", params=dict(uri=uri)))
         ui = response.json()["result"]["contents"][0]
         self.assertEqual(ui["mimeType"], "text/html;profile=mcp-app")
-        for text in ("ui/message", "Confirm and search", "ui/initialize", "ui/notifications/tool-result"):
+        for text in ("tools/call", "find_flights", "ui/message", "Confirm and search", "ui/initialize", "ui/notifications/tool-result"):
             self.assertIn(text, ui["text"])
         for text in ("Coming soon", "All supported airports", "LHR LGW STN LTN LCY SEN"):
             self.assertIn(text, ui["text"])
@@ -711,24 +775,24 @@ class Transport(unittest.TestCase):
     def test_flexible_dates_and_hubs(self):
         args = dict(providers=["Trip.com"], origin="Shanghai", arrive_by="2026-12-24 10:00", checked_bags=True)
         found = self.call("find_flights", args)
-        plan = found["search_plan"]
+        plan = timetable_tasks(found)
         self.assertEqual(set(found["departure_dates"]), {"2026-12-23", "2026-12-24"})
         for day in found["departure_dates"]:
             for key in ("DXB-LHR", "AUH-LHR", "DOH-LGW", "direct-LGW"):
                 self.assertEqual(plan[day+"/"+key]["criteria"]["departure_date"], day)
         fixed = self.call("find_flights", dict(args, date="2026-12-23"))
         self.assertEqual(fixed["departure_dates"], ["2026-12-23"])
-        self.assertIn("direct-LGW", fixed["search_plan"])
+        self.assertIn("direct-LGW", timetable_tasks(fixed))
         self.assertEqual(self.call("find_flights", dict(args, arrive_by="2027-01-01 10:00"))["departure_dates"],
                          ["2027-01-01", "2026-12-31"])
         search = found["search"]
         hits = {"2026-12-23/direct-LGW", "2026-12-24/direct-LGW", "2026-12-23/DOH-LHR"}
         search["attempts"] = [dict(id=k, status="results" if k in hits else "empty") for k in plan]
         search["attempts"].append(dict(id="2026-12-23/DXB-LGW", status="failed", detail="timeout"))
-        wed = dict(origin="PVG", flights="CA847", airport="LGW", terminal="N", fare=400,
+        wed = dict(source_url="https://example.org/schedule", origin="PVG", flights="CA847", airport="LGW", terminal="N", fare=400,
                    departure_local="2026-12-23 02:25", landing_london="2026-12-23 07:10")
         thu = dict(wed, departure_local="2026-12-24 02:25", landing_london="2026-12-24 07:10", fare=500)
-        doh = dict(origin="PVG", flights="QR869 QR103", airport="LHR", terminal="T4", fare=450,
+        doh = dict(source_url="https://example.org/schedule", origin="PVG", flights="QR869 QR103", airport="LHR", terminal="T4", fare=450,
                    departure_local="2026-12-23 18:20", landing_london="2026-12-24 05:55",
                    hub="DOH", hub_arrival_local="2026-12-23 23:50", hub_departure_local="2026-12-24 01:20")
         compare = dict(search=search, itineraries=[wed, doh], destination="SE1 1TL", checked_bags=True)
@@ -747,8 +811,8 @@ class Transport(unittest.TestCase):
             self.assertEqual(result["summary"]["unique_offers"], 3)
             hubs = result["hub_outcomes"]
             self.assertEqual(hubs["DOH"]["best"]["status"], "review")
-            self.assertEqual(hubs["DXB"]["searches"]["2026-12-23/DXB-LGW"], "failed")
-            self.assertEqual(hubs["AUH"]["searches"]["2026-12-23/AUH-LHR"], "empty")
+            self.assertEqual(hubs["DXB"]["searches"]["published schedules:2026-12-23/DXB-LGW"], "failed")
+            self.assertEqual(hubs["AUH"]["searches"]["published schedules:2026-12-23/AUH-LHR"], "empty")
             cheap = self.call("compare_itineraries", dict(compare, rank_by="cost"))
             self.assertEqual(cheap["recommended_offer"]["departure_local"], wed["departure_local"])
         self.request.assert_not_called()
@@ -772,10 +836,10 @@ class Transport(unittest.TestCase):
         search = found["search"]
         args = dict(search=search, party_size=3, checked_bags=True, itineraries=[])
         pending = self.call("compare_itineraries", args)
-        self.assertEqual(pending["hub_outcomes"]["DXB"]["searches"]["DXB-LHR"], "pending")
+        self.assertEqual(pending["hub_outcomes"]["DXB"]["searches"]["published schedules:DXB-LHR"], "pending")
         search["attempts"] = [dict(id=k, status="results" if k in
                               {"general-LHR", "direct-LHR", "DXB-LHR", "DOH-LHR", "HKG-LHR"} else "empty")
-                              for k in found["search_plan"]]
+                              for k in timetable_tasks(found)]
         search["attempts"].append(dict(id="SIN-LGW", status="failed", detail="timeout"))
         first = self.call("check_search_coverage", dict(search=search))
         self.assertEqual([r["id"] for r in first["retry_searches"]], ["SIN-LGW"])
@@ -783,7 +847,7 @@ class Transport(unittest.TestCase):
         self.assertEqual(self.call("check_search_coverage", dict(search=search))["retry_searches"], [])
         offers = args["itineraries"]
         for i in range(27):
-            offer = dict(origin="PVG", airport="LHR", flights=f"EX{i+100}",
+            offer = dict(source_url="https://example.org/schedule", origin="PVG", airport="LHR", flights=f"EX{i+100}",
                          departure_local="2026-12-24 11:10", landing_local="2026-12-25 06:30",
                          fare=1100+i, fare_scope="party_total")
             if i >= 6:
@@ -809,8 +873,8 @@ class Transport(unittest.TestCase):
         self.assertEqual(hubs["DXB"]["best"]["status"], "eligible")
         self.assertEqual(hubs["HKG"]["best"]["status"], "review")
         self.assertFalse(any(row.get("hub") == "ATH" for row in result["results"]))
-        self.assertEqual(hubs["SIN"]["searches"]["SIN-LGW"], "failed")
-        self.assertEqual(hubs["AUH"]["searches"]["AUH-LHR"], "empty")
+        self.assertEqual(hubs["SIN"]["searches"]["published schedules:SIN-LGW"], "failed")
+        self.assertEqual(hubs["AUH"]["searches"]["published schedules:AUH-LHR"], "empty")
         self.assertEqual(len(self.call("compare_itineraries", dict(args, search=None))["results"]), 27)
         self.request.assert_not_called()
 
@@ -834,7 +898,7 @@ class Transport(unittest.TestCase):
     def test_trip_search_coverage_over_mcp(self):
         found = self.call("find_flights", dict(providers=["Trip.com"], origin="Beijing", date="2026-12-23",
             passengers=dict(adults=1, children=1), checked_bags=True, passport="Chinese"))
-        plan, search = found["search_plan"], found["search"]
+        plan, search = timetable_tasks(found), found["search"]
         self.assertEqual(set(plan), {"general-LHR", "general-LGW", "direct-LHR", "direct-LGW",
                                      "DXB-LHR", "DXB-LGW", "AUH-LHR", "DOH-LHR", "DOH-LGW",
                                      "HKG-LHR", "SIN-LHR", "SIN-LGW"})
@@ -852,13 +916,13 @@ class Transport(unittest.TestCase):
         self.assertEqual(plan["AUH-LHR"]["criteria"]["transfer_airport"], "AUH")
         search["attempts"].append(dict(id="general-LHR", status="results"))
         check = self.call("check_search_coverage", dict(search=search))
-        self.assertEqual(set(check["pending"]), set(plan) - {"general-LHR"})
+        self.assertEqual({k.rpartition(":")[2] for k in check["pending"]}, set(plan) - {"general-LHR"})
         self.assertFalse(check["ready_to_compare"])
-        self.assertEqual(check["next_request"], plan[check["pending"][0]]["criteria"])
-        direct = dict(origin="PEK", flights="CA937", airport="LHR", terminal="T2", fare=1100,
+        self.assertEqual(check["next_request"], plan[check["pending"][0].rpartition(":")[2]]["criteria"])
+        direct = dict(source_url="https://example.org/schedule", origin="PEK", flights="CA937", airport="LHR", terminal="T2", fare=1100,
                       departure_local="2026-12-23 14:30", landing_london="2026-12-23 17:50")
         def connection(flights, origin, hub, depart, arrive, onward, land, fare):
-            return dict(origin=origin, flights=flights, airport="LHR", terminal="T3", fare=fare,
+            return dict(source_url="https://example.org/schedule", origin=origin, flights=flights, airport="LHR", terminal="T3", fare=fare,
                         departure_local="2026-12-23 "+depart, landing_london=land,
                         hub=hub, hub_arrival_local=arrive, hub_departure_local=onward)
         offers = [direct, connection("EY889 EY061", "PKX", "AUH", "20:00", "2026-12-24 01:05",
@@ -869,7 +933,7 @@ class Transport(unittest.TestCase):
                     currency="USD", party_size=2, checked_bags=True)
         blocked = self.call("compare_itineraries", args)
         self.assertIsNone(blocked["recommended"])
-        self.assertIn("DXB-LHR", blocked["coverage"]["pending"])
+        self.assertIn("published schedules:DXB-LHR", blocked["coverage"]["pending"])
         hits = {"direct-LHR", "AUH-LHR", "DXB-LHR"}
         search["attempts"].extend(dict(id=k, status="results" if k in hits else "empty")
                                   for k in plan if k != "general-LHR")
@@ -893,29 +957,29 @@ class Transport(unittest.TestCase):
 
     def test_switch_providers_and_keep_hotel_work_separate(self):
         found = self.call("find_flights", dict(origin="Beijing", airport="LHR", date="2026-12-23",
-                          via=["DXB"], providers=["Booking.com"], checked_bags=True))
-        self.assertEqual(set(found["search_plan"]), {"Booking.com:general-LHR", "Booking.com:direct-LHR", "Booking.com:DXB-LHR"})
+                          via=["DXB"], route_legs=london_legs(), providers=["Booking.com"], checked_bags=True))
+        connection = "2026-12-23/DXB-LHR-PEK-2026-12-23"
+        self.assertEqual(set(found["search_plan"]), {"Booking.com:direct-LHR", "Booking.com:"+connection})
         search = found["search"]
-        search["attempts"] = [dict(id="general-LHR", provider="booking", status="results"),
-                              dict(id="DXB-LHR", provider="booking", status="unsupported"),
-                              dict(id="general-LHR", provider="Expedia", status="empty")]
+        search["attempts"] = [dict(id=connection, provider="booking", status="unsupported"),
+                              dict(id="direct-LHR", provider="Expedia", status="empty")]
         hotel = dict(destination="London", check_in="2026-12-24", check_out="2026-12-26", adults=2,
                      providers=["Booking.com", "Expedia"],
                      attempts=[dict(id="hotel", provider="Expedia", status="results")])
         review = self.call("check_search_coverage", dict(search=search, hotel=hotel))
         self.assertFalse(review["ready_to_compare"])
-        self.assertEqual(set(review["pending"]), {"Booking.com:direct-LHR", "Expedia:direct-LHR",
-                                                 "Expedia:DXB-LHR", "Booking.com:hotel"})
+        self.assertEqual(set(review["pending"]), {"Booking.com:direct-LHR",
+                                                 "Expedia:"+connection, "Booking.com:hotel"})
         self.assertEqual(review["gaps"][0]["status"], "unsupported")
-        self.assertEqual(review["gaps"][0]["id"], "DXB-LHR")
+        self.assertEqual(review["gaps"][0]["id"], connection)
         jobs = {(j["provider"], j["id"]): j for j in review["pending_searches"]}
         self.assertEqual(jobs["Booking.com", "hotel"]["tool"], "accommodations_search_v2")
         self.assertEqual(jobs["Booking.com", "hotel"]["criteria"]["adults"], 2)
         self.assertIsNone(jobs["Booking.com", "direct-LHR"]["tool"])
         self.assertTrue(jobs["Booking.com", "direct-LHR"]["criteria"]["non_stop_only"])
         self.assertTrue(jobs["Booking.com", "direct-LHR"]["criteria"]["checked_bags"])
-        self.assertIsNone(jobs["Expedia", "DXB-LHR"]["tool"])
-        self.assertEqual(jobs["Expedia", "DXB-LHR"]["criteria"]["transfer_airport"], "DXB")
+        self.assertIsNone(jobs["Expedia", connection]["tool"])
+        self.assertEqual(jobs["Expedia", connection]["criteria"]["transfer_airport"], "DXB")
         self.assertNotIn("Trip.com", str(review))
         search["attempts"].append(dict(id="Booking.com:direct-LHR", status="empty"))
         search["attempts"].append(dict(id="*", provider="expedia.com", status="unavailable"))
@@ -924,9 +988,9 @@ class Transport(unittest.TestCase):
         self.assertEqual(done["pending"], [])
         self.assertTrue(done["ready_to_compare"])
         self.assertFalse(done["complete"])
-        self.assertIn("Expedia:general-LHR", done["empty"])
+        self.assertIn("Expedia:direct-LHR", done["empty"])
         self.assertIn("Expedia:hotel", done["completed"])
-        self.assertEqual(sum(g["status"] == "unavailable" for g in done["gaps"]), 2)
+        self.assertEqual(sum(g["status"] == "unavailable" for g in done["gaps"]), 1)
         self.request.assert_not_called()
 
     def test_hotel_only_and_other_native_plugins(self):
@@ -945,10 +1009,8 @@ class Transport(unittest.TestCase):
 
     def test_cross_provider_hits_checked_before_deduplication(self):
         search = self.call("find_flights", dict(origin="Beijing", date="2026-12-23", airport="LHR",
-                           via=["DXB"], providers=["Trip.com", "Booking.com"]))["search"]
-        search["attempts"] = [dict(id=task, provider=p, status="results") for p in search["providers"]
-                              for task in ("general-LHR", "direct-LHR")]
-        search["attempts"].extend(dict(id="DXB-LHR", provider=p, status="empty") for p in search["providers"])
+                           via=["DXB"], route_legs=london_legs()[:1], providers=["Trip.com", "Booking.com"]))["search"]
+        search["attempts"] = [dict(id="direct-LHR", provider=p, status="results") for p in search["providers"]]
         offer = dict(flights="CA937", origin="PEK", airport="LHR", terminal="T2", fare=550,
                      departure_local="2026-12-23 14:30", landing_london="2026-12-23 17:50", provider="Trip.com")
         args = dict(search=search, itineraries=[offer], destination="London Bridge", currency="USD")

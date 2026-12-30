@@ -211,6 +211,8 @@ class FlightSearch(SearchLog):
     airport: str = ""
     via: list[str] | None = None
     long_layover: bool = False
+    # Older saved comparisons have no stage. Keep their reported general results read-only.
+    stage: Literal["discovery", "pricing", "unpriced"] | None = None
     fare_routes: list[FareRoute] = Field(default_factory=list, max_length=250,
         validation_alias=AliasChoices("fare_routes", "booking_routes"))
     fare_direct: list[str] = Field(default_factory=list, max_length=32,
@@ -230,6 +232,17 @@ class FlightSearch(SearchLog):
                 direct[self.query_id(day, "direct", item["airport"])] = None
         self.fare_routes = list(routes)
         self.fare_direct = list(direct)
+
+    def set_stage(self, candidates, has_legs):
+        """Select search work only after applying the local arrival and transfer filters."""
+        self.target_fares(candidates)
+        sellers = [p for p in self.providers if p != PUBLISHED]
+        if sellers and (self.fare_routes or self.fare_direct):
+            self.stage = "pricing"
+            self.providers = sellers
+        else:
+            self.stage = "unpriced" if has_legs else "discovery"
+            self.providers = [PUBLISHED]
 
     @model_validator(mode="after")
     def valid_window(self):
@@ -301,30 +314,44 @@ class FlightSearch(SearchLog):
 
     def tasks(self, providers, hubs=None):
         hubs = self.shortlist()["hubs"] if hubs is None else hubs
+        targets = bool(self.fare_routes or self.fare_direct)
+        if self.stage == "pricing" and not targets:
+            raise ValueError("Run find_flights with dated route_legs before pricing")
+        if self.stage in ("discovery", "unpriced") and any(p != PUBLISHED for p in providers):
+            raise ValueError("Use only timetable checks until find_flights returns pricing tasks")
         for provider in dict.fromkeys(providers):
             requests = self.plan(hubs)
-            if provider != PUBLISHED and (self.fare_routes or self.fare_direct):
+            if provider != PUBLISHED:
+                if not targets:
+                    # Read previously reported pre-1.9.4 results for comparison only.
+                    # They cannot generate pending work or retries.
+                    for name, key, _ in self.reports()[1]:
+                        if name == provider and key in requests:
+                            yield dict(kind="flight", provider=provider, id=key, archived=True,
+                                       criteria=requests[key])
+                    continue
+                for key in dict.fromkeys(self.fare_direct):
+                    if key not in requests or not requests[key].get("non_stop_only"):
+                        raise ValueError("Use a shortlisted nonstop search ID")
+                    yield self.fare_task(provider, key, requests[key])
                 for route in dict.fromkeys(self.fare_routes):
                     yield self.fare_task(provider, route.task_id, route.criteria(self, hubs))
-                requests = {key: args for key, args in requests.items()
-                            if key in self.fare_direct}
+                continue
             for key, criteria in requests.items():
-                if provider == PUBLISHED:
-                    via = criteria.get("transfer_airport")
-                    allowed = sorted(code for code, destinations in hubs.items()
-                                     if criteria["arrival"] in destinations)
-                    criteria["allowed_hubs"] = allowed
-                    if via:
-                        route = f"via {via}"
-                    elif criteria.get("non_stop_only") or not allowed:
-                        route = "nonstop"
-                    else:
-                        route = ("via " if self.long_layover else "nonstop or via ") + ", ".join(allowed) + " only"
-                    query = (f"{self.origin} to {criteria['arrival']} {route} "
-                             f"{criteria['departure_date']} official airline timetable")
-                    yield dict(kind="flight", provider=provider, id=key, tool="web_search", query=query, criteria=criteria)
-                    continue
-                yield self.fare_task(provider, key, criteria)
+                via = criteria.get("transfer_airport")
+                allowed = sorted(code for code, destinations in hubs.items()
+                                 if criteria["arrival"] in destinations)
+                criteria["allowed_hubs"] = allowed
+                if via:
+                    route = f"via {via}"
+                elif criteria.get("non_stop_only") or not allowed:
+                    route = "nonstop"
+                else:
+                    route = ("via " if self.long_layover else "nonstop or via ") + ", ".join(allowed) + " only"
+                query = (f"{self.origin} to {criteria['arrival']} {route} "
+                         f"{criteria['departure_date']} official airline timetable")
+                yield dict(kind="flight", provider=provider, id=key, tool="web_search", query=query, criteria=criteria)
+
 
     @staticmethod
     def fare_task(provider, key, criteria):
@@ -374,8 +401,10 @@ def search_coverage(*logs):
                              detail=attempt.detail if attempt else task["unsupported"]))
     kinds = {t["kind"] for t in tasks.values()}
     usable = {tasks[k]["kind"] for k in completed} | {g["kind"] for g in gaps if g["status"] == "partial"}
-    ready = not pending and usable == kinds
-    if pending:
+    ready = bool(tasks) and not pending and usable == kinds
+    if not tasks:
+        action = "Start a fresh timetable search with find_flights."
+    elif pending:
         action = ("Run each pending_searches item with its named provider, then recheck. "
                   "Use host web search for published schedules. Otherwise use arguments or map criteria to the installed tool's schema. "
                   "For a null tool use the matching provider's available search tool or public search page. "
@@ -389,7 +418,7 @@ def search_coverage(*logs):
     # Server retries already appear in the log. Offer exactly one host retry for
     # a failed targeted hub query, never for a successful empty response.
     retries = [t for key, t in tasks.items()
-               if t["kind"] == "flight" and "unsupported" not in t
+               if t["kind"] == "flight" and not t.get("archived") and "unsupported" not in t
                and t["id"].split("/")[-1].split("-")[0] not in ("direct", "general")
                and failures.get(key) == 1 and latest[key].status == "failed"]
     if retries:
@@ -398,5 +427,5 @@ def search_coverage(*logs):
     return dict(completed=completed, empty=empty, gaps=gaps, pending=pending,
                 pending_searches=[tasks[key] for key in pending],
                 retry_searches=retries,
-                complete=not pending and not gaps, ready_to_compare=ready,
+                complete=bool(tasks) and not pending and not gaps, ready_to_compare=ready,
                 next_request=first.get("arguments", first.get("criteria")), action=action)
