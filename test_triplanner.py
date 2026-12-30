@@ -194,13 +194,13 @@ class Trips(unittest.TestCase):
         self.journey.assert_not_called()
 
     def test_add_address_without_rescheduling_or_losing_hubs(self):
-        found = c.find_flights("Shanghai", date="2026-12-23", mode="flights_only", via=["ATH"], airport="LHR", providers=["Trip.com"])
-        self.assertIn("ATH-LHR", found["search_plan"])
+        found = c.find_flights("Shanghai", date="2026-12-23", mode="flights_only", via=["DOH"], airport="LHR", providers=["Trip.com"])
+        self.assertIn("DOH-LHR", found["search_plan"])
         record = found["search"]
-        record["attempts"] = [dict(id=k, status="results" if k == "ATH-LHR" else "empty")
+        record["attempts"] = [dict(id=k, status="results" if k == "DOH-LHR" else "empty")
                               for k in found["search_plan"]]
         flight = c.Schedule(origin="PVG", airport="LHR", terminal="T2", flights="EX1 EX2", fare=700,
-                            hub="ATH", minimum_connection_min=50, departure_local="2026-12-23 12:00",
+                            hub="DOH", minimum_connection_min=50, departure_local="2026-12-23 12:00",
                             hub_arrival_local="2026-12-23 19:20", hub_departure_local="2026-12-23 21:00",
                             landing_local="2026-12-24 05:00")
         args = dict(search=c.FlightSearch(**record), itineraries=[flight], arrive_by="2026-12-24 11:00")
@@ -210,7 +210,7 @@ class Trips(unittest.TestCase):
         later = c.compare_itineraries(**args, destination="London Bridge")
         self.assertEqual(later["mode"], "door_to_door")
         self.assertEqual(later["coverage"], initial["coverage"])
-        self.assertEqual(later["hub_outcomes"]["ATH"]["best"]["arrive"], "09:20")
+        self.assertEqual(later["hub_outcomes"]["DOH"]["best"]["arrive"], "09:20")
         self.journey.assert_called()
 
     def test_withheld_and_midnight(self):
@@ -412,7 +412,8 @@ class Transport(unittest.TestCase):
                     modelled = code in ("DXB", "AUH", "DOH")
                     self.assertIs(form["egate"], True if modelled else None)
                     self.assertEqual(form["public_transport"], "Coming soon")
-                    found = self.call("find_flights", dict(criteria, providers=["Trip.com"], via=["BKK"]))
+                    transfer = "HKG" if code == "DOH" else "DOH"
+                    found = self.call("find_flights", dict(criteria, providers=["Trip.com"], via=[transfer]))
                     self.assertEqual(found["arrival_airports"], [code])
                     self.assertTrue(any(f["airport"] == code and not f["hub"] for f in found["flights"]))
                     self.assertNotIn("LHR", found["arrival_airports"])
@@ -421,20 +422,20 @@ class Transport(unittest.TestCase):
                         self.assertEqual(args["segments"][0]["arriveLocations"], [{"name": code}])
                         self.assertTrue(key.endswith("-"+code))
                     record = found["search"]
-                    self.assertIn("2026-12-24/BKK-"+code, found["search_plan"])
-                    hits = {"2026-12-24/direct-"+code, "2026-12-24/BKK-"+code}
+                    self.assertIn("2026-12-24/"+transfer+"-"+code, found["search_plan"])
+                    hits = {"2026-12-24/direct-"+code, "2026-12-24/"+transfer+"-"+code}
                     record["attempts"] = [dict(id=k, status="results" if k in hits else "empty")
                                           for k in found["search_plan"]]
                     self.assertTrue(self.call("check_search_coverage", {"search":record})["complete"])
                     direct = dict(airport=code, origin="PVG", terminal=terminal, flights="EX12", fare=150,
                                   departure_local="2026-12-24 10:00", landing_local="2026-12-24 23:30")
-                    via = dict(direct, hub="BKK", hub_arrival_local="2026-12-24 14:00", fare=250,
+                    via = dict(direct, hub=transfer, hub_arrival_local="2026-12-24 14:00", fare=250,
                                hub_departure_local="2026-12-24 16:00", minimum_connection_min=65,
                                flights="EX13 EX14")
                     compared = self.call("compare_itineraries", dict(search=record, checked_bags=True,
                                          itineraries=[direct,via], passport="GB", exit_walk_min=12))
                     self.assertEqual(compared["recommended_offer"]["airport"], code)
-                    self.assertEqual(compared["hub_outcomes"]["BKK"]["eligible"], 1)
+                    self.assertEqual(compared["hub_outcomes"][transfer]["eligible"], 1)
                     self.assertEqual(compared["public_transport"], "Coming soon")
                     self.assertIsNone(compared["passport_assumption"])
                     row = compared["results"][0]
@@ -796,17 +797,18 @@ class Transport(unittest.TestCase):
         offers.append(dict(offers[0], fare=80, fare_scope="per_person"))
         offers[4].update(fare=70, fare_scope="unknown")
         result = self.call("compare_itineraries", args)
-        self.assertEqual(result["summary"]["unique_offers"], 27)
+        self.assertEqual(result["summary"]["unique_offers"], 22)
+        self.assertEqual(result["summary"]["outside_network"], 5)
         self.assertEqual(result["summary"]["duplicates_removed"], 1)
         self.assertTrue(all(not r["hub"] for r in result["results"][:5]))
         self.assertEqual(result["recommended_offer"]["fare"], 1100)
         self.assertEqual(result["recommended_offer"]["fare_scope"], "party_total")
         self.assertTrue(all(not r.get("route") for r in result["results"]))
         hubs = result["hub_outcomes"]
-        self.assertEqual(set(hubs), {"AUH", "DXB", "DOH", "HKG", "SIN", "ATH"})
+        self.assertEqual(set(hubs), {"AUH", "DXB", "DOH", "HKG", "SIN"})
         self.assertEqual(hubs["DXB"]["best"]["status"], "eligible")
         self.assertEqual(hubs["HKG"]["best"]["status"], "review")
-        self.assertEqual(hubs["ATH"]["best"]["status"], "excluded")
+        self.assertFalse(any(row.get("hub") == "ATH" for row in result["results"]))
         self.assertEqual(hubs["SIN"]["searches"]["SIN-LGW"], "failed")
         self.assertEqual(hubs["AUH"]["searches"]["AUH-LHR"], "empty")
         self.assertEqual(len(self.call("compare_itineraries", dict(args, search=None))["results"]), 27)
@@ -879,11 +881,11 @@ class Transport(unittest.TestCase):
         with patch.object(c.gp, "plan", return_value=dict(options=[dict(meets_buffer=True, slack_min=45)],
                           airside=[], destination_matched="The Shard", alternative_places=[], verdict="OK")) as route:
             result = self.call("compare_itineraries", args)
-            self.assertEqual(route.call_count, 4)
+            self.assertEqual(route.call_count, 3)
         self.assertEqual(result["recommended"], "CA937")
         self.assertEqual(result["results"][0]["fare"], 1080)
-        self.assertEqual(result["summary"], dict(unique_offers=4, duplicates_removed=2, eligible=1,
-                         review=3, excluded=0, unavailable=0, different_date=0, meets_buffer=4))
+        self.assertEqual(result["summary"], dict(unique_offers=3, duplicates_removed=2, eligible=1,
+                         review=2, excluded=0, unavailable=0, different_date=0, meets_buffer=3, outside_network=1))
         self.assertEqual(self.call("compare_itineraries", dict(args, party_size=1))["source"], "input")
         self.request.assert_not_called()
 

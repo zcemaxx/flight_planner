@@ -32,7 +32,7 @@ import arrival_check as ac
 import ground_plan as gp
 import services
 import tfl_api as tfl
-from air import alerts
+from air import alerts, routes, quotes
 from air.providers import Schedule, collect, BACKENDS
 from air.search import LandingPeriod
 from ground import hotel
@@ -41,7 +41,7 @@ LATE_MARGIN_MIN = 15
 MAX_FLIGHTS_TESTED = 20
 MAX_SHOPPING_OFFERS = 42  # Bound the number of external ground-journey lookups.
 MAX_LOCAL_OFFERS = 250
-WIDGET_VERSIONS = {"traveller": 7, "results": 7, "arrival": 2}
+WIDGET_VERSIONS = {"traveller": 7, "results": 8, "arrival": 2}
 
 
 def widget_uri(name, version):
@@ -95,7 +95,13 @@ or inference from 24h reception. Omit policy and set lookup_complete=true on fai
 Compare at reception using returned door time(s) and route_source, or pickup_range + sourced road transfer,
 or landing and terminal details for TfL. Pass actual stay_date if known. No notifications after opening
 unless a late arrival requires action. Editable drafts only. Never send, book or request credentials.
-For shopping, search every returned local departure date. History is unverified.
+For shopping call find_flights FIRST. Build independent routes from history and dated schedules.
+Use only discovery.allowed_hubs for each destination. Never search for or add any other hub.
+Work backwards from arrivals. Pass verified airline legs as route_legs, never invent dates or connections.
+Only then ask Booking.com for prices for each search_plan task and sort. Send criteria.routes together
+as one multi-city search with non_stop_only=true for each leg. Preserve partial responses
+as quote_pages in compare_itineraries, even without complete schedules. Show every currency as an ISO code.
+Search every returned local departure date. History is unverified.
 Use installed flight tools if available. Otherwise use host web search for official airline or airport
 timetables. Cite dated pages. If unavailable, give unverified planning leads and disclose gaps.
 After a flight or accommodation search, call
@@ -103,7 +109,7 @@ check_search_coverage with all active logs. Record provider, id and outcome in t
 Run pending_searches and retry_searches via the provider's native tool and recheck. Retry a failed hub once.
 Show planning_leads separately if dated results are sparse, even with an installed provider.
 Use only selected providers. Report unavailable plugins and unsupported filters. Never invent a call.
-Pass the same search and ALL dated offers including every hub with provider and fare_scope to
+Pass the same search and dated offers from allowed routes with provider and fare_scope to
 compare_itineraries even without an address. Reuse the offers when adding a hotel later. Only direct or
 one-transfer trips are supported. Default to arrival_day for a deadline. Quote the recommended_offer with exact
 dates. Show midnight_reminder for early departures. Never move a fare or flight to an unverified date.
@@ -521,11 +527,14 @@ def find_flights(origin: str, date: str = "", destination: str = "", arrive_by: 
                  egate: bool | None = None, passengers: Party | None = None,
                  providers: list[Provider] | None = None, destination_city: str = "",
                  mode: Mode | None = None, arrival_date: str = "", flex_days: int = 0,
-                 landing_period: LandingPeriod = "any", max_fare: float | None = None) -> dict[str, object]:
-    """Supply origin and destination_city. For date-only travel give arrival_date OR origin date,
+                 landing_period: LandingPeriod = "any", max_fare: float | None = None,
+                 route_legs: list[tt.Leg] | None = None) -> dict[str, object]:
+    """Start here BEFORE price lookup. Supply origin and destination_city. Build direct and one-stop
+    routes backwards from arrivals. Include route_legs for dated airline legs with HTTPS sources,
+    including hub legs. Reuse them at comparison. For date-only travel give arrival_date OR origin date,
     optional flex_days=1, landing_period and per-person max_fare in the comparison currency.
     For a door deadline use arrive_by YYYY-MM-DD HH:MM instead of arrival_date.
-    No address needed. LHR, LGW, DXB, DOH, AUH, HKG and SIN are enabled. Use via for transfer IATA codes.
+    No address needed. LHR, LGW, DXB, DOH, AUH, HKG and SIN are enabled. Use via only to narrow database hubs.
     Omit date to search departures on both the deadline date and the day before. Supply date YYYY-MM-DD
     only for an explicitly fixed origin departure day or if no deadline. Include passengers
     (default one adult) and checked_bags. Omit airport for all covered arrivals.
@@ -549,6 +558,8 @@ def find_flights(origin: str, date: str = "", destination: str = "", arrive_by: 
         airport = airports[0]
     day = (datetime.strptime(date or arrival_date, "%Y-%m-%d").date() if date or arrival_date
            else _when(arrive_by, airport=airports[0]).date())
+    if scheduled_legs is not None and route_legs is not None:
+        raise ValueError("Use route_legs for shopping or scheduled_legs for legacy planning, not both")
     if scheduled_legs is None:
         search = FlightSearch(origin=origin, departure_date=day, passengers=passengers or Party(),
                               destination_city=destination_city, mode=mode,
@@ -559,23 +570,36 @@ def find_flights(origin: str, date: str = "", destination: str = "", arrive_by: 
                               checked_bags=checked_bags, airport=airport, via=via, long_layover=long_layover,
                               providers=providers or list(BACKENDS) or [PUBLISHED])
         historic = search.shortlist()
+        discovery = routes.discover(search, route_legs or [], depart_after_local, late_margin_min, historic["hubs"])
+        if "Booking.com" in search.providers:
+            search.target_booking(discovery["dated"]["candidates"])
         tasks = search.tasks(search.providers, historic["hubs"])
         collected = collect(search, tasks, BACKENDS)
+        for task in collected["search_plan"].values():
+            if task.get("tool") == "flights_search":
+                task.setdefault("sorts", ["BEST"] if task["criteria"].get("non_stop_only") else list(quotes.SORTS))
         dates = [d.isoformat() for d in search.dates()]
         if len(dates) > 1:
             historic.pop("departure_date")
-        return dict(search=search.model_dump(mode="json"), departure_dates=dates, **collected,
+        return dict(discovery=discovery, search=search.model_dump(mode="json"), departure_dates=dates, **collected,
                     planning_leads=_planning_leads(search, historic.get("flights", [])),
                     planning_note="Historical routes only. Alerts simulate typical arrival on the target day. "
                     "Neither date, connection, seats nor fare is confirmed.",
-                    instructions="Keep backend_offers and their reported attempts. Run only remaining search_plan tasks. "
+                    instructions="Check discovery first. Never look for additional hubs. Verify only direct flights and "
+                    "connections through discovery.allowed_hubs for each destination before pricing. Use route_legs to build "
+                    "routes independently. For Booking.com use the updated plan after supplying route_legs. "
+                    "Send each criteria.routes array unchanged in one flights_search with non_stop_only=true. "
+                    "Use listed sorts. Keep the complete search_url, raw stops and route_label in quote_pages. "
+                    "Record incomplete clocks-only responses as partial. Return them as quote_pages to "
+                    "compare_itineraries even when itineraries is empty. No guessed arrival dates or flight numbers. "
+                    "Keep backend_offers and their reported attempts. Run only remaining search_plan tasks. "
                     "Show unverified planning_leads separately when fewer than five eligible offers remain. "
                     "Search every listed local departure date. Never reuse another day's flight. "
                     "Keep date prefixes on IDs. Use installed providers' native tools or host web search "
                     "for published schedules. Open official airline or airport pages, verify operating days "
                     "and through connections. Cite source_url. Omit unknown fares. If web is unavailable "
                     "record * unavailable and show planning_leads as unverified scenarios. Append provider, id, "
-                    "status and any error detail to search.attempts after each query. Call check_search_coverage "
+                    "status and any error detail to search.attempts per task after its sorts. Call check_search_coverage "
                     "after any flight or hotel plugin, run pending_searches and retry_searches and recheck. "
                     "Disclose and omit offers with multiple transfers or unsupported airports. Never infer an empty "
                     "search from a failure or an omitted route. Never infer seats or prices from a timetable.",
@@ -734,7 +758,7 @@ def _brief(row):
             "reason", "slack_min", "midnight_reminder", "fare", "fare_scope", "hub", "provider", "source_url",
             "arrival_day_match", "landing_local", "exit_local", "connection_min", "duration_min",
             "pickup_local", "range_local", "be_there", "pickup_note", "immigration", "border_alert",
-            "landing_preference_match", "terminal")
+            "landing_preference_match", "terminal", "display_fare", "connection_warning")
     brief = {k: row[k] for k in keys if row.get(k) is not None}
     if route := row.get("route"):
         brief.update(arrive_date=route.get("arrive_date"), arrive=route.get("arrive"))
@@ -778,8 +802,14 @@ def compare_itineraries(itineraries: list[Schedule], destination: str = "", arri
                         egate: bool | None = None, departure_date: str = "", shortlist: list[str] | None = None,
                         party_size: int = 1, avoid_lines: list[str] | None = None,
                         search: FlightSearch | None = None, destination_city: str = "",
-                        mode: Mode | None = None, exit_walk_min: int = 10) -> dict[str, object]:
-    """Compare ALL dated offers including every hub even if destination (address) is omitted.
+                        mode: Mode | None = None, exit_walk_min: int = 10,
+                        route_legs: list[tt.Leg] | None = None,
+                        quote_pages: list[quotes.QuotePage] | None = None) -> dict[str, object]:
+    """Reuse search and route_legs from find_flights. Supply Booking.com quote_pages with
+    task, sort_by, search_url and flight_offers (airlines, departure_time, arrival_time, stops,
+    total_price amount/currency). For multi-city include the original search_url, route_label and raw
+    stops (zero means each leg is nonstop). Omit opaque IDs and unknown dates. Use itineraries=[] if needed.
+    Compare direct and allowed hub offers even if destination (address) is omitted.
     flights_only compares landing, airport_arrival estimates London exit or international chauffeur
     pickup. door_to_door requires a London address. Supply destination_city or copy search.
     Include both flexible dates, provider, origin IATA, landing_local, both hub timestamps and
@@ -827,9 +857,14 @@ def compare_itineraries(itineraries: list[Schedule], destination: str = "", arri
                     covered_airports={a: registry.ENABLED[a]["name"] for a in sorted(LONDON_ARRIVALS)})
     itineraries = normalized
     coverage = None
+    rebuilt, pricing, discovery = [], None, None
+    if not search and (route_legs or quote_pages):
+        raise ValueError("Reuse the original search for route legs and quotes")
     if search:
         coverage = search.coverage()
-        if not coverage["ready_to_compare"]:
+        if route_legs is not None or quote_pages is not None:
+            rebuilt, discovery = routes.build(search, route_legs or [], depart_after_local, late_margin_min)
+        if not coverage["ready_to_compare"] and not rebuilt and not quote_pages:
             return dict(coverage=coverage, results=[], missing=[], recommended=None, note=coverage["action"],
                         origin=search.origin, destination_city=city, mode=mode,
                         search_day=search.departure_date.isoformat(),
@@ -896,10 +931,26 @@ def compare_itineraries(itineraries: list[Schedule], destination: str = "", arri
             if not matches & usable:
                 raise ValueError(f"No matching reported offer from {provider} for {airport}")
             supplied.update(matches)
+        for page in quote_pages or []:
+            if page.flight_offers:
+                supplied.add(page.task if page.task.startswith("Booking.com:") else task_key("Booking.com", page.task))
+        for flight in rebuilt:
+            if PUBLISHED in providers:
+                for kind in ("general", flight.hub or "direct"):
+                    supplied.add(task_key(PUBLISHED, search.query_id(flight.departure_local[:10], kind, flight.airport)))
         if hits - supplied:
             raise ValueError("Include matching dated offers or correct the reported outcomes for "
                              + ", ".join(sorted(hits - supplied)))
+    outside_network = 0
+    if search:
+        hubs = search.shortlist()["hubs"]
+        in_scope = [i for i in dated if not i.hub or i.airport in hubs.get(i.hub, ())]
+        outside_network = len(dated) - len(in_scope)
+        dated = in_scope
+    dated.extend(rebuilt)
     candidates = _unique_offers(dated)
+    if quote_pages:
+        candidates, pricing = quotes.reconcile(search, quote_pages, candidates, currency, coverage)
     # Only door estimates fan out to the external journey planner. A full
     # provider page must remain comparable without an address.
     limit = MAX_LOCAL_OFFERS
@@ -1013,7 +1064,7 @@ def compare_itineraries(itineraries: list[Schedule], destination: str = "", arri
                 if slack < buffer_min:
                     return dict(row, status="excluded", reason="Insufficient arrival margin")
             if review:
-                return dict(row, status="review", reason="Verify connection or separate tickets")
+                return dict(row, status="review", reason="Check your connecting flight and whether you need to collect and re-check your luggage")
             return dict(row, status="eligible")
         _provider(ap, "ground")
         try:
@@ -1036,7 +1087,7 @@ def compare_itineraries(itineraries: list[Schedule], destination: str = "", arri
         if goal and not best["meets_buffer"]:
             return dict(row, status="excluded", reason="Insufficient arrival margin")
         if review:
-            return dict(row, status="review", reason="Verify connection or separate tickets")
+            return dict(row, status="review", reason="Check your connecting flight and whether you need to collect and re-check your luggage")
         return dict(row, status="eligible")
 
     with ThreadPoolExecutor(max_workers=4) as pool:
@@ -1072,6 +1123,9 @@ def compare_itineraries(itineraries: list[Schedule], destination: str = "", arri
     eligible = [r for r in results if r["status"] == "eligible" and r["airport"] in SUPPORTED_ARRIVALS]
     if rank_by != "queue":
         add_alerts(eligible[:5])
+    if discovery:
+        # Give provisional through routes a forecast without promoting them to bookable options.
+        add_alerts([r for r in results if r["status"] == "review"][:5])
     cheapest = min((r for r in eligible if not price(r)[0]), key=price, default=None)
     choice = eligible[0] if eligible and (rank_by != "cost" or not price(eligible[0])[0]) else None
     shortest = min((r for r in eligible if r["duration_min"]), key=lambda r: r["duration_min"], default=None)
@@ -1082,6 +1136,12 @@ def compare_itineraries(itineraries: list[Schedule], destination: str = "", arri
                        else "Lowest fare" if row["cheapest"] else "Shortest" if row["shortest"]
                        else "Direct" if not row["connections"] else "Allow for the transfer")
 
+    if pricing:
+        quotes.show_connections(results, pricing, currency)
+    if discovery:
+        for row in results:
+            row["schedule_sources"] = next((r["sources"] for r in discovery["candidates"] if
+                all(r[key] == row[key] for key in ("flights", "departure_local", "landing_local", "origin", "airport", "hub"))), [])
     if choice and rank_by == "door_arrival":
         choice["hint"] = f"At the address {choice['slack_min']} min before the deadline including delay allowance"
     found = {_numbers(row["flights"]) for row in results}
@@ -1089,11 +1149,14 @@ def compare_itineraries(itineraries: list[Schedule], destination: str = "", arri
                if _numbers(f) not in found]
     summary = {status: sum(row["status"] == status for row in results) for status in priority}
     summary.update(unique_offers=len(results), duplicates_removed=len(dated) - len(results),
-                   different_date=len(itineraries) - len(dated))
+                   different_date=len(itineraries) + len(rebuilt) - len(dated) - outside_network)
+    if outside_network:
+        summary["outside_network"] = outside_network
     if goal:
         summary["meets_buffer"] = sum(bool(row.get("meets_buffer") or row.get("route", {}).get("meets_buffer"))
                                       for row in results)
     return dict(currency=currency.upper(), party_size=party_size, rank_by=rank_by,
+                pricing=pricing, dated_routes=discovery,
                 skipped_airports=sorted(skipped),
                 planning_leads=_fallback(search, results) if len(eligible) < 5 or (coverage and coverage["gaps"]) else [],
                 price_note=("Unpriced schedules do not confirm seats, baggage or budget. Only comparable quotes are ranked by price."
@@ -1112,7 +1175,10 @@ def compare_itineraries(itineraries: list[Schedule], destination: str = "", arri
                 public_transport=international.TRANSPORT if hub_code else None,
                 pickup_note=(eligible[0]["pickup_note"] if eligible else international.NOTE)
                 if hub_code and mode == "airport_arrival" else None,
-                instructions="Recommend only the returned recommended_offer. If absent, "
+                instructions="Show each display_fare beside its itinerary as a Booking.com quote, with its ISO currency, "
+                "search link and connection_warning. Include these rows even if they need review. "
+                "Keep other summaries separate. Disclose missing dates, flight numbers and other gaps. "
+                "Recommend only the returned recommended_offer. If absent, "
                 "do not recommend a flight. Include the midnight reminder. Show a line for each "
                 "hub outside the top five with its best option, reason excluded, or search gap. "
                 "Never imply availability on another date. Flag arrivals the day before. "
