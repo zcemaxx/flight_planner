@@ -73,6 +73,14 @@ h1{max-width:62%;overflow-wrap:anywhere;text-wrap:balance}
 @media(max-width:520px){header,form,section{padding:16px}header svg.scene{right:0;opacity:.92;width:54%}form{gap:12px}.row{gap:10px}input:not([type=checkbox],[type=radio]),select{font-size:14px;padding:0 8px}.wide{grid-template-columns:1fr}h1{font-size:22px}.stepper button{width:33px}.stepper{font-size:14px}}
 @media(max-width:370px){.stepper button{width:28px}.stepper{font-size:13px}form,section{padding:12px}.row{gap:8px}.choices label{font-size:13px}}
 @media(prefers-color-scheme:dark){:root{--paper:#11282c;--ink:#edf6f6;--faint:#b0c7c9;--stroke:#405a60;--quiet:#1b3a3a;--accent:#8aead2;--cta:#8aead2;--on:#08343b}body.demo{background:#0d1b1e}}
+
+.route-progress{width:100%;border-collapse:collapse;font-size:13px;text-align:left}
+.route-progress caption{text-align:left;font-weight:600;padding:8px 0}
+.route-progress th,.route-progress td{text-align:left;padding:10px 5px;border-bottom:1px solid var(--line,var(--stroke));vertical-align:top}
+.route-progress summary,.route-progress+details summary{cursor:pointer;display:list-item;padding:0}
+.route-progress p,.route-progress+details p{font-size:13px;margin:8px 0}
+.route-progress+details{padding:12px 0;max-height:300px;overflow:auto}
+@media(max-width:440px){.route-progress tr:has(details[open]) td{overflow-wrap:anywhere}.route-progress{font-size:12px}}
 </style>
 </head>
 <body>
@@ -204,6 +212,7 @@ h1{max-width:62%;overflow-wrap:anywhere;text-wrap:balance}
 </form>
 <section hidden aria-live="polite" id="done">
 <h2 id="title" tabindex="-1"></h2><p id="details"></p>
+<div id="progress"></div>
 <div class="datebox" id="example" hidden></div>
 <label id="manual" hidden>Copy this into the conversation<textarea readonly id="reply"></textarea></label>
 <button class="secondary" id="edit">Edit details</button>
@@ -212,6 +221,7 @@ h1{max-width:62%;overflow-wrap:anywhere;text-wrap:balance}
 </main>
 <script>
 'use strict';
+// ROUTE_PROGRESS
 const $=id=>document.getElementById(id), form=document.querySelector('form');
 const preview=window===parent, day=$('day'), rank=$('rank');
 const fmt=new Intl.DateTimeFormat('en-GB',{weekday:'short',day:'numeric',month:'short',timeZone:'UTC'});
@@ -437,7 +447,7 @@ function travellerDetails(){
 function confirmation(data,discovery){
   if(data.flight_number)return 'Confirmed Triplanner arrival · '+JSON.stringify(data);
   const next=discovery
-    ?'Triplanner find_flights completed. Check every pending_routes ID using published timetables. Use observed flights only as leads. Return all dated legs and explicit outcomes for missing routes to find_flights.'
+    ?'Triplanner find_flights completed. Attempt every pending_routes ID now using published timetables. Include every hub. Show partial results through compare_itineraries even with missing checks. Use observed flights only as leads. Return all dated legs and explicit outcomes for missing routes to find_flights.'
     :'Run Triplanner find_flights first.';
   return 'Confirmed Triplanner search. '+next+' Only check fares after find_flights returns stage=pricing. '+
     JSON.stringify({traveller:data,discovery});
@@ -524,6 +534,7 @@ async function submitDetails(e){
   const data=travellerDetails(), booked=known();
   let text=confirmation(data), discovery;
   if(preview){finish('Search preview',text+'\n\nPreview only. Nothing was sent.');return}
+  $('progress').replaceChildren();
   busy=$('confirm').disabled=true;
   form.inert=true;
   try{
@@ -532,6 +543,15 @@ async function submitDetails(e){
       try{
         if(!initialized&&!window.openai?.callTool)await ready;
         discovery=await discover(data);
+        const progress=Object.fromEntries(discovery.pending_routes.map(id=>[id,'pending']));
+        routeProgress($('progress'),progress,discovery.departure_dates);
+        form.hidden=true;
+        $('done').hidden=false;
+        $('title').textContent='Routes to check';
+        $('details').textContent='Sending your timetable checks to chat…';
+        $('edit').hidden=true;
+        $('manual').hidden=true;
+        $('example').hidden=true;
         text=confirmation(data,discovery);
       }catch{
         finish('Route check incomplete','No fare search started. Edit and retry, or copy the request below into chat.',text);
@@ -544,9 +564,10 @@ async function submitDetails(e){
     else throw new Error('No host bridge');
     sent=true;
     const summary=discovery?'Triplanner checked routes to '+discovery.arrival_airports.join(', ')+
-      '. Next, check flight times for your dates.':'Your arrival details are in the conversation.';
-    finish(discovery?'Routes checked':'Sent to chat',summary);
-    try {await window.openai?.setWidgetState?.({submitted:true})}catch{}
+      '. Initial checks are shown below. Look for updated results in chat.':'Your arrival details are in the conversation.';
+    finish(discovery?'Routes to check':'Sent to chat',summary);
+    const snapshot=discovery?{ids:discovery.pending_routes,days:discovery.departure_dates}:null;
+    try {await window.openai?.setWidgetState?.({submitted:true,snapshot})}catch{}
   }catch{
     finish('Check your chat','If your confirmation did not appear, paste the details below to continue.',text);
   }finally{
@@ -569,6 +590,8 @@ if(preview){
   if(window.openai?.widgetState?.submitted){
     sent=dirty=true;
     finish('Details confirmed','Your search details are in the conversation.');
+    const snapshot=window.openai.widgetState.snapshot;
+    if(snapshot?.ids?.length)routeProgress($('progress'),Object.fromEntries(snapshot.ids.map(id=>[id,'pending'])),snapshot.days);
   }
   window.addEventListener('message',event=>{
     const m=event.data;
@@ -580,7 +603,7 @@ if(preview){
     else if(m.method==='ui/notifications/tool-input') fill(m.params?.arguments);
   });
   const resize=()=>send({method:'ui/notifications/size-changed',params:{height:Math.ceil(document.body.getBoundingClientRect().height)}});
-  ready=request('ui/initialize',{appInfo:{name:'triplanner',version:'1.9.5'},appCapabilities:{},protocolVersion:'2026-01-26'})
+  ready=request('ui/initialize',{appInfo:{name:'triplanner',version:'1.9.6'},appCapabilities:{},protocolVersion:'2026-01-26'})
     .then(()=>{
       initialized=true; send({method:'ui/notifications/initialized'});
       new ResizeObserver(resize).observe(document.body);

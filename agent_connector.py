@@ -41,7 +41,7 @@ LATE_MARGIN_MIN = 15
 MAX_FLIGHTS_TESTED = 20
 MAX_SHOPPING_OFFERS = 42  # Bound the number of external ground-journey lookups.
 MAX_LOCAL_OFFERS = 250
-WIDGET_VERSIONS = {"traveller": 10, "results": 10, "arrival": 2}
+WIDGET_VERSIONS = {"traveller": 11, "results": 11, "arrival": 2}
 
 
 def widget_uri(name, version):
@@ -102,7 +102,10 @@ For a text-only request or a missing summary call find_flights alone first witho
 Never run seller searches concurrently with discovery.
 Check each pending_routes ID for its date, arrival airport and hub before pricing. Use route_outcomes
 only for investigated IDs with no matching candidate (empty, unavailable or failed). Include all previous
-legs and outcomes on each call. Always show unpriced connections and unresolved hubs.
+legs and outcomes on each call. Check every hub now without asking permission to continue.
+Show partial results via compare_itineraries even with pending checks. If route_legs is absent
+in the tool schema use scheduled_legs for dated sectors without arrive_by. Disclose incomplete
+checks and never bypass pricing restrictions. Always show unpriced connections and unresolved hubs.
 Use only published timetable sources for discovery. Submit dated route_legs to find_flights with the
 selected providers. Only stage=pricing permits commercial searches, limited to the returned tasks.
 If no matches, show alternatives or historical leads without price checks.
@@ -167,12 +170,15 @@ def transport_unavailable(airport):
                  meta={"ui": {"prefersBorder": False, "csp": {"connectDomains": [], "resourceDomains": []}}})
 def traveller_ui() -> str:
     """Editable city, journey details and one confirmation in ChatGPT."""
-    return (ROOT / "ui" / "traveller.html").read_text(encoding="utf-8")
+    return _card("traveller.html")
 
 
 def _card(name):
     ui = ROOT / "ui"
-    return (ui / name).read_text(encoding="utf-8").replace(
+    body = (ui / name).read_text(encoding="utf-8")
+    if "// ROUTE_PROGRESS" in body:
+        body = body.replace("// ROUTE_PROGRESS", (ui / "route_progress.js").read_text(encoding="utf-8"))
+    return body.replace(
         "// INLINE_HOST", (ui / "host.js").read_text(encoding="utf-8"))
 
 
@@ -277,8 +283,8 @@ def _tool(fn):
            "check_hotel_arrival": ARRIVAL_URI}.get(fn.__name__)
     meta = {"ui": {"resourceUri": uri}, "openai/outputTemplate": uri} if uri else None
     if fn.__name__ == "find_flights":
-        # A form calls discovery directly. It returns data without opening another widget.
-        meta = {"ui": {"visibility": ["model", "app"]}, "openai/widgetAccessible": True}
+        meta = {"ui": {"visibility": ["model", "app"], "resourceUri": RESULTS_URI},
+                "openai/outputTemplate": RESULTS_URI, "openai/widgetAccessible": True}
     server.tool(meta=meta, annotations=ToolAnnotations(
         readOnlyHint=True, destructiveHint=False, openWorldHint=not local))(invoke)
     return checked
@@ -559,13 +565,19 @@ def find_flights(origin: str, date: str = "", destination: str = "", arrive_by: 
     Name any requested or accessible travel agencies or airlines for prices. Omit providers to use
     configured server sources, falling back to
     host web research when none are configured. Use check_search_coverage for any source.
-    Legacy scheduled_legs mode instead tests supplied legs by arrival date and requires a deadline."""
+    Older connectors may send dated route_legs as scheduled_legs without a deadline.
+    With a deadline scheduled_legs retains its legacy arrival-planning meaning."""
     if not origin.strip():
         raise ValueError("Supply departure city or airport")
     hub = international.code_for(destination_city or airport)
     destination_city = international.HUBS[hub][0] if hub else destination_city or "London"
     if hub and mode == "door_to_door":
         return transport_unavailable(hub)
+    # Older hosts expose only scheduled_legs. Preserve the deadline-based planner.
+    if scheduled_legs is not None and not arrive_by:
+        if route_legs is not None:
+            raise ValueError("Supply dated legs only once")
+        route_legs, scheduled_legs = scheduled_legs, None
     if arrival_date and (date or arrive_by or scheduled_legs is not None):
         raise ValueError("Use arrival_date alone for a date-only arrival search")
     if not date and (scheduled_legs is not None or not (arrive_by or arrival_date)):
@@ -620,7 +632,7 @@ def find_flights(origin: str, date: str = "", destination: str = "", arrive_by: 
         dates = [d.isoformat() for d in search.dates()]
         if len(dates) > 1:
             historic.pop("departure_date")
-        return dict(stage=search.stage, pricing_ready=pricing, pending_routes=search.pending_routes,
+        return dict(workflow_version="1.9.6", stage=search.stage, pricing_ready=pricing, pending_routes=search.pending_routes,
                     shortlisted_count=sum(item["preferred"] for item in candidates),
                     discovery=discovery, search=search.model_dump(mode="json"), departure_dates=dates, **collected,
                     planning_leads=_planning_leads(search, historic.get("flights", [])),
@@ -833,12 +845,12 @@ def _hub_outcomes(search, coverage, results):
 
 @_tool
 def compare_itineraries(itineraries: list[Schedule], destination: str = "", arrive_by: str = "",
-                        passport: str = "", checked_bags: bool = False, currency: str = "GBP",
+                        passport: str = "", checked_bags: bool | None = None, currency: str = "GBP",
                         depart_after_local: str = "", buffer_min: int = 15,
-                        late_margin_min: int = 15, step_free: bool = False, long_layover: bool = False,
+                        late_margin_min: int = 15, step_free: bool = False, long_layover: bool | None = None,
                         rank_by: Ranking | None = None,
                         egate: bool | None = None, departure_date: str = "", shortlist: list[str] | None = None,
-                        party_size: int = 1, avoid_lines: list[str] | None = None,
+                        party_size: int | None = None, avoid_lines: list[str] | None = None,
                         search: FlightSearch | None = None, destination_city: str = "",
                         mode: Mode | None = None, exit_walk_min: int = 10,
                         route_legs: list[tt.Leg] | None = None,
@@ -853,6 +865,12 @@ def compare_itineraries(itineraries: list[Schedule], destination: str = "", arri
     pickup. door_to_door requires a London address. Supply destination_city or copy search.
     Include both flexible dates, provider, origin IATA, landing_local, both hub timestamps and
     fare_scope (party_total only when confirmed). Cite source_url for published schedules and omit unknown fares. Use one currency. Show the results widget once."""
+    if checked_bags is None:
+        checked_bags = search.checked_bags if search else False
+    if party_size is None:
+        party_size = sum(search.passengers.model_dump().values()) if search else 1
+    if long_layover is None:
+        long_layover = search.long_layover if search else False
     city = destination_city.strip() or (search.destination_city if search else "")
     if not city:
         codes = {i.airport.strip().upper() for i in itineraries}

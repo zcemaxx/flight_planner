@@ -456,6 +456,30 @@ class Transport(unittest.TestCase):
                          {(p,h) for p in sources for h in ("DOH", "SIN")})
         self.request.assert_not_called()
 
+    def test_flexible_partial_results_and_legacy_schema(self):
+        args = dict(origin="Beijing", destination_city="Dubai", date="2027-03-31",
+                    flex_days=1, checked_bags=True, mode="flights_only", landing_period="afternoon",
+                    passengers={"adults": 2})
+        def leg(number, start, end, dep, arr):
+            return dict(flight=number, origin=start, destination=end, departure_local="2027-03-31 "+dep,
+                        arrival_local="2027-03-31 "+arr, source="https://example.org/schedule")
+        legs = [leg("EX10", "PEK", "DXB", "07:25", "11:50"),
+                leg("EX11", "PEK", "SIN", "00:05", "06:25"),
+                leg("EX13", "SIN", "DXB", "10:35", "13:45")]
+        first = self.call("find_flights", args)
+        self.assertEqual(len(first["pending_routes"]), 12)
+        partial = self.call("find_flights", dict(args, route_legs=legs))
+        legacy = self.call("find_flights", dict(args, scheduled_legs=legs))
+        self.assertEqual(legacy["discovery"], partial["discovery"])
+        self.assertFalse(partial["pricing_ready"])
+        self.assertEqual(len(partial["pending_routes"]), 10)
+        result = self.call("compare_itineraries", dict(itineraries=[], search=partial["search"], route_legs=legs))
+        self.assertTrue(result["checked_bags"])
+        self.assertEqual(result["party_size"], 2)
+        self.assertEqual({r.get("hub") or "" for r in result["results"]}, {"", "SIN"})
+        self.assertIn("DOH", result["hub_outcomes"])
+        self.request.assert_not_called()
+
     def test_health_auth_and_date_question(self):
         self.assertEqual(self.client.get("/health").text, "ok")
         self.assertEqual(self.client.post("/internal/refresh").status_code, 403)
@@ -755,7 +779,9 @@ class Transport(unittest.TestCase):
         discovery = next(t for t in tools if t["name"] == "find_flights")
         self.assertEqual(discovery["_meta"]["ui"]["visibility"], ["model", "app"])
         self.assertTrue(discovery["_meta"]["openai/widgetAccessible"])
-        self.assertNotIn("resourceUri", discovery["_meta"]["ui"])
+        self.assertEqual(discovery["_meta"]["ui"]["resourceUri"], c.RESULTS_URI)
+        self.assertEqual(discovery["_meta"]["openai/outputTemplate"], c.RESULTS_URI)
+        self.assertTrue({"route_legs","route_outcomes","scheduled_legs"} <= discovery["inputSchema"]["properties"].keys())
         form = next(t for t in tools if t["name"] == "show_traveller_form")
         uri = form["_meta"]["ui"]["resourceUri"]
         response = self.client.post("/mcp", headers={"Accept": "application/json, text/event-stream"},

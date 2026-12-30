@@ -5,7 +5,8 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 const html = fs.readFileSync(__dirname + '/ui/traveller.html', 'utf8');
-const script = html.slice(html.indexOf('function travellerDetails()'), html.indexOf('form.onsubmit='));
+const progressSource=fs.readFileSync(__dirname+'/ui/route_progress.js','utf8');
+const script = progressSource+'\n'+html.slice(html.indexOf('function travellerDetails()'), html.indexOf('form.onsubmit='));
 const trip = {origin:'Beijing', destination_city:'Dubai', airport:'DXB', arrival_date:'2027-03-31',
   mode:'flights_only', checked_bags:false, landing_period:'afternoon', rank_by:'cost',
   passengers:{adults:1,children:0,infants:0}, flex_days:0};
@@ -17,8 +18,9 @@ const discovery = {stage:'discovery', pricing_ready:false, backend_requests:0, s
   search_plan:{test:{id:'2027-03-31/DOH-DXB',provider:'published schedules'}}, instructions:'Do not forward this text'};
 
 function widget(data=trip, legacy=false){
-  const events=[], fields={confirm:{disabled:false},origin:{value:data.origin},foot:{}};
-  const context={form:{reportValidity:()=>true}, $:id=>fields[id]||{disabled:true},
+  const createElement=tag=>({tag,children:[],append(...xs){this.children.push(...xs)},replaceChildren(...xs){this.children=xs}});
+  const events=[], fields={progress:createElement('div'),done:{},confirm:{disabled:false},origin:{value:data.origin},foot:{}};
+  const context={fields,document:{createElement},form:{reportValidity:()=>true}, $:id=>fields[id]||{disabled:true},
     known:()=>!!data.flight_number, preview:false, busy:false, sent:false, dirty:false,
     refresh(){}, setTimeout, clearTimeout, parent:{postMessage:m=>events.push(m)},
     window:{openai:{}}, record:(...args)=>events.push({method:'finish',args}), data};
@@ -42,6 +44,9 @@ test('awaits discovery, suppresses double submit, passes only the route summary'
   assert.deepEqual(JSON.parse(JSON.stringify(call.params.arguments)),inputs);
   w.reply(call.id,{result:{structuredContent:discovery}});
   await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(w.fields.done.hidden,false);
+  assert.equal(w.fields.progress.children[0].tag,'table');
+  assert.ok(JSON.stringify(w.fields.progress).includes('Via DOH'));
   const message=w.events[1];
   assert.equal(message.method,'ui/message');
   const text=message.params.content[0].text;
@@ -107,11 +112,26 @@ test('preferred tab keeps unpriced connections and timetable gaps accessible',()
     {origin:'PEK',airport:'DXB',flights:'EX2 EX3',hub:'DOH',status:'review'}],
     coverage:{completed:[],gaps:[],pending:[],route_status:{'direct-DXB':'unavailable'}},
     hub_outcomes:{DOH:{timetables:{'DOH-DXB':'verified'}}}};
-  vm.runInNewContext(source+'\nrender(data)',{window:{},parent:{},document,data});
+  vm.runInNewContext(progressSource+'\n'+source+'\nrender(data)',{window:{},parent:{},document,data});
   const tab=nodes.find(n=>n.textContent==='Connections (1)');
   assert.ok(tab);
   tab.click();
   assert.equal(nodes.find(n=>n.id==='list').children.length,1);
   assert.ok(nodes.some(n=>n.textContent?.includes('direct-DXB (unavailable)')));
   assert.ok(nodes.some(n=>n.textContent?.includes('DOH-DXB')&&n.textContent.includes('Dated route found')));
+});
+
+test('partial route card keeps the direct result and unresolved hubs visible',()=>{
+  const page=fs.readFileSync(__dirname+'/ui/results.html','utf8');
+  const source=page.slice(page.indexOf('const $=id'),page.indexOf('// Standalone design preview'));
+  const roots={};
+  const createElement=tag=>({tag,children:[],append(...xs){this.children.push(...xs)},replaceChildren(...xs){this.children=xs}});
+  const document={createElement,getElementById:id=>roots[id]??=createElement('div')};
+  const data={departure_dates:['2027-03-31'],pending_routes:['HKG-DXB'],pricing_ready:false,
+    search:{origin:'Beijing',destination_city:'Dubai',route_status:{'direct-DXB':'verified','HKG-DXB':'pending','SIN-DXB':'failed','DOH-DXB':'unavailable'}},
+    discovery:{dated:{candidates:[{flights:'EX10',origin:'PEK',airport:'DXB',hub:null,departure_local:'2027-03-31 07:25',landing_local:'2027-03-31 11:50'}]}}};
+  vm.runInNewContext(progressSource+'\n'+source+'\nrender(data)',{document,data,window:{},parent:{}});
+  const output=JSON.stringify(roots);
+  for(const label of ['EX10','Via HKG','Pending','Check failed','No timetable','Outside preference'])assert.ok(output.includes(label),label);
+  assert.ok(!output.includes('Ready to price'));
 });

@@ -72,7 +72,11 @@ The default `arrival_day` ranking favours eligible arrivals at the selected endp
 
 ## Flight and hotel searches across providers
 
-### Route discovery and pricing in v1.9.5
+### Route discovery and pricing in v1.9.6
+
+The submitted form shows an expandable snapshot of departure dates for every direct and connecting route. Each subsequent `find_flights` response can display a new timetable card. `compare_itineraries` displays partial results before pricing finishes and inherits omitted baggage, party size and layover settings from the original search. Explicit conflicts are rejected. These cards show snapshots as calls complete. There is no background verification job.
+
+After deploying, refresh tools for the existing app-backed connection. Confirm that `find_flights` exposes `route_legs` and `route_outcomes`, and that `compare_itineraries` exposes `route_legs` and `quote_pages`. Older clients may pass `scheduled_legs` for date-only searches without a deadline. Deadline-based legacy planning retains its existing meaning.
 
 On confirmation the traveller form sends `tools/call` for `find_flights` through the MCP Apps host. It waits for a discovery result before sending the criteria, dates, airports, allowed hubs, historical flight numbers and timetable task IDs to chat. An unsupported bridge, rejected call or invalid result stops the automatic handoff and offers a manual retry. Known flights skip discovery. For text requests without a discovery summary, call `find_flights` before shopping. The observed route map joins archived sectors by IATA airport and includes route-only leads without reliable clocks. Only destination-specific hubs from the historical shortlist are allowed. A via preference can narrow this set. The host checks dated timetables only for direct flights and those listed hubs, then passes `route_legs` with source URLs to `find_flights`. The server combines direct and one-stop flights backwards from the destination across the requested departure dates. It uses UTC elapsed minutes, local arrival dates and the existing connection windows. The schedule is only as complete as the available sources. No automatic worldwide schedule feed is included.
 

@@ -42,6 +42,14 @@ button:disabled{opacity:.65;cursor:default}
 .fares th:first-child{text-align:left;min-width:104px}.fares thead{background:var(--muted)}.fares a,.detail a{color:var(--accent);text-underline-offset:3px}
 .fares small,.fares td div{display:block;margin-top:3px;font-weight:400}.fares .low{font-weight:650;background:var(--tint)}
 @media(max-width:420px){.fares th,.fares td{padding:8px 3px;font-size:12px;min-width:87px}}
+
+.route-progress{width:100%;border-collapse:collapse;font-size:13px;text-align:left}
+.route-progress caption{text-align:left;font-weight:600;padding:8px 0}
+.route-progress th,.route-progress td{text-align:left;padding:10px 5px;border-bottom:1px solid var(--line,var(--stroke));vertical-align:top}
+.route-progress summary,.route-progress+details summary{cursor:pointer;display:list-item;padding:0}
+.route-progress p,.route-progress+details p{font-size:13px;margin:8px 0}
+.route-progress+details{padding:12px 0;max-height:300px;overflow:auto}
+@media(max-width:440px){.route-progress tr:has(details[open]) td{overflow-wrap:anywhere}.route-progress{font-size:12px}}
 </style>
 </head>
 <body>
@@ -59,6 +67,7 @@ button:disabled{opacity:.65;cursor:default}
 </main>
 <script>
 'use strict';
+// ROUTE_PROGRESS
 const $=id=>document.getElementById(id), preview=window===parent;
 function el(tag,cls,text){
   const n=document.createElement(tag);
@@ -84,6 +93,14 @@ const labels={eligible:'Eligible',review:'Needs review',excluded:'Excluded',unav
 function render(data){
   if(!data)return;
   const root=$('content');root.replaceChildren();
+  if(data.discovery?.dated&&data.search?.route_status){
+    $('title').textContent=[data.search.origin,data.search.destination_city].join(' → ');
+    $('sub').textContent=data.pending_routes.length?'Timetable checks remaining · '+data.pending_routes.length:
+      data.pricing_ready?'Ready to compare prices':'Timetable results';
+    const panel=group(root,'section');
+    routeProgress(panel,data.search.route_status,data.departure_dates,data.discovery.dated.candidates,data.pricing_ready);
+    return;
+  }
   const rows=data.results||[], hubs=data.hub_outcomes||{}, coverage=data.coverage;
   const eligible=rows.filter(r=>r.status==='eligible'&&['LHR','LGW','DXB','DOH','AUH','HKG','SIN'].includes(r.airport)), people=data.party_size;
   const count=n=>n+' '+(n===1?'flight':'flights');
@@ -210,6 +227,11 @@ function render(data){
     const nav=el('nav'), list=el('div');list.id='list';nav.setAttribute('aria-label','Filter flight results');
     const preferred=data.landing_period&&data.landing_period!=='any'?
       rows.filter(r=>r.landing_preference_match&&['eligible','review'].includes(r.status)):[];
+    // Keep the server's eligibility ranking. Order provisional quotes only in the preferred-time view.
+    if(data.rank_by==='cost'&&quoted.length&&quoted.every(r=>r.display_fare.currency===data.currency)){
+      const amount=r=>r.display_fare?.amount??r.fare??Infinity;
+      preferred.sort((a,b)=>amount(a)-amount(b));
+    }
     const sets=[[data.landing_period+' arrivals',preferred,'Preferred arrival time'],['Top '+Math.min(5,eligible.length),eligible.slice(0,5),data.recommended_offer||preview?'Recommended':'Options'],
       ['Connections ('+connections.length+')',connections,'Check connecting flights'],
       ['Direct',rows.filter(r=>!r.hub)],['All',rows],['Review',rows.filter(r=>r.status==='review')],
