@@ -95,10 +95,10 @@ function render(data){
   const root=$('content');root.replaceChildren();
   if(data.discovery?.dated&&data.search?.route_status){
     $('title').textContent=[data.search.origin,data.search.destination_city].join(' → ');
-    $('sub').textContent=data.pending_routes.length?'Timetable checks remaining · '+data.pending_routes.length:
+    $('sub').textContent=data.search.price_history?'Historical routes ready for fare checks':data.pending_routes.length?'Timetable checks remaining · '+data.pending_routes.length:
       data.pricing_ready?'Ready to compare prices':'Timetable results';
     const panel=group(root,'section');
-    routeProgress(panel,data.search.route_status,data.departure_dates,data.discovery.dated.candidates,data.pricing_ready);
+    routeProgress(panel,data.search.route_status,data.departure_dates,data.discovery.dated.candidates,data.pricing_ready,data.discovery.historical);
     return;
   }
   const rows=data.results||[], hubs=data.hub_outcomes||{}, coverage=data.coverage;
@@ -115,6 +115,7 @@ function render(data){
     'Arrive '+date(data.arrival_date)+' '+data.arrival_date.slice(0,4):'Local airport times',
     data.landing_period&&data.landing_period!=='any'?data.landing_period+' preferred':'',
     people&&people+' traveller'+(people>1?'s':''),data.checked_bags&&'Checked bags');
+  historicalTable(root,data.historical);
   const skipped=data.skipped_airports||[];
   if(skipped.length)root.append(el('p','note','Outside the selected arrival airports · '+skipped.join(', ')));
   if(data.reason){if(!skipped.length)root.append(el('p','note',data.reason));return}

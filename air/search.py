@@ -216,6 +216,7 @@ class FlightSearch(SearchLog):
     long_layover: bool = False
     # Older saved comparisons have no stage. Keep their reported general results read-only.
     stage: Literal["discovery", "pricing", "unpriced"] | None = None
+    price_history: bool = False
     route_status: dict[str, Literal["verified", "pending", "empty", "unavailable", "failed"]] = Field(default_factory=dict)
     fare_routes: list[FareRoute] = Field(default_factory=list, max_length=250,
         validation_alias=AliasChoices("fare_routes", "booking_routes"))
@@ -337,7 +338,7 @@ class FlightSearch(SearchLog):
     def tasks(self, providers, hubs=None):
         hubs = self.shortlist()["hubs"] if hubs is None else hubs
         targets = bool(self.fare_routes or self.fare_direct)
-        if self.stage == "pricing" and self.pending_routes:
+        if self.stage == "pricing" and self.pending_routes and not self.price_history:
             raise ValueError("Finish all required timetable checks before pricing")
         if self.stage == "pricing" and not targets:
             raise ValueError("Run find_flights with dated route_legs before pricing")

@@ -135,3 +135,17 @@ test('partial route card keeps the direct result and unresolved hubs visible',()
   for(const label of ['EX10','Via HKG','Pending','Check failed','No timetable','Outside preference'])assert.ok(output.includes(label),label);
   assert.ok(!output.includes('Ready to price'));
 });
+
+test('historical connections are visible before seller checks and raw history stays out of the message',async()=>{
+  const w=widget(),done=w.submit(),call=w.events[0];
+  const historical={preferred_count:1,total:1,candidates:[{origin:'PKX',hub:'DOH',airport:'DXB',
+    flights:'QR893 FZ2',sources:['local history','FR24'],connection_min:130,preferred:true}]};
+  w.reply(call.id,{result:{structuredContent:{...discovery,discovery:{...discovery.discovery,historical}}}});
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.match(JSON.stringify(w.fields.progress),/QR893 FZ2/);
+  const message=w.events[1],text=message.params.content[0].text;
+  assert.match(text,/price_history=true/);
+  assert.doesNotMatch(text,/local history/);
+  w.reply(message.id,{result:{}});
+  await done;
+});

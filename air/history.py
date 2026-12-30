@@ -1,6 +1,8 @@
 """Historic observations are leads for a connector query, never dated schedules."""
 import csv
 import json
+import os
+import re
 from collections import defaultdict
 from datetime import date, datetime, timedelta, timezone
 from functools import lru_cache
@@ -111,7 +113,42 @@ def write_snapshot(folder):
 
 @lru_cache(maxsize=1)
 def database():
-    return merged(ROOT)
+    records = {(r["origin"], r["destination"], r["flight"]): r for r in merged(ROOT)}
+    secret = Path("/etc/secrets/triplanner-fr24.csv")
+    default = secret if secret.is_file() else ROOT / "private_history" / "observed_flights.csv"
+    path = Path(os.environ.get("TRIPLANNER_FR24_HISTORY") or default)
+    if path.is_file():
+        for row in tracked_rows(path):
+            key = row["origin"], row["destination"], row["flight"]
+            row["terminal"] = records.get(key, {}).get("terminal", "")
+            records[key] = row
+    return list(records.values())
+
+
+def tracked_rows(path):
+    """Read completed sectors only. Never infer a reverse flight from a departure."""
+    for raw in rows(path):
+        try:
+            a, b = raw["origin"], raw["destination"]
+            flight = tt.key(raw["flight_number"])
+            if (raw["source"] != "FR24_light_observed" or raw.get("status", "complete") != "complete"
+                    or a == b or a not in tt.airports() or b not in tt.airports()
+                    or not re.fullmatch(r"[A-Z0-9]{2}[0-9]{1,4}[A-Z]?", flight)):
+                continue
+            off, landing = raw["takeoff_local"], raw["landing_local"]
+            offset = int(raw["arrival_day"])
+            if offset not in (-1, 0, 1, 2):
+                continue
+            day = max(date.fromisoformat(d) for d in re.split(r"[|,; ]+", raw["observed_dates"].strip()))
+            end = day + timedelta(days=offset)
+            duration = tt.minutes(tt.local(f"{day} {off}", a), tt.local(f"{end} {landing}", b))
+            if not 0 < duration <= 1440:
+                continue
+        except (KeyError, ValueError, TypeError, OverflowError, AttributeError):
+            continue
+        yield dict(origin=a, destination=b, flight=flight, terminal="", timezone=tt.airports()[b]["tz"],
+                   last_seen=str(end), last_seen_from=str(end), last_seen_to=str(end),
+                   tracked_departure=off, typical_arrival_local=landing, arrival_day=offset, source="FR24")
 
 
 @lru_cache(maxsize=1)
@@ -201,6 +238,8 @@ def shortlist(origin, travel_day, airport="", via=None, long_layover=False, limi
         elif season(upper) != season(travel_day):
             flags.append("different IATA season")
         profile = patterns().get((leg["flight"], leg["origin"], leg["destination"]), {})
+        if leg.get("tracked_departure"):
+            profile = dict(typical_departure_local=leg["tracked_departure"])
         result = dict(leg, flags=flags, observed_season=season(upper) if season(lower) == season(upper) else None,
                       target_season=season(travel_day), **profile)
         if result["last_seen"]:

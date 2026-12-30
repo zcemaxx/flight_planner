@@ -24,3 +24,7 @@ dist/
 air/history.csv
 air/fr24_cache/
 air/auh_landing_events.csv
+
+# Local flight tracks only
+air/private_history/
+triplanner-fr24.csv
