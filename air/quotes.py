@@ -98,7 +98,7 @@ def airline_codes():
         if prefix and leg["airline_icao"] in names:
             codes[names[leg["airline_icao"]]].add(prefix)
     mapped = {k: next(iter(v)) for k, v in codes.items() if len(v) == 1}
-    mapped.update({"fly dubai": "FZ", "flydubai": "FZ"})
+    mapped.update({"juneyao": "HO", "fly dubai": "FZ", "flydubai": "FZ"})
     return mapped
 
 
@@ -424,3 +424,51 @@ def reconcile(search, pages, schedules, currency, coverage):
                         returned=sum(len(p.flight_offers) for p in pages), unique_summaries=len(unique),
                         missing_sorts=missing, matched_fares=attached,
                         note="Check flight numbers, dates and baggage before booking. Multi-city prices may cover separate tickets.")
+
+
+def passenger_results(rows, pricing, coverage, currency, rank_by, search):
+    """Final display requires both a sourced itinerary and a whole-journey seller fare."""
+    if coverage and (coverage.get("pending") or coverage.get("pending_searches") or coverage.get("retry_searches")):
+        return []
+    final = []
+    for r in rows:
+        if (not r.get("verified") or r["status"] not in ("eligible", "review")
+                or r.get("landing_preference_match") is False or not r.get("duration_min")
+                or not r.get("origin") or not r.get("airport")
+                or (r.get("hub") and not (r.get("matches_window") and r.get("hub_arrival_local")
+                                          and r.get("hub_departure_local")))):
+            continue
+        numbers = r["flights"].split()
+        if len(numbers) != 1 + int(bool(r.get("hub"))) or not all(
+                re.fullmatch(r"[A-Z0-9]{2}[0-9]{1,4}[A-Z]?", n) for n in numbers):
+            continue
+        # The matcher already checks carrier, dates, airports, stops and unique local times.
+        fares = []
+        if len(r.get("schedule_sources", [])) == len(numbers):
+            for q in (pricing or {}).get("quotes", []):
+                if (not q.get("schedule") or not q.get("search_url")
+                        or any(r.get(k) != v for k, v in q["schedule"].items())):
+                    continue
+                if q.get("arrival_date") and q["arrival_date"] != r["landing_local"][:10]:
+                    continue
+                if q.get("minimum_connection_min") and (r.get("connection_min") or 0) < q["minimum_connection_min"]:
+                    continue
+                fares.append(dict(**q["total_price"], provider=q["provider"], search_url=q["search_url"],
+                                  airlines=q["airlines"], bags_included=q.get("bags_included"),
+                                  through_ticket=q.get("through_ticket"), match=q["match"]))
+        if (r.get("source_url") and r.get("provider") and r["provider"] != "published schedules"
+                and r.get("fare_scope") == "party_total" and r.get("fare")
+                and not r.get("schedule_sources")):
+            fares.append(dict(amount=r["fare"], currency=currency, provider=r["provider"],
+                              search_url=r["source_url"], match="itinerary"))
+        fares = [f for f in fares if f["amount"] > 0 and f["currency"] == currency
+                 and f["search_url"].startswith("https://")]
+        if not fares:
+            continue
+        lowest = min(fares, key=lambda f: f["amount"])
+        if search and search.max_fare and lowest["amount"] > search.max_fare * sum(search.passengers.model_dump().values()):
+            continue
+        final.append(dict(r, display_fare=lowest, seller_verified=True))
+    if rank_by == "cost":
+        final.sort(key=lambda r: (r["display_fare"]["amount"], r["duration_min"]))
+    return final

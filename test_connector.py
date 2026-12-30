@@ -28,9 +28,10 @@ def main():
     compare = indexed["compare_itineraries"]
     assert {"route_legs", "route_outcomes"} <= finder["inputSchema"]["properties"].keys()
     assert {"route_legs", "quote_pages"} <= compare["inputSchema"]["properties"].keys()
-    uri = finder["_meta"]["ui"]["resourceUri"]
-    assert uri == compare["_meta"]["ui"]["resourceUri"]
-    assert "function routeProgress(" in rpc("resources/read", {"uri": uri})["contents"][0]["text"]
+    assert "resourceUri" not in finder["_meta"]["ui"]
+    uri = compare["_meta"]["ui"]["resourceUri"]
+    assert "openai/outputTemplate" not in finder["_meta"]
+    assert "passenger_results" in rpc("resources/read", {"uri": uri})["contents"][0]["text"]
     form = next(t for t in tools if t["name"] == "show_traveller_form")
     ui = rpc("resources/read", {"uri": form["_meta"]["ui"]["resourceUri"]})["contents"][0]
     assert ui["mimeType"] == "text/html;profile=mcp-app" and "ui/message" in ui["text"]

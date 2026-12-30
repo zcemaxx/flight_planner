@@ -779,8 +779,8 @@ class Transport(unittest.TestCase):
         discovery = next(t for t in tools if t["name"] == "find_flights")
         self.assertEqual(discovery["_meta"]["ui"]["visibility"], ["model", "app"])
         self.assertTrue(discovery["_meta"]["openai/widgetAccessible"])
-        self.assertEqual(discovery["_meta"]["ui"]["resourceUri"], c.RESULTS_URI)
-        self.assertEqual(discovery["_meta"]["openai/outputTemplate"], c.RESULTS_URI)
+        self.assertNotIn("resourceUri", discovery["_meta"]["ui"])
+        self.assertNotIn("openai/outputTemplate", discovery["_meta"])
         self.assertTrue({"route_legs","route_outcomes","scheduled_legs"} <= discovery["inputSchema"]["properties"].keys())
         form = next(t for t in tools if t["name"] == "show_traveller_form")
         uri = form["_meta"]["ui"]["resourceUri"]
@@ -869,7 +869,7 @@ class Transport(unittest.TestCase):
         self.assertNotEqual(uri, tools["show_traveller_form"]["_meta"]["ui"]["resourceUri"])
         widget, = rpc("resources/read", uri=uri)["contents"]
         self.assertEqual(widget["mimeType"], "text/html;profile=mcp-app")
-        self.assertIn("hub_outcomes", widget["text"])
+        self.assertIn("passenger_results", widget["text"])
         self.assertIn("ui/notifications/tool-result", widget["text"])
         found = self.call("find_flights", dict(providers=["Trip.com"], origin="Shanghai", date="2026-12-24", checked_bags=True,
                           passengers=dict(adults=2, children=1), mode="flights_only"))

@@ -72,13 +72,13 @@ The default `arrival_day` ranking favours eligible arrivals at the selected endp
 
 ## Flight and hotel searches across providers
 
-### Route discovery and pricing in v1.9.7
+### Route discovery and pricing in v1.9.8
 
 Store the private FR24 export as `air/private_history/observed_flights.csv` or point `TRIPLANNER_FR24_HISTORY` at a private CSV file and restart. On Render use the secret file `triplanner-fr24.csv` under /etc/secrets. The explicit path takes priority. Keep raw data out of Git. Only complete FR24_light_observed rows with valid airports, flight numbers, dates and clocks are used. With no export the server uses the existing local archive. Inspect `discovery.historical.fr24_records` to check the loaded count. No paid lookup runs.
 
 The first call returns historical estimates per route. Recorded runway times are approximate, possibly from different seasons or weekdays. A missing departure clock gives possible search dates within the preceding 24 hours. Check actual departures and any earliest-departure constraint with sellers. The table shows up to 60 estimates across hubs. If preferred estimates exist, call `find_flights` again with `price_history=true` and selected providers, omitting dated legs and outcomes. This builds targeted direct and two-leg tasks for all matching date combinations. Timetable checks stay pending. Historical rows never count as verified schedules or priced offers.
 
-The submitted form shows an expandable snapshot of departure dates for every direct and connecting route. Each subsequent `find_flights` response can display a new timetable card. `compare_itineraries` displays partial results before pricing finishes and inherits omitted baggage, party size and layover settings from the original search. Explicit conflicts are rejected. These cards show snapshots as calls complete. There is no background verification job.
+Discovery is internal. The form sends a short progress message. The host verifies dated schedules and whole-trip fares before calling compare_itineraries once. The interactive table uses only passenger_results. It shows Top 5, Direct and All flights. Review baggage, minimum connection and through-ticket rules separately. Raw search details are for the host only.
 
 After deploying, refresh tools for the existing app-backed connection. Confirm that `find_flights` exposes `price_history`, `route_legs` and `route_outcomes`, and that `compare_itineraries` exposes `route_legs` and `quote_pages`. Older clients may pass `scheduled_legs` for date-only searches without a deadline. Deadline-based legacy planning retains its existing meaning.
 

@@ -447,9 +447,9 @@ function travellerDetails(){
 function confirmation(data,discovery){
   if(data.flight_number)return 'Confirmed Triplanner arrival · '+JSON.stringify(data);
   const next=discovery?.historical_count
-    ?'Triplanner find_flights completed. Use the historical shortlist. Repeat find_flights with price_history=true and accessible providers, omitting route_legs and route_outcomes. Check actual dates and prices with the returned tasks. Keep unconfirmed connections visible.'
+    ?'Triplanner find_flights completed. Use the historical shortlist. Repeat find_flights with price_history=true and accessible providers, omitting route_legs and route_outcomes. Check actual dates and prices with the returned tasks. Verify each leg against dated sources. Only show final passenger_results from compare_itineraries.'
     :discovery
-    ?'Triplanner find_flights completed. Attempt every pending_routes ID now using published timetables. Include every hub. Show partial results through compare_itineraries even with missing checks. Use observed flights only as leads. Return all dated legs and explicit outcomes for missing routes to find_flights.'
+    ?'Triplanner find_flights completed. Attempt every pending_routes ID now using published timetables. Include every hub. Only show final passenger_results with matched schedules and prices. Use observed flights only as leads. Return all dated legs and explicit outcomes for missing routes to find_flights.'
     :'Run Triplanner find_flights first.';
   return 'Confirmed Triplanner search. '+next+' Only check fares after find_flights returns stage=pricing. '+
     JSON.stringify({traveller:data,discovery});
@@ -527,7 +527,7 @@ async function discover(data){
     observed:{direct,transfers},timetable_tasks,pending_routes};
   if(Array.isArray(history?.candidates)&&Number.isSafeInteger(history.preferred_count)){
     summary.historical_count=history.preferred_count;
-    Object.defineProperty(summary,'history',{value:history});
+
   }
   return summary;
 }
@@ -551,12 +551,11 @@ async function submitDetails(e){
       try{
         if(!initialized&&!window.openai?.callTool)await ready;
         discovery=await discover(data);
-        const progress=Object.fromEntries(discovery.pending_routes.map(id=>[id,'pending']));
-        routeProgress($('progress'),progress,discovery.departure_dates,[],false,discovery.history);
+        routeProgress($('progress'));
         form.hidden=true;
         $('done').hidden=false;
-        $('title').textContent='Routes to check';
-        $('details').textContent='Sending your timetable checks to chat…';
+        $('title').textContent='Routes checked';
+        $('details').textContent='Checking schedules and prices…';
         $('edit').hidden=true;
         $('manual').hidden=true;
         $('example').hidden=true;
@@ -571,11 +570,8 @@ async function submitDetails(e){
     else if(window.openai?.sendFollowUpMessage)await window.openai.sendFollowUpMessage({prompt:text});
     else throw new Error('No host bridge');
     sent=true;
-    const summary=discovery?'Triplanner checked routes to '+discovery.arrival_airports.join(', ')+
-      '. Initial checks are shown below. Look for updated results in chat.':'Your arrival details are in the conversation.';
-    finish(discovery?'Routes to check':'Sent to chat',summary);
-    const snapshot=discovery?{ids:discovery.pending_routes,days:discovery.departure_dates,history:discovery.history}:null;
-    try {await window.openai?.setWidgetState?.({submitted:true,snapshot})}catch{}
+    finish(discovery?'Search submitted':'Sent to chat',discovery?'Your flight comparison will appear in chat.':'Your arrival details are in the conversation.');
+    try {await window.openai?.setWidgetState?.({submitted:true})}catch{}
   }catch{
     finish('Check your chat','If your confirmation did not appear, paste the details below to continue.',text);
   }finally{
@@ -598,8 +594,6 @@ if(preview){
   if(window.openai?.widgetState?.submitted){
     sent=dirty=true;
     finish('Details confirmed','Your search details are in the conversation.');
-    const snapshot=window.openai.widgetState.snapshot;
-    if(snapshot?.ids?.length)routeProgress($('progress'),Object.fromEntries(snapshot.ids.map(id=>[id,'pending'])),snapshot.days,[],false,snapshot.history);
   }
   window.addEventListener('message',event=>{
     const m=event.data;
@@ -611,7 +605,7 @@ if(preview){
     else if(m.method==='ui/notifications/tool-input') fill(m.params?.arguments);
   });
   const resize=()=>send({method:'ui/notifications/size-changed',params:{height:Math.ceil(document.body.getBoundingClientRect().height)}});
-  ready=request('ui/initialize',{appInfo:{name:'triplanner',version:'1.9.7'},appCapabilities:{},protocolVersion:'2026-01-26'})
+  ready=request('ui/initialize',{appInfo:{name:'triplanner',version:'1.9.8'},appCapabilities:{},protocolVersion:'2026-01-26'})
     .then(()=>{
       initialized=true; send({method:'ui/notifications/initialized'});
       new ResizeObserver(resize).observe(document.body);

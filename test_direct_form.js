@@ -45,8 +45,8 @@ test('awaits discovery, suppresses double submit, passes only the route summary'
   w.reply(call.id,{result:{structuredContent:discovery}});
   await new Promise(resolve=>setImmediate(resolve));
   assert.equal(w.fields.done.hidden,false);
-  assert.equal(w.fields.progress.children[0].tag,'table');
-  assert.ok(JSON.stringify(w.fields.progress).includes('Via DOH'));
+  assert.equal(w.fields.progress.children[0].tag,'p');
+  assert.ok(!JSON.stringify(w.fields.progress).includes('Via DOH'));
   const message=w.events[1];
   assert.equal(message.method,'ui/message');
   const text=message.params.content[0].text;
@@ -94,55 +94,39 @@ test('known flights and previews bypass flight discovery',async()=>{
   assert.deepEqual(demo.events.map(x=>x.method),['finish']);
 });
 
-test('preferred tab keeps unpriced connections and timetable gaps accessible',()=>{
+test('final table filters tabs and never falls back to historical or unpriced data',()=>{
   const page=fs.readFileSync(__dirname+'/ui/results.html','utf8');
   const source=page.slice(page.indexOf('const $=id'),page.indexOf('// Standalone design preview'));
-  const nodes=[];
-  function createElement(tag){
-    const node={tag,children:[],append(...xs){this.children.push(...xs)},
-      replaceChildren(...xs){this.children=xs},setAttribute(){},click(){this.onclick()},
-      get firstChild(){return this.children[0]}};
-    nodes.push(node);
-    return node;
-  }
-  const roots={};
+  const nodes=[],roots={};
+  const createElement=tag=>{
+    const n={tag,children:[],append(...xs){this.children.push(...xs)},replaceChildren(...xs){this.children=xs},setAttribute(){}};
+    nodes.push(n);return n;
+  };
   const document={createElement,getElementById:id=>roots[id]??=createElement('div')};
-  const data={landing_period:'afternoon',results:[
-    {origin:'PEK',airport:'DXB',flights:'EX1',status:'eligible',landing_preference_match:true},
-    {origin:'PEK',airport:'DXB',flights:'EX2 EX3',hub:'DOH',status:'review'}],
-    coverage:{completed:[],gaps:[],pending:[],route_status:{'direct-DXB':'unavailable'}},
-    hub_outcomes:{DOH:{timetables:{'DOH-DXB':'verified'}}}};
-  vm.runInNewContext(progressSource+'\n'+source+'\nrender(data)',{window:{},parent:{},document,data});
-  const tab=nodes.find(n=>n.textContent==='Connections (1)');
-  assert.ok(tab);
-  tab.click();
-  assert.equal(nodes.find(n=>n.id==='list').children.length,1);
-  assert.ok(nodes.some(n=>n.textContent?.includes('direct-DXB (unavailable)')));
-  assert.ok(nodes.some(n=>n.textContent?.includes('DOH-DXB')&&n.textContent.includes('Dated route found')));
+  const ctx={document,window:{},parent:{}};
+  vm.runInNewContext(source,ctx);
+  const render=data=>{ctx.data=data;vm.runInNewContext('render(data)',ctx)};
+  const row={origin:'PVG',airport:'DXB',flights:'EX1',status:'eligible',seller_verified:true,
+    departure_local:'2027-04-28 00:05',landing_local:'2027-04-28 05:25',duration_min:560,
+    display_fare:{provider:'Agency',amount:580,currency:'SGD',search_url:'https://example.org'}};
+  render({results:[row],historical:{candidates:[row]}});
+  assert.match(JSON.stringify(roots),/No matching flight/);
+  render({passenger_results:[row,...Array(5).fill({...row,hub:'HKG',flights:'EX2 EX3'}),
+    {...row,display_fare:null},{...row,seller_verified:false}]});
+  const list=nodes.find(n=>n.id==='list');
+  assert.equal(list.children.length,5);
+  nodes.find(n=>n.textContent==='Direct (1)').onclick();assert.equal(list.children.length,1);
+  nodes.find(n=>n.textContent==='All flights (6)').onclick();assert.equal(list.children.length,6);
+  assert.match(JSON.stringify(roots),/SGD 580/);
 });
 
-test('partial route card keeps the direct result and unresolved hubs visible',()=>{
-  const page=fs.readFileSync(__dirname+'/ui/results.html','utf8');
-  const source=page.slice(page.indexOf('const $=id'),page.indexOf('// Standalone design preview'));
-  const roots={};
-  const createElement=tag=>({tag,children:[],append(...xs){this.children.push(...xs)},replaceChildren(...xs){this.children=xs}});
-  const document={createElement,getElementById:id=>roots[id]??=createElement('div')};
-  const data={departure_dates:['2027-03-31'],pending_routes:['HKG-DXB'],pricing_ready:false,
-    search:{origin:'Beijing',destination_city:'Dubai',route_status:{'direct-DXB':'verified','HKG-DXB':'pending','SIN-DXB':'failed','DOH-DXB':'unavailable'}},
-    discovery:{dated:{candidates:[{flights:'EX10',origin:'PEK',airport:'DXB',hub:null,departure_local:'2027-03-31 07:25',landing_local:'2027-03-31 11:50'}]}}};
-  vm.runInNewContext(progressSource+'\n'+source+'\nrender(data)',{document,data,window:{},parent:{}});
-  const output=JSON.stringify(roots);
-  for(const label of ['EX10','Via HKG','Pending','Check failed','No timetable','Outside preference'])assert.ok(output.includes(label),label);
-  assert.ok(!output.includes('Ready to price'));
-});
-
-test('historical connections are visible before seller checks and raw history stays out of the message',async()=>{
+test('historical connections stay hidden before seller checks and raw history stays out of the message',async()=>{
   const w=widget(),done=w.submit(),call=w.events[0];
   const historical={preferred_count:1,total:1,candidates:[{origin:'PKX',hub:'DOH',airport:'DXB',
     flights:'QR893 FZ2',sources:['local history','FR24'],connection_min:130,preferred:true}]};
   w.reply(call.id,{result:{structuredContent:{...discovery,discovery:{...discovery.discovery,historical}}}});
   await new Promise(resolve=>setImmediate(resolve));
-  assert.match(JSON.stringify(w.fields.progress),/QR893 FZ2/);
+  assert.doesNotMatch(JSON.stringify(w.fields.progress),/QR893 FZ2/);
   const message=w.events[1],text=message.params.content[0].text;
   assert.match(text,/price_history=true/);
   assert.doesNotMatch(text,/local history/);
