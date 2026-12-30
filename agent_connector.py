@@ -34,14 +34,14 @@ import services
 import tfl_api as tfl
 from air import alerts, routes, quotes
 from air.providers import Schedule, collect, BACKENDS
-from air.search import LandingPeriod
+from air.search import LandingPeriod, RouteOutcome
 from ground import hotel
 
 LATE_MARGIN_MIN = 15
 MAX_FLIGHTS_TESTED = 20
 MAX_SHOPPING_OFFERS = 42  # Bound the number of external ground-journey lookups.
 MAX_LOCAL_OFFERS = 250
-WIDGET_VERSIONS = {"traveller": 9, "results": 9, "arrival": 2}
+WIDGET_VERSIONS = {"traveller": 10, "results": 10, "arrival": 2}
 
 
 def widget_uri(name, version):
@@ -96,9 +96,13 @@ Compare at reception using returned door time(s) and route_source, or pickup_ran
 or landing and terminal details for TfL. Pass actual stay_date if known. No notifications after opening
 unless a late arrival requires action. Editable drafts only. Never send, book or request credentials.
 A confirmed search with a Triplanner discovery summary already ran find_flights in the form.
-Use its departure_dates and allowed_hubs to check dated timetables next. Do not repeat discovery.
+Use observed flight numbers as leads for each allowed hub and date. If pending_routes or observed
+is missing from an older form, repeat discovery once to get the full plan.
 For a text-only request or a missing summary call find_flights alone first without providers.
 Never run seller searches concurrently with discovery.
+Check each pending_routes ID for its date, arrival airport and hub before pricing. Use route_outcomes
+only for investigated IDs with no matching candidate (empty, unavailable or failed). Include all previous
+legs and outcomes on each call. Always show unpriced connections and unresolved hubs.
 Use only published timetable sources for discovery. Submit dated route_legs to find_flights with the
 selected providers. Only stage=pricing permits commercial searches, limited to the returned tasks.
 If no matches, show alternatives or historical leads without price checks.
@@ -537,9 +541,13 @@ def find_flights(origin: str, date: str = "", destination: str = "", arrive_by: 
                  providers: list[Provider] | None = None, destination_city: str = "",
                  mode: Mode | None = None, arrival_date: str = "", flex_days: int = 0,
                  landing_period: LandingPeriod = "any", max_fare: float | None = None,
-                 route_legs: list[tt.Leg] | None = None) -> dict[str, object]:
+                 route_legs: list[tt.Leg] | None = None,
+                 route_outcomes: dict[str, RouteOutcome] | None = None) -> dict[str, object]:
     """Start here alone BEFORE any price lookup. First omit providers. Only call sellers when
-    stage=pricing after supplying route_legs. Supply origin and destination_city. Build direct and one-stop
+    stage=pricing after all pending_routes are accounted for. Pass all dated route_legs together.
+    For checked routes lacking a matching pair, map each exact pending ID in route_outcomes to empty
+    (checked, no match), unavailable (no timetable) or failed (lookup error). Never guess outcomes.
+    Supply origin and destination_city. Build direct and one-stop
     routes backwards from arrivals. Include route_legs for dated airline legs with HTTPS sources,
     including hub legs. Reuse them at comparison. For date-only travel give arrival_date OR origin date,
     optional flex_days=1, landing_period and per-person max_fare in the comparison currency.
@@ -569,7 +577,7 @@ def find_flights(origin: str, date: str = "", destination: str = "", arrive_by: 
         airport = airports[0]
     day = (datetime.strptime(date or arrival_date, "%Y-%m-%d").date() if date or arrival_date
            else _when(arrive_by, airport=airports[0]).date())
-    if scheduled_legs is not None and route_legs is not None:
+    if scheduled_legs is not None and (route_legs is not None or route_outcomes):
         raise ValueError("Use route_legs for shopping or scheduled_legs for legacy planning, not both")
     if scheduled_legs is None:
         search = FlightSearch(origin=origin, departure_date=day, passengers=passengers or Party(),
@@ -583,7 +591,8 @@ def find_flights(origin: str, date: str = "", destination: str = "", arrive_by: 
         historic = search.shortlist()
         discovery = routes.discover(search, route_legs or [], depart_after_local, late_margin_min, historic["hubs"])
         candidates = discovery["dated"]["candidates"]
-        search.set_stage(candidates, bool(route_legs))
+        search.check_routes(candidates, historic["hubs"], route_outcomes or {})
+        search.set_stage(candidates, bool(route_legs or route_outcomes))
         pricing = search.stage == "pricing"
         if not pricing:
             discovery.pop("price_next", None)
@@ -600,18 +609,18 @@ def find_flights(origin: str, date: str = "", destination: str = "", arrive_by: 
                 "Use default results and optional_sorts where supported. Mark incomplete results partial. "
                 "Pass the search, route_legs and quote_pages to compare_itineraries even without full offers. "
                 "Check whether to collect and re-check luggage and who pays for a missed connection.")
+        elif search.pending_routes:
+            instructions = ("No fare searches. Check every pending_routes ID for its local departure date, "
+                            "hub and arrival airport. Supply both dated legs for connections. Repeat find_flights "
+                            "with all accumulated route_legs, sellers and route_outcomes. For checked IDs without "
+                            "a candidate use empty (no match), unavailable (no timetable) or failed (error). "
+                            "Never guess an outcome or add hubs. General searches cannot replace a hub check.")
         else:
-            instructions = (
-                "No commercial searches. Check direct flights and only discovery.allowed_hubs using public "
-                "airline or airport timetables for each local date. Work backwards from arrivals. "
-                "Call find_flights again with dated route_legs and selected sellers when available. "
-                "Only stage=pricing permits fare lookups. If no matching routes or seller access, "
-                "show dated alternatives or historical planning_leads with fares unavailable. "
-                "Never infer availability from schedules or repeat completed checks.")
+            instructions = "Show available schedules and timetable gaps without prices. No commercial searches."
         dates = [d.isoformat() for d in search.dates()]
         if len(dates) > 1:
             historic.pop("departure_date")
-        return dict(stage=search.stage, pricing_ready=pricing,
+        return dict(stage=search.stage, pricing_ready=pricing, pending_routes=search.pending_routes,
                     shortlisted_count=sum(item["preferred"] for item in candidates),
                     discovery=discovery, search=search.model_dump(mode="json"), departure_dates=dates, **collected,
                     planning_leads=_planning_leads(search, historic.get("flights", [])),
@@ -742,9 +751,13 @@ def check_search_coverage(search: FlightSearch | None = None, hotel: HotelSearch
         raise ValueError("Supply a flight search, a hotel stay or both")
     report = search_coverage(*(log for log in (search, hotel) if log is not None))
     if search:
+        report["pending_routes"] = search.pending_routes
+        report["route_status"] = search.route_status
         report["stage"] = search.stage
         report["pricing_ready"] = search.stage == "pricing"
-        if not report["pricing_ready"]:
+        if search.stage == "unpriced" and not search.pending_routes:
+            report["action"] = "Show schedule alternatives and disclose missing timetables. No fare requests."
+        elif not report["pricing_ready"]:
             report["action"] = ("Check public timetables only for flights. Submit dated route_legs to "
                                 "find_flights before requesting fares. Keep hotel work separate.")
     if search and (report["gaps"] or report["empty"]):
@@ -790,6 +803,10 @@ def _hub_outcomes(search, coverage, results):
     """Show targeted provider outcomes separately from ranked through offers."""
     hubs = {}
     if search:
+        for key, status in search.route_status.items():
+            code = key.rpartition("/")[2].split("-")[0]
+            if code != "direct":
+                hubs.setdefault(code, {"searches": {}}).setdefault("timetables", {})[key] = status
         for task in search.tasks(search.reports()[0]):
             code = task["id"].split("/")[-1].split("-")[0]
             if code in ("general", "direct"):
@@ -884,6 +901,7 @@ def compare_itineraries(itineraries: list[Schedule], destination: str = "", arri
         raise ValueError("Reuse the original search for route legs and quotes")
     if search:
         coverage = search.coverage()
+        coverage["route_status"] = search.route_status
         if route_legs is not None or quote_pages is not None:
             rebuilt, discovery = routes.build(search, route_legs or [], depart_after_local, late_margin_min)
         if not coverage["ready_to_compare"] and not rebuilt and not quote_pages:

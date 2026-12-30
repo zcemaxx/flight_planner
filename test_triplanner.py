@@ -433,7 +433,20 @@ class Transport(unittest.TestCase):
         self.assertEqual(partial["stage"], "unpriced")
         self.assertFalse(partial["pricing_ready"])
         self.assertTrue(all(t["provider"] == c.PUBLISHED for t in partial["search_plan"].values()))
-        priced = self.call("find_flights", dict(args, route_legs=legs, providers=sources))
+        self.assertIn("2027-03-31/SIN-DXB", partial["pending_routes"])
+        direct = self.call("find_flights", dict(args, landing_period="any", route_legs=legs[:1], providers=sources))
+        self.assertEqual(direct["shortlisted_count"], 1)
+        self.assertFalse(direct["pricing_ready"])
+        self.assertEqual(direct["backend_requests"], 0)
+        remaining = self.call("find_flights", dict(args, route_legs=legs, providers=sources))
+        self.assertFalse(remaining["pricing_ready"])
+        self.assertIn("2027-03-31/HKG-DXB", remaining["pending_routes"])
+        self.assertNotIn("2027-03-31/SIN-DXB", remaining["pending_routes"])
+        outcomes = {key: "empty" for key in remaining["pending_routes"]}
+        outcomes["2027-03-31/HKG-DXB"] = "unavailable"
+        priced = self.call("find_flights", dict(args, route_legs=legs, providers=sources, route_outcomes=outcomes))
+        self.assertFalse(priced["pending_routes"])
+        self.assertEqual(priced["search"]["route_status"]["2027-03-31/HKG-DXB"], "unavailable")
         self.assertTrue(priced["pricing_ready"])
         self.assertEqual(priced["stage"], "pricing")
         self.assertEqual(priced["shortlisted_count"], 3)
@@ -586,7 +599,8 @@ class Transport(unittest.TestCase):
 
     def test_gulf_channel_survives_search_without_sending_it_to_providers(self):
         found = self.call("find_flights", dict(origin="PVG", airport="AUH", date="2026-12-24",
-                          mode="airport_arrival", egate=True, route_legs=[dict(flight="EX12", origin="PVG", destination="AUH",
+                          mode="airport_arrival", egate=True, via=["DOH"], route_outcomes={"DOH-AUH":"unavailable"},
+                          route_legs=[dict(flight="EX12", origin="PVG", destination="AUH",
                           departure_local="2026-12-24 08:00", arrival_local="2026-12-24 12:00",
                           source="https://example.org/schedule")], providers=["Trip.com", "Booking.com"]))
         self.assertNotIn("egate", json.dumps(found["search_plan"]))
@@ -1009,7 +1023,7 @@ class Transport(unittest.TestCase):
 
     def test_cross_provider_hits_checked_before_deduplication(self):
         search = self.call("find_flights", dict(origin="Beijing", date="2026-12-23", airport="LHR",
-                           via=["DXB"], route_legs=london_legs()[:1], providers=["Trip.com", "Booking.com"]))["search"]
+                           via=["DXB"], route_outcomes={"DXB-LHR":"empty"}, route_legs=london_legs()[:1], providers=["Trip.com", "Booking.com"]))["search"]
         search["attempts"] = [dict(id="direct-LHR", provider=p, status="results") for p in search["providers"]]
         offer = dict(flights="CA937", origin="PEK", airport="LHR", terminal="T2", fare=550,
                      departure_local="2026-12-23 14:30", landing_london="2026-12-23 17:50", provider="Trip.com")

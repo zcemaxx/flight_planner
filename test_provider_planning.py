@@ -85,10 +85,31 @@ class ProviderTests(unittest.TestCase):
                     log.coverage()
             self.assertEqual(backend.calls, [])
 
+    def test_same_hub_at_two_airports_and_missing_sectors(self):
+        backend = Fixture(425)
+        with patch.dict(c.BACKENDS, {"one": backend}, clear=True):
+            args = dict(origin="Beijing", date="2027-03-25", destination_city="London", via=["DOH"])
+            for legs in (dated_legs()[:2], dated_legs()[::2]):
+                result = c.find_flights(**args, route_legs=legs)
+                self.assertIn("DOH-LHR", result["pending_routes"])
+                self.assertFalse(result["pricing_ready"])
+            result = c.find_flights(**args, route_legs=dated_legs())
+            self.assertEqual(set(result["pending_routes"]), {"direct-LGW", "DOH-LGW"})
+            self.assertEqual(backend.calls, [])
+            for key in ["DOH-LHR", "general-LGW", "IST-LGW"]:
+                with self.assertRaises(c.ToolError):
+                    c.find_flights(**args, route_legs=dated_legs(), route_outcomes={key: "empty"})
+            self.assertEqual(backend.calls, [])
+            result = c.find_flights(**args, route_legs=dated_legs(),
+                                    route_outcomes={"direct-LGW": "empty", "DOH-LGW": "failed"})
+            self.assertTrue(result["pricing_ready"])
+            self.assertTrue(backend.calls)
+            self.assertEqual(result["search"]["route_status"]["DOH-LGW"], "failed")
+
     def test_merge_servers_and_preserve_privacy(self):
         a, b = Fixture(400), Fixture(360)
         with patch.dict(c.BACKENDS, {"one": a, "two": b}, clear=True):
-            plan = c.find_flights("Beijing", date="2027-03-25", airport="LHR", egate=True, route_legs=dated_legs())
+            plan = c.find_flights("Beijing", date="2027-03-25", airport="LHR", via=["DOH"], egate=True, route_legs=dated_legs())
         self.assertNotIn("egate", str(a.calls))
         self.assertFalse(plan["search_plan"])
         self.assertEqual(plan["backend_requests"], len(a.calls) + len(b.calls))
@@ -103,7 +124,7 @@ class ProviderTests(unittest.TestCase):
         a = Fixture(None)
         with patch.dict(c.BACKENDS, {"one": a}, clear=True):
             plan = c.find_flights("Beijing", date="2027-03-25", airport="LHR",
-                                  providers=["one", "Booking.com"], route_legs=dated_legs())
+                                  providers=["one", "Booking.com"], via=["DOH"], route_legs=dated_legs())
             self.assertTrue(all(key.startswith("Booking.com:") for key in plan["search_plan"]))
             self.assertNotIn("private diagnostic", str(plan))
             self.assertTrue(any(x["status"] == "failed" for x in plan["search"]["attempts"]))
@@ -122,7 +143,7 @@ class ProviderTests(unittest.TestCase):
 
     def test_limit_and_invalid_rows(self):
         search = c.FlightSearch(**c.find_flights("Beijing", date="2027-03-25",
-                                                airport="LHR", providers=["one"], route_legs=dated_legs())["search"])
+                                                airport="LHR", providers=["one"], via=["DOH"], route_legs=dated_legs())["search"])
         a = Fixture(100)
         with patch.object(a, "search", return_value=Batch(currency="GBP", offers=[
                 flight(), flight().model_copy(update={"origin": "PVG"})])):

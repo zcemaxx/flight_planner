@@ -18,8 +18,17 @@ INBOUND = leg("EX200", "PEK", "DOH", "00:05", "05:25")
 ONWARD = leg("EX201", "DOH", "DXB", "06:45", "12:15")
 
 
+def fixture_search(*args, **kwargs):
+    """In these synthetic pricing fixtures the supplied legs are the entire timetable."""
+    result = c.find_flights(*args, **kwargs)
+    if kwargs.get("route_legs") and result["pending_routes"]:
+        outcomes = {key: "empty" for key in result["pending_routes"]}
+        return c.find_flights(*args, **kwargs, route_outcomes=outcomes)
+    return result
+
+
 def plan(legs=None, **kw):
-    return c.find_flights("Beijing", arrival_date=DAY, destination_city="Dubai", landing_period="afternoon",
+    return fixture_search("Beijing", arrival_date=DAY, destination_city="Dubai", landing_period="afternoon",
                           route_legs=legs, providers=["Booking.com"], **kw)
 
 
@@ -33,6 +42,7 @@ def archived_log(**kw):
     """Old saved general results may be read, but must never initiate another search."""
     record = plan(**kw)["search"]
     record.pop("stage")
+    record.pop("route_status")
     record["providers"] = ["Booking.com"]
     record["attempts"] = [dict(id=day + "/general-DXB", status="partial")
                           for day in ("2027-03-30", DAY)]
@@ -59,7 +69,7 @@ class OpenProviderPricing(unittest.TestCase):
         self.by_provider = {v["provider"]: k for k, v in self.plan["search_plan"].items()}
 
     def make_plan(self, providers):
-        return c.find_flights("Beijing", destination_city="Dubai", arrival_date=DAY,
+        return fixture_search("Beijing", destination_city="Dubai", arrival_date=DAY,
                               providers=providers, landing_period="afternoon", route_legs=self.legs)
 
     def batch(self, name, price=300, currency="GBP", **updates):
@@ -168,7 +178,7 @@ class OpenProviderPricing(unittest.TestCase):
 
     def test_direct_price_is_named_without_implying_a_connection_or_exact_flight(self):
         self.legs = [leg("EK309","PEK","DXB","07:25","11:50")]
-        self.plan = c.find_flights("Beijing", destination_city="Dubai", arrival_date=DAY,
+        self.plan = fixture_search("Beijing", destination_city="Dubai", arrival_date=DAY,
                                    providers=["Expedia"], route_legs=self.legs)
         key, = self.plan["search_plan"]
         page = QuotePage(task=key, leg_dates=[DAY], flight_offers=[
@@ -279,7 +289,7 @@ class RoutePricing(unittest.TestCase):
         feeder = leg("QR101","PEK","DOH","17:00","23:05").model_copy(update={
             "departure_local":"2027-03-30 17:00", "arrival_local":"2027-03-30 23:05"})
         next_day = leg("FZ201","DOH","DXB","00:50","03:05")
-        plan_data = c.find_flights("Beijing",destination_city="Dubai",arrival_date=DAY,
+        plan_data = fixture_search("Beijing",destination_city="Dubai",arrival_date=DAY,
                                    providers=["Booking.com"],route_legs=[feeder,next_day])
         key, = plan_data["search_plan"]
         log = c.FlightSearch(**dict(plan_data["search"], attempts=[dict(id=key,status="failed")]))
@@ -287,7 +297,7 @@ class RoutePricing(unittest.TestCase):
         self.assertEqual([r["flight_date"] for r in retry["criteria"]["routes"]], ["2027-03-30",DAY])
 
     def test_published_search_scope(self):
-        data = c.find_flights("Beijing", arrival_date=DAY, destination_city="Dubai")
+        data = fixture_search("Beijing", arrival_date=DAY, destination_city="Dubai")
         for task in data["search_plan"].values():
             self.assertEqual(task["criteria"]["allowed_hubs"], ["DOH", "HKG", "SIN"])
             self.assertNotIn("through flights", task["query"])

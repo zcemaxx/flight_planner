@@ -109,6 +109,8 @@ function render(data){
   const hubCount=Object.keys(hubs).length;
   note.append(el('b','',count(rows.length)+' compared'), '  ·  '+(data.pricing?.displayed_connections?data.pricing.displayed_connections+' with connecting fares':eligible.length+' eligible')+'  ·  '+hubCount+(hubCount===1?' transfer hub':' transfer hubs'));
   root.append(note);
+  const incomplete=Object.entries(coverage?.route_status||{}).filter(([,s])=>['unavailable','failed','pending'].includes(s));
+  if(incomplete.length)root.append(el('p','notice','Incomplete timetable checks for '+incomplete.map(([id,s])=>id+' ('+s+')').join(', ')+'. Other flights may be available.'));
   function flight(r){
     const box=el('details','flight'), summary=el('summary');
     const route=el('div','route');
@@ -184,7 +186,7 @@ function render(data){
   if(rows.length){
     const name=el('h2','','Recommended'),rank={door_arrival:'earliest door arrival on the day',cost:'fare',arrival_day:'arrival day',connections:'connections',duration:'duration',deadline:'time to spare',queue:'shortest queue'};
     const quoted=rows.filter(r=>r.display_fare);
-    const connections=quoted.filter(r=>r.hub);
+    const connections=rows.filter(r=>r.hub);
     const controls=group(top,'spread',name,el('span','small',join(data.landing_period!=='any'&&data.landing_period,quoted.length?quoted.length+' with quotes':data.rank_by==='cost'&&!eligible.some(r=>r.cheapest)?'No comparable fares':'Ranked by '+(rank[data.rank_by]||'provider'))));
     if(rows.some(r=>r.border_alert)){
       const forecast=rows.find(r=>r.border_alert?.lane)?.border_alert;
@@ -208,7 +210,8 @@ function render(data){
     const nav=el('nav'), list=el('div');list.id='list';nav.setAttribute('aria-label','Filter flight results');
     const preferred=data.landing_period&&data.landing_period!=='any'?
       rows.filter(r=>r.landing_preference_match&&['eligible','review'].includes(r.status)):[];
-    const sets=[[data.landing_period+' arrivals',preferred,'Preferred arrival time'],['Connections',preferred.length?[]:connections,'Check connecting flights'],['Top '+Math.min(5,eligible.length),eligible.slice(0,5),data.recommended_offer||preview?'Recommended':'Options'],
+    const sets=[[data.landing_period+' arrivals',preferred,'Preferred arrival time'],['Top '+Math.min(5,eligible.length),eligible.slice(0,5),data.recommended_offer||preview?'Recommended':'Options'],
+      ['Connections ('+connections.length+')',connections,'Check connecting flights'],
       ['Direct',rows.filter(r=>!r.hub)],['All',rows],['Review',rows.filter(r=>r.status==='review')],
       ['Excluded',rows.filter(r=>r.status==='excluded')],['Unavailable',rows.filter(r=>r.status==='unavailable')]];
     for(const [label,items,heading] of sets){
@@ -224,7 +227,7 @@ function render(data){
       nav.append(button);
     }
     top.append(nav);
-    if(connections.length)top.append(el('p','notice',connections[0].connection_warning));
+    if(connections.length)top.append(el('p','notice',connections.find(r=>r.connection_warning)?.connection_warning||'Check who pays if you miss your connecting flight and whether you must collect and re-check luggage.'));
     else if(data.price_note)top.append(el('p','notice',data.price_note));
     const first=eligible[0];
     if(first?.pickup_local){
@@ -336,25 +339,29 @@ function render(data){
   group(section,'spread',el('h2','','Transfer hubs'),el('span','small','Select a hub for details'));
   for(const [code,info] of Object.entries(hubs)){
     const items=rows.filter(r=>r.hub===code),best=items[0];
-    const statuses=[...new Set(Object.values(info.searches||{}))];
-    const gaps=statuses.filter(s=>!['results','empty'].includes(s));
+    const checks=Object.values(info.timetables||{});
+    const allStatuses=[...Object.values(info.searches||{}),...checks];
+    const statuses=[...new Set(allStatuses)];
+    const gaps=statuses.filter(s=>!['results','empty','verified'].includes(s));
     const hub=el('details','hub'), summary=el('summary');
     summary.append(el('span','code',code));
     const caption=best?join(count(items.length),best.flights):statuses.includes('results')?'Awaiting comparison':
-      gaps.length?'Search incomplete':statuses.includes('empty')?'No offers returned':'No search reported';
+      gaps.length?'Search incomplete':checks.includes('verified')?'Timetable match':checks.length?'No matching timetable route':statuses.includes('empty')?'No offers returned':'No search reported';
     group(summary,'',el('strong','',info.city||code),el('small','subtitle',caption));
     const tag=group(summary,'tag');
     if(best)tag.append(el('b','',join(best.status==='eligible'?stamp(landing(best)):labels[best.status],money(best))),
       el('small','subtitle',scope(best)));
     if(gaps.length){
-      const failed=Object.values(info.searches).filter(s=>s==='failed').length;
+      const failed=allStatuses.filter(s=>s==='failed').length;
       tag.append(el('span','status warn',gaps.map(s=>s==='failed'?failed+(failed===1?' search failed':' searches failed'):s==='unsupported'?'No hub filter':s).join(' · ')));
     }
-    else if(!best)tag.append(el('span','small',statuses.includes('results')?'Reported':'Empty'));
+    else if(!best)tag.append(el('span','small',statuses.includes('results')||checks.includes('verified')?'Reported':'Empty'));
     hub.append(summary);
     const list=group(hub,'list');
     if(best?.reason)list.append(el('p','small',best.reason));
     list.append(...items.map(flight));
+    const timetableLabels={verified:'Dated route found',pending:'Check pending',empty:'No matching route',unavailable:'Timetable unavailable',failed:'Timetable check failed'};
+    for(const [id,status] of Object.entries(info.timetables||{}))list.append(el('p','small',join(id,timetableLabels[status])));
     for(const [id,status] of Object.entries(info.searches||{}))list.append(el('p','small',join(id,status)));
     if(!statuses.length)list.append(el('p','small','No targeted provider search reported.'));
     section.append(hub);

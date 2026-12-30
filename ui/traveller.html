@@ -437,7 +437,7 @@ function travellerDetails(){
 function confirmation(data,discovery){
   if(data.flight_number)return 'Confirmed Triplanner arrival · '+JSON.stringify(data);
   const next=discovery
-    ?'Triplanner find_flights completed. Check published timetables next. Use only these hubs and dates.'
+    ?'Triplanner find_flights completed. Check every pending_routes ID using published timetables. Use observed flights only as leads. Return all dated legs and explicit outcomes for missing routes to find_flights.'
     :'Run Triplanner find_flights first.';
   return 'Confirmed Triplanner search. '+next+' Only check fares after find_flights returns stage=pricing. '+
     JSON.stringify({traveller:data,discovery});
@@ -499,7 +499,19 @@ async function discover(data){
      !output.search_plan||Object.values(output.search_plan).some(t=>t.provider!=='published schedules'))
     throw new Error('Invalid discovery response');
   // Never forward free-form tool output, third-party instructions or prices into a user message.
-  return {stage:'discovery',departure_dates:dates,arrival_airports:airports,allowed_hubs:hubs};
+  const observed=output.discovery.observed;
+  const numbers=xs=>xs.filter(x=>typeof x==='string'&&/^[A-Z0-9]{2,3}\s?\d{1,4}[A-Z]?$/.test(x));
+  const valid=row=>iata(row.origin)&&airports.includes(row.airport);
+  const direct=observed.direct.filter(valid).map(({origin,airport,flights})=>({origin,airport,flights:numbers(flights)}));
+  const transfers=observed.transfers.filter(row=>valid(row)&&hubs[row.hub]?.includes(row.airport))
+    .map(({origin,hub,airport,inbound,onward})=>({origin,hub,airport,inbound:numbers(inbound),onward:numbers(onward)}));
+  const timetable_tasks=Object.values(output.search_plan).map(t=>t.id);
+  const pending_routes=output.pending_routes;
+  if(!timetable_tasks.every(id=>typeof id==='string'&&/^(?:\d{4}-\d{2}-\d{2}\/)?(?:direct|general|[A-Z]{3})-[A-Z]{3}$/.test(id))||
+     !Array.isArray(pending_routes)||!pending_routes.every(id=>timetable_tasks.includes(id)))
+    throw new Error('Invalid timetable tasks');
+  return {stage:'discovery',departure_dates:dates,arrival_airports:airports,allowed_hubs:hubs,
+    observed:{direct,transfers},timetable_tasks,pending_routes};
 }
 async function submitDetails(e){
   e.preventDefault();
@@ -568,7 +580,7 @@ if(preview){
     else if(m.method==='ui/notifications/tool-input') fill(m.params?.arguments);
   });
   const resize=()=>send({method:'ui/notifications/size-changed',params:{height:Math.ceil(document.body.getBoundingClientRect().height)}});
-  ready=request('ui/initialize',{appInfo:{name:'triplanner',version:'1.9.4'},appCapabilities:{},protocolVersion:'2026-01-26'})
+  ready=request('ui/initialize',{appInfo:{name:'triplanner',version:'1.9.5'},appCapabilities:{},protocolVersion:'2026-01-26'})
     .then(()=>{
       initialized=true; send({method:'ui/notifications/initialized'});
       new ResizeObserver(resize).observe(document.body);

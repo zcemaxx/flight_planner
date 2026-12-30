@@ -191,6 +191,9 @@ class FareRoute(BaseModel):
                     passengers=search.passengers.model_dump(), checked_bags=search.checked_bags)
 
 
+RouteOutcome = Literal["empty", "unavailable", "failed"]
+
+
 class FlightSearch(SearchLog):
     """Copy from find_flights. Append an attempt per actual search, latest retry wins."""
     default_source = PUBLISHED
@@ -213,6 +216,7 @@ class FlightSearch(SearchLog):
     long_layover: bool = False
     # Older saved comparisons have no stage. Keep their reported general results read-only.
     stage: Literal["discovery", "pricing", "unpriced"] | None = None
+    route_status: dict[str, Literal["verified", "pending", "empty", "unavailable", "failed"]] = Field(default_factory=dict)
     fare_routes: list[FareRoute] = Field(default_factory=list, max_length=250,
         validation_alias=AliasChoices("fare_routes", "booking_routes"))
     fare_direct: list[str] = Field(default_factory=list, max_length=32,
@@ -233,9 +237,27 @@ class FlightSearch(SearchLog):
         self.fare_routes = list(routes)
         self.fare_direct = list(direct)
 
+    def check_routes(self, candidates, hubs, outcomes):
+        """Only a complete dated itinerary can verify a route. A feeder alone never can."""
+        required = {key for key, criteria in self.plan(hubs).items()
+                    if criteria.get("non_stop_only") or criteria.get("transfer_airport")}
+        verified = {self.query_id(row["departure_local"][:10], row["hub"] or "direct", row["airport"])
+                    for row in candidates}
+        if outcomes.keys() - required:
+            raise ValueError("Use only required timetable IDs for this date, destination and hub")
+        if outcomes.keys() & verified:
+            raise ValueError("Omit outcomes for routes already verified by dated flights")
+        self.route_status = {key: "verified" if key in verified else outcomes.get(key, "pending")
+                             for key in sorted(required)}
+
+    @property
+    def pending_routes(self):
+        return [key for key, status in self.route_status.items() if status == "pending"]
+
     def set_stage(self, candidates, has_legs):
         """Select search work only after applying the local arrival and transfer filters."""
-        self.target_fares(candidates)
+        if not self.pending_routes:
+            self.target_fares(candidates)
         sellers = [p for p in self.providers if p != PUBLISHED]
         if sellers and (self.fare_routes or self.fare_direct):
             self.stage = "pricing"
@@ -315,6 +337,8 @@ class FlightSearch(SearchLog):
     def tasks(self, providers, hubs=None):
         hubs = self.shortlist()["hubs"] if hubs is None else hubs
         targets = bool(self.fare_routes or self.fare_direct)
+        if self.stage == "pricing" and self.pending_routes:
+            raise ValueError("Finish all required timetable checks before pricing")
         if self.stage == "pricing" and not targets:
             raise ValueError("Run find_flights with dated route_legs before pricing")
         if self.stage in ("discovery", "unpriced") and any(p != PUBLISHED for p in providers):
@@ -338,6 +362,8 @@ class FlightSearch(SearchLog):
                     yield self.fare_task(provider, route.task_id, route.criteria(self, hubs))
                 continue
             for key, criteria in requests.items():
+                if self.stage == "unpriced" and self.route_status and self.route_status.get(key) != "pending":
+                    continue
                 via = criteria.get("transfer_airport")
                 allowed = sorted(code for code, destinations in hubs.items()
                                  if criteria["arrival"] in destinations)
@@ -351,7 +377,6 @@ class FlightSearch(SearchLog):
                 query = (f"{self.origin} to {criteria['arrival']} {route} "
                          f"{criteria['departure_date']} official airline timetable")
                 yield dict(kind="flight", provider=provider, id=key, tool="web_search", query=query, criteria=criteria)
-
 
     @staticmethod
     def fare_task(provider, key, criteria):
