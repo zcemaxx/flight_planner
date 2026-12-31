@@ -1,6 +1,8 @@
 # Triplanner
 
-**Competition release 1.9.9** restores the v1.8.0 traveller form and results comparison from commit 980451a. New widget addresses support previously cached links. Flight shopping uses a connected travel provider. The server does not require the private FR24 export for this release.
+**Competition release 1.9.10** retains the v1.8.0 traveller form and results comparison from commit 980451a. New widget addresses support previously cached links. Flight shopping uses a connected travel provider. The server does not require the private FR24 export for this release.
+
+The traveller form requests the comparison first. After checking provider coverage, call `compare_itineraries` with the dated offers. The widget shows the filters and rows, then offers **Recommend a flight** for a separate follow-up. The MCP response keeps the ranking summary in widget metadata. Clients should use `results` for the rows. ChatGPT controls tool selection and rendering. If a host still requests obsolete timetable or quote fields, refresh its tools and start a new conversation.
 
 Triplanner is a public MCP service for flight comparisons and chauffeur pickup estimates at LHR, LGW, DXB, DOH, AUH, HKG and SIN. ChatGPT can use [the skill](triplanner/skills/triplanner/SKILL.md) in a separately packaged plugin. The Python service supplies three interactive widgets, calculations, airport data and provider integrations. No OpenAI API key, separate account or booking operation is involved.
 

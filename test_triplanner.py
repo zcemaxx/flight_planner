@@ -330,14 +330,68 @@ class Transport(unittest.TestCase):
         self.day = datetime.now(timezone.utc).date().isoformat()
         self.args = dict(airport="LHR", flight_number="BA298", confirmed=True, date=self.day)
 
-    def call(self, tool, args, token=None):
+    def rpc_result(self, tool, args, token=None):
         headers = {"Accept": "application/json, text/event-stream"}
         if token is not None:
             headers["Authorization"] = "Bearer " + token
         r = self.client.post("/mcp", headers=headers, json=dict(jsonrpc="2.0", id=1,
              method="tools/call", params=dict(name=tool, arguments=args)))
         self.assertEqual(r.status_code, 200)
-        return r.json()["result"]["structuredContent"]
+        return r.json()["result"]
+
+    def call(self, tool, args, token=None):
+        # Exercise calculations from the widget's perspective, including its private metadata.
+        reply = self.rpc_result(tool, args, token)
+        data = reply["structuredContent"]
+        if tool == "compare_itineraries" and not reply.get("isError"):
+            self.assertNotIn("recommended_offer", data)
+            self.assertNotIn("recommended", data)
+            return {**data, **reply["_meta"]["triplanner/ranking"]}
+        return data
+
+    def test_table_before_advice_shanghai_london(self):
+        criteria = dict(origin="Shanghai", destination_city="London", arrival_date="2027-03-18",
+                        landing_period="morning", checked_bags=True, mode="flights_only")
+        plan = self.call("find_flights", criteria)
+        self.assertEqual(set(plan["departure_dates"]), {"2027-03-17", "2027-03-18"})
+        search = plan["search"]
+        args = dict(search=search, checked_bags=True, mode="flights_only", rank_by="cost",
+                    currency="USD", itineraries=[dict(flights="EX100", origin="PVG", airport="LGW",
+                        fare=482, departure_local="2027-03-18 02:25", landing_local="2027-03-18 07:10")])
+        pending = self.call("check_search_coverage", dict(search=search))
+        self.assertNotIn("next_tool", pending)
+        self.assertFalse(self.call("compare_itineraries", args)["results"])
+        self.assertIn("No matching reported offer", self.call("compare_itineraries", dict(args, allow_partial=True))["reason"])
+        search["attempts"] = [dict(id="2027-03-18/direct-LGW", status="results")]
+        partial = self.call("compare_itineraries", dict(args, allow_partial=True))
+        self.assertEqual(partial["results"][0]["flights"], "EX100")
+        self.assertTrue(partial["coverage"]["pending"])
+        self.assertIsNone(partial["recommended_offer"])
+        search["attempts"] = [dict(id=k, status="results" if k == "2027-03-18/direct-LGW" else "empty")
+                              for k in plan["search_plan"]]
+        ready = self.call("check_search_coverage", dict(search=search))
+        self.assertEqual(ready["next_tool"], "compare_itineraries")
+        reply = self.rpc_result(ready["next_tool"], args)
+        self.assertFalse(reply.get("isError"))
+        data = reply["structuredContent"]
+        self.assertEqual(data["results"][0]["fare"], 482)
+        self.assertNotIn("recommended_offer", data)
+        self.assertNotIn("recommended", data)
+        self.assertIn("Do not recommend", reply["content"][0]["text"])
+        self.assertNotIn("EX100", str(reply["content"]))
+        self.assertEqual(reply["_meta"]["triplanner/ranking"]["recommended"], "EX100")
+        self.request.assert_not_called()
+
+    def test_retired_flight_inputs_do_not_silently_produce_a_pick(self):
+        for tool, args in (("find_flights", dict(origin="Shanghai", price_history=True)),
+                           ("check_search_coverage", dict(search={"stage": "pricing"})),
+                           ("compare_itineraries", dict(itineraries=[], quote_pages=[{}]))):
+            reply = self.rpc_result(tool, args)
+            self.assertTrue(reply["isError"])
+            self.assertEqual(reply["structuredContent"]["source"], "schema")
+            self.assertIn("Refresh Triplanner", reply["content"][0]["text"])
+            self.assertNotIn("triplanner/ranking", reply.get("_meta", {}))
+        self.request.assert_not_called()
 
     def test_health_auth_and_date_question(self):
         self.assertEqual(self.client.get("/health").text, "ok")
@@ -621,6 +675,14 @@ class Transport(unittest.TestCase):
             json=dict(jsonrpc="2.0", id=3, method="tools/list"))
         tools = response.json()["result"]["tools"]
         self.assertEqual(len(tools), 10)
+        comparison = next(t for t in tools if t["name"] == "compare_itineraries")
+        self.assertEqual(comparison["_meta"]["ui"]["resourceUri"], c.RESULTS_URI)
+        self.assertEqual(comparison["_meta"]["openai/outputTemplate"], c.RESULTS_URI)
+        self.assertIn("itineraries", comparison["inputSchema"]["required"])
+        for retired in ("quote_pages", "route_legs", "passenger_results", "price_history"):
+            self.assertNotIn(retired, json.dumps(tools))
+        self.assertIn("Recommend a flight", c.results_ui())
+        self.assertIn("check_search_coverage and compare_itineraries", c.traveller_ui())
         for name in ("predict_pickup", "plan_trip", "check_hotel_arrival"):
             tool = next(t for t in tools if t["name"] == name)
             self.assertEqual(tool["_meta"]["ui"]["resourceUri"], c.ARRIVAL_URI)
@@ -685,6 +747,10 @@ class Transport(unittest.TestCase):
                    departure_local="2026-12-23 18:20", landing_london="2026-12-24 05:55",
                    hub="DOH", hub_arrival_local="2026-12-23 23:50", hub_departure_local="2026-12-24 01:20")
         compare = dict(search=search, itineraries=[wed, doh], destination="SE1 1TL", checked_bags=True)
+        waiting = self.call("compare_itineraries", compare)
+        self.assertFalse(waiting["results"])
+        self.assertEqual(waiting["coverage"]["retry_searches"][0]["id"], "2026-12-23/DXB-LGW")
+        search["attempts"].append(dict(id="2026-12-23/DXB-LGW", status="failed", detail="retry timeout"))
         self.assertIn("2026-12-24/direct-LGW", self.call("compare_itineraries", compare)["reason"])
         compare["itineraries"].append(thu)
         def route(ap, terminal, landing, *args, **kwargs):

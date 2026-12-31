@@ -432,7 +432,8 @@ function confirmation(){
     }
     if($('budget').value){data.max_fare=+$('budget').value;data.currency='GBP'}
   }
-  return 'Confirmed Triplanner '+(booked?'arrival':'search')+' · '+JSON.stringify(data);
+  const task=booked?'arrival':'search · Use Triplanner find_flights, check the selected travel provider, then check_search_coverage and compare_itineraries. Show the interactive Triplanner flight table and wait. Do not recommend a flight yet.';
+  return 'Confirmed Triplanner '+task+' · '+JSON.stringify(data);
 }
 function finish(title,details,manual=false){
   form.hidden=true; $('done').hidden=false; $('title').textContent=title;
@@ -505,7 +506,7 @@ if(preview){
     else if(m.method==='ui/notifications/tool-input') fill(m.params?.arguments);
   });
   const resize=()=>send({method:'ui/notifications/size-changed',params:{height:Math.ceil(document.body.getBoundingClientRect().height)}});
-  request('ui/initialize',{appInfo:{name:'triplanner',version:'1.9.9'},appCapabilities:{},protocolVersion:'2026-01-26'})
+  request('ui/initialize',{appInfo:{name:'triplanner',version:'1.9.10'},appCapabilities:{},protocolVersion:'2026-01-26'})
     .then(()=>{
       initialized=true; send({method:'ui/notifications/initialized'});
       new ResizeObserver(resize).observe(document.body);

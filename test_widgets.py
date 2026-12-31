@@ -8,17 +8,30 @@ from ground import hotel
 
 def fixtures():
     offers = [c.Schedule(flights=f"EX10{i}", airport="LHR", terminal="T3", origin="PVG",
-                         departure_local=f"2026-12-24 02:{i:02}", landing_local=f"2026-12-24 07:{10+i}",
-                         fare=400 + i) for i in range(6)]
+                         departure_local=f"2027-03-18 02:{i:02}", landing_local=f"2027-03-18 07:{10+i}",
+                         fare=400 + i) for i in range(5)]
+    offers.append(c.Schedule(flights="EX200 EX201", origin="PVG", hub="DOH", airport="LHR",
+                             departure_local="2027-03-17 18:20", hub_arrival_local="2027-03-17 23:50",
+                             hub_departure_local="2027-03-18 02:20", landing_local="2027-03-18 06:55",
+                             minimum_connection_min=60, fare=460))
+    criteria = dict(origin="Shanghai", destination_city="London", arrival_date="2027-03-18",
+                    checked_bags=True, landing_period="morning", mode="flights_only")
+    plan = c.find_flights(**criteria)
+    hits = {"2027-03-18/direct-LHR", "2027-03-17/DOH-LHR"}
+    search = plan["search"]
+    search["attempts"] = [dict(id=k, status="results") for k in hits]
+    def comparison():
+        result = c.compare_itineraries(offers, checked_bags=True, search=c.FlightSearch(**search), allow_partial=True)
+        return {k: v for k, v in result.items() if k not in ("recommended", "recommended_offer")}
+    partial = comparison()
+    search["attempts"].extend(dict(id=k, status="empty") for k in plan["search_plan"] if k not in hits)
     route = dict(airport="LHR", terminal="T3", landing="2026-12-24 07:10", flight_number="EX100",
                  checked_bags=True, exit_walk_min=20)
     transfer = hotel.RoadTransfer(minutes=45, upper_minutes=65, source="Test journey")
     door = c.plan_trip(**route, destination="Example Hotel", transport="car", transfer=transfer)
     policy = hotel.Policy(property_name="Example Hotel", source="hotel", source_url="https://example.org",
                           checkin_from="15:00", checkin_to="23:00")
-    return dict(form=c.show_traveller_form(origin="Shanghai", destination_city="London", arrival_date="2026-12-24",
-                                           checked_bags=True),
-                flights=c.compare_itineraries(offers, departure_date="2026-12-24"),
+    return dict(form=c.show_traveller_form(**criteria), flights=comparison(), partial=partial,
                 pickup=c.predict_pickup(**route), door=door,
                 hotel=c.check_hotel_arrival("LHR", "Example Hotel", "car", policy=policy,
                                            pickup_range=door["range_local"], transfer=transfer))
@@ -36,7 +49,7 @@ const fixtures=DATA, frame=document.querySelector('iframe'), log=document.queryS
 let view;
 function openCard(key){
   view=key;log.textContent='';
-  frame.src=['form','flights'].includes(key)?key:'arrival';
+  frame.src=key==='partial'?'flights':['form','flights'].includes(key)?key:'arrival';
 }
 for(const k of Object.keys(fixtures)){
   const b=document.createElement('button');b.textContent=k;b.onclick=()=>openCard(k);

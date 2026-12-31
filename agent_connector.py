@@ -41,7 +41,8 @@ LATE_MARGIN_MIN = 15
 MAX_FLIGHTS_TESTED = 20
 MAX_SHOPPING_OFFERS = 42  # Bound the number of external ground-journey lookups.
 MAX_LOCAL_OFFERS = 250
-WIDGET_VERSIONS = {"traveller": 14, "results": 14, "arrival": 3}
+VERSION = "1.9.10"
+WIDGET_VERSIONS = {"traveller": 15, "results": 15, "arrival": 3}
 
 
 def widget_uri(name, version):
@@ -59,7 +60,14 @@ Ranking = Literal["arrival_day", "cost", "duration", "connections", "deadline", 
 LABELS = {"live": "TfL journey and status, FR24 confirmed status or dated flight connector",
           "model": "border queue, scenario slack and pickup range", "estimate": "airport movement and bags",
           "historic": "observed flights only", "input": "traveller or ticket"}
-INSTRUCTIONS = """Call show_traveller_form ONCE at intake. Prefill only explicit facts and wait for a reply.
+TABLE_FIRST = """For flight shopping, the final output is the Triplanner interactive table.
+After a confirmed search use find_flights, the selected provider, check_search_coverage, then
+compare_itineraries with every supported dated offer. Provider cards never replace this step.
+Do not recommend a flight or ask for another ranking in the search turn. Stop after the table.
+Only give advice on a subsequent request after the traveller sees the table. Use the first
+eligible row of that comparison. If comparison or display fails, report the gap without a pick."""
+INSTRUCTIONS = TABLE_FIRST + """
+Call show_traveller_form ONCE at intake. Prefill only explicit facts and wait for a reply.
 The form tool returns data, not a display receipt. Never claim a widget opened or a flight search ran
 from this call. Offer a brief text alternative if the form is missing. On a display failure continue
 in chat using known details. Ask for the next missing essential only. Never retry the form in a loop.
@@ -102,8 +110,8 @@ Run pending_searches and retry_searches via the provider's native tool and reche
 Use only selected providers. Report unavailable plugins and unsupported filters. Never invent a call.
 Pass the same search and ALL dated offers including every hub with provider and fare_scope to
 compare_itineraries even without an address. Reuse the offers when adding a hotel later. Only direct or
-one-transfer trips are supported. Default to arrival_day for a deadline. Quote the recommended_offer with exact
-dates. Show midnight_reminder for early departures. Never move a fare or flight to an unverified date.
+one-transfer trips are supported. Default to arrival_day for a deadline. Keep exact dates.
+Show midnight_reminder for early departures. Never move a fare or flight to an unverified date.
 Use the results widget. If unavailable show five eligible options and every hub_outcomes entry, even
 outside the top five. Disclose review, excluded, empty and missing results. Confirm ambiguous destination matches.
 Never send passport data to travel plugins, invent data or substitute web results for flight data.
@@ -123,6 +131,20 @@ class TriplannerServer(MCPServer):
         return await super().read_resource(current or uri, context)
 
     async def call_tool(self, name, arguments, context=None):
+        # A host can retain the retired timetable/quote schema even after a refresh.
+        # Never silently drop supplied route evidence or treat it as a zero-result search.
+        if name in {"find_flights", "check_search_coverage", "compare_itineraries"}:
+            args = arguments or {}
+            search = args.get("search")
+            retired = {"route_legs", "route_outcomes", "price_history", "quote_pages"}
+            if retired.intersection(args) or (isinstance(search, dict) and
+                    (retired | {"stage", "pending_routes", "route_status"}).intersection(search)):
+                error = dict(source="schema", version=VERSION, reason=(
+                    "Outdated flight tools. Refresh Triplanner tools and use a new chat if needed. "
+                    "Use find_flights with providers and the confirmed dates, then check_search_coverage "
+                    "and compare_itineraries with search and dated itineraries. Do not recommend a flight."))
+                return CallToolResult(content=[TextContent(type="text", text=error["reason"])],
+                                      structured_content=error, is_error=True)
         try:
             response = await super().call_tool(name, arguments, context)
         except ToolError:
@@ -132,10 +154,19 @@ class TriplannerServer(MCPServer):
                                   structured_content=error, is_error=True)
         if isinstance(response, CallToolResult) and (response.structured_content or {}).get("reason"):
             response.is_error = True
+        if name == "compare_itineraries" and isinstance(response, CallToolResult) and not response.is_error:
+            data = response.structured_content
+            if data and "results" in data:
+                # Keep the ranking available to the component. Do not hand GPT a
+                # prewritten pick in either model-visible channel before display.
+                pick = {k: data.pop(k) for k in ("recommended", "recommended_offer") if k in data}
+                response.meta = {**(response.meta or {}), "triplanner/ranking": pick}
+                response.content = [TextContent(type="text", text=data.get("instructions") or
+                                                data.get("note") or TABLE_FIRST)]
         return response
 
 
-server = TriplannerServer(name="triplanner", title="Triplanner", instructions=INSTRUCTIONS)
+server = TriplannerServer(name="triplanner", title="Triplanner", version=VERSION, instructions=INSTRUCTIONS)
 logger = logging.getLogger("triplanner")
 
 
@@ -257,6 +288,9 @@ def _tool(fn):
            "predict_pickup": ARRIVAL_URI, "plan_trip": ARRIVAL_URI,
            "check_hotel_arrival": ARRIVAL_URI}.get(fn.__name__)
     meta = {"ui": {"resourceUri": uri}, "openai/outputTemplate": uri} if uri else None
+    if fn.__name__ == "compare_itineraries":
+        meta.update({"openai/toolInvocation/invoking": "Preparing the Triplanner flight table",
+                     "openai/toolInvocation/invoked": "Compared flight options"})
     server.tool(meta=meta, annotations=ToolAnnotations(
         readOnlyHint=True, destructiveHint=False, openWorldHint=not local))(invoke)
     return checked
@@ -474,7 +508,8 @@ def find_flights(origin: str, date: str = "", destination: str = "", arrive_by: 
                  providers: list[Provider] | None = None, destination_city: str = "",
                  mode: Mode | None = None, arrival_date: str = "", flex_days: int = 0,
                  landing_period: LandingPeriod = "any", max_fare: float | None = None) -> dict[str, object]:
-    """Supply origin and destination_city. For date-only travel give arrival_date OR origin date,
+    """Start a confirmed search here. Use providers, then check_search_coverage and compare_itineraries.
+    Supply origin and destination_city. For date-only travel give arrival_date OR origin date,
     optional flex_days=1, landing_period and per-person max_fare in the comparison currency.
     For a door deadline use arrive_by YYYY-MM-DD HH:MM instead of arrival_date.
     No address needed. LHR, LGW, DXB, DOH, AUH, HKG and SIN are enabled. Use via for transfer IATA codes.
@@ -516,7 +551,7 @@ def find_flights(origin: str, date: str = "", destination: str = "", arrive_by: 
         if len(dates) > 1:
             historic.pop("departure_date")
         return dict(search=search.model_dump(mode="json"), departure_dates=dates, search_plan=plan,
-                    instructions="Search every listed local departure date. Never reuse another day's flight. "
+                    instructions=TABLE_FIRST + " Search every listed local departure date. Never reuse another day's flight. "
                     "Keep date prefixes on IDs. Plain arguments are for Trip.com "
                     "search_flights. Map other providers' criteria to their native tools. Append provider, id, "
                     "status and any error detail to search.attempts after each query. Call check_search_coverage "
@@ -645,7 +680,16 @@ def check_search_coverage(search: FlightSearch | None = None, hotel: HotelSearch
     Execute pending_searches via their native plugins, then recheck. No network calls or stored sessions."""
     if not search and not hotel:
         raise ValueError("Supply a flight search, a hotel stay or both")
-    return search_coverage(*(log for log in (search, hotel) if log is not None))
+    report = search_coverage(*(log for log in (search, hotel) if log is not None))
+    if search:
+        if report["ready_to_compare"] and not report["retry_searches"]:
+            report["next_tool"] = "compare_itineraries"
+            report["action"] = ("Call compare_itineraries now with search and all dated itineraries. "
+                                "Show the table before any advice. " + report["action"])
+        else:
+            report["action"] += (" If further searches are blocked, show dated offers from reported "
+                                 "searches via compare_itineraries with allow_partial=true. No flight advice.")
+    return report
 
 
 class Schedule(BaseModel):
@@ -739,12 +783,15 @@ def compare_itineraries(itineraries: list[Schedule], destination: str = "", arri
                         egate: bool | None = None, departure_date: str = "", shortlist: list[str] | None = None,
                         party_size: int = 1, avoid_lines: list[str] | None = None,
                         search: FlightSearch | None = None, destination_city: str = "",
-                        mode: Mode | None = None, exit_walk_min: int = 10) -> dict[str, object]:
-    """Compare ALL dated offers including every hub even if destination (address) is omitted.
+                        mode: Mode | None = None, exit_walk_min: int = 10,
+                        allow_partial: bool = False) -> dict[str, object]:
+    """Display the interactive Triplanner flight table. Required before any flight recommendation.
+    Compare ALL dated offers including every hub even if destination (address) is omitted.
     flights_only compares landing, airport_arrival estimates London exit or international chauffeur
     pickup. door_to_door requires a London address. Supply destination_city or copy search.
     Include both flexible dates, provider, origin IATA, landing_local, both hub timestamps and
-    fare_scope (party_total only when confirmed). Use one currency. Show the results widget once."""
+    fare_scope (party_total only when confirmed). Use one currency. Show the results widget once.
+    If blocked with pending searches, use allow_partial=true for reported dated offers without a pick."""
     city = destination_city.strip() or (search.destination_city if search else "")
     if not city:
         codes = {i.airport.strip().upper() for i in itineraries}
@@ -788,9 +835,11 @@ def compare_itineraries(itineraries: list[Schedule], destination: str = "", arri
                     covered_airports={a: registry.ENABLED[a]["name"] for a in sorted(LONDON_ARRIVALS)})
     itineraries = normalized
     coverage = None
+    partial = False
     if search:
         coverage = search.coverage()
-        if not coverage["ready_to_compare"]:
+        partial = not coverage["ready_to_compare"] or bool(coverage["retry_searches"])
+        if partial and not (allow_partial and itineraries):
             return dict(coverage=coverage, results=[], missing=[], recommended=None, note=coverage["action"],
                         origin=search.origin, destination_city=city, mode=mode,
                         hub_outcomes=_hub_outcomes(search, coverage, []))
@@ -1048,22 +1097,24 @@ def compare_itineraries(itineraries: list[Schedule], destination: str = "", arri
                 landing_period=search.landing_period if search else "any",
                 queue_threshold_min=alerts.LONG_WAIT_MIN,
                 exit_walk_min=exit_walk_min if mode == "airport_arrival" else None,
-                recommended_offer=_brief(eligible[0]) if eligible else None,
+                recommended_offer=_brief(eligible[0]) if eligible and not partial else None,
                 hub_outcomes=_hub_outcomes(search, coverage, results), summary=summary,
                 public_transport=international.TRANSPORT if hub_code else None,
                 pickup_note=(eligible[0]["pickup_note"] if eligible else international.NOTE)
                 if hub_code and mode == "airport_arrival" else None,
-                instructions="Recommend only the returned recommended_offer. If absent, "
-                "do not recommend a flight. Include the midnight reminder. Show a line for each "
-                "hub outside the top five with its best option, reason excluded, or search gap. "
-                "Never imply availability on another date. Flag arrivals the day before. "
+                instructions=("Show the partial flight table and disclose outstanding searches. "
+                "Do not recommend a flight from partial results." if partial else
+                "Return the interactive table and stop. Do not recommend a flight in this turn. "
+                "Display is unconfirmed. Only on a later request from the table or after the traveller "
+                "confirms seeing it, explain the first eligible row, including dates, midnight reminder "
+                "and any coverage gaps. Never pick a flight without an eligible row. "
                 "If the results widget fails, show a Markdown table of up to five eligible flights "
-                "with dates, fares, connections and border alerts from these results. Do not rerun the search.",
+                "with dates, fares, connections and border alerts from these results. Do not rerun the search."),
                 coverage=coverage,
                 buffer_min=buffer_min, late_margin_min=late_margin_min, labels=LABELS,
                 passport_assumption=_assumption(passport, egate) if queue is not None and not hub_code else None,
                 results=results, missing=missing,
-                recommended=eligible[0]["flights"] if eligible else None, attribution=services.ATTRIBUTION,
+                recommended=eligible[0]["flights"] if eligible and not partial else None, attribution=services.ATTRIBUTION,
                 errors=[{"source": r["source"], "reason": r["reason"]}
                         for r in results if r["status"] == "unavailable"],
                 note=(coverage["action"] if coverage else "Standalone comparison. Search coverage unreported.")

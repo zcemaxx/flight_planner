@@ -154,9 +154,10 @@ function render(data){
     box.append(summary,detail);return box;
   }
   const top=group(root,'section');
-  if(coverage&&!coverage.ready_to_compare)top.append(el('p','notice',data.note||'Waiting for provider searches.'));
+  const pending=coverage&&(!coverage.ready_to_compare||coverage.retry_searches?.length);
+  if(pending)top.append(el('p','notice',rows.length?'Partial results. Some searches are still pending.':'Waiting for provider searches.'));
   if(rows.length){
-    const name=el('h2','','Recommended'),rank={cost:'fare',arrival_day:'arrival day',connections:'connections',duration:'duration',deadline:'time to spare',queue:'shortest queue'};
+    const name=el('h2','','Flight options'),rank={cost:'fare',arrival_day:'arrival day',connections:'connections',duration:'duration',deadline:'time to spare',queue:'shortest queue'};
     const controls=group(top,'spread',name,el('span','small',join(data.landing_period!=='any'&&data.landing_period,'Ranked by '+(rank[data.rank_by]||'provider'))));
     if(eligible.some(r=>r.border_alert)){
       const forecast=eligible.find(r=>r.border_alert?.lane)?.border_alert;
@@ -175,7 +176,7 @@ function render(data){
       }
     }
     const nav=el('nav'), list=el('div');list.id='list';nav.setAttribute('aria-label','Filter flight results');
-    const sets=[['Top '+Math.min(5,eligible.length),eligible.slice(0,5),'Recommended'],
+    const sets=[['Top '+Math.min(5,eligible.length),eligible.slice(0,5),'Flight options'],
       ['Direct',rows.filter(r=>!r.hub)],['All',rows],['Review',rows.filter(r=>r.status==='review')],
       ['Excluded',rows.filter(r=>r.status==='excluded')],['Unavailable',rows.filter(r=>r.status==='unavailable')]];
     for(const [label,items,heading] of sets){
@@ -202,7 +203,15 @@ function render(data){
     if(!eligible.length)top.append(el('p','notice','No qualifying flight yet. Check the reasons below.'));
     else if(eligible[0].midnight_reminder)top.append(el('p','notice',eligible[0].midnight_reminder));
     top.append(list);nav.firstChild.click();
-  }else if(!coverage||coverage.ready_to_compare)top.append(el('p','empty','No dated offers supplied.'));
+    if(!preview && eligible.length && !pending){
+      const ask=el('button','','Recommend a flight');
+      ask.type='button';
+      ask.onclick=()=>follow(ask,'I have reviewed the Triplanner flight table. Recommend the first eligible flight from this comparison, across all options. Explain the trade-offs, any search gaps and local dates. Reuse these results without a new search. Table reference '+JSON.stringify({
+        departure:eligible[0].departure_local,airport:eligible[0].airport,landing:landing(eligible[0]),rank:data.rank_by
+      }));
+      group(top,'spread',ask,el('small','','Uses all eligible flights'));
+    }
+  }else if(!pending)top.append(el('p','empty','No dated offers supplied.'));
   const section=group(root,'section hubs');
   group(section,'spread',el('h2','','Transfer hubs'),el('span','small','Select a hub for details'));
   for(const [code,info] of Object.entries(hubs)){
