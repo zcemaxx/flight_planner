@@ -30,7 +30,7 @@ class Planning(unittest.TestCase):
     def test_thursday_morning_not_previous_day(self):
         search = FlightSearch(origin="Shanghai", airport="LHR", arrival_date="2026-12-24",
                               departure_date="2026-12-24", passengers={}, checked_bags=False,
-                              providers=["Trip.com"], fare_direct=["2026-12-23/direct-LHR","2026-12-24/direct-LHR"], landing_period="morning", max_fare=420)
+                              providers=["Trip.com"], landing_period="morning", max_fare=420)
         offers = [offer(flights="CA847"), offer(1,departure_local="2026-12-23 02:25",
                   landing_local="2026-12-23 07:10"), offer(2,fare=300,landing_local="2026-12-24 13:00"),
                   offer(3,fare=500)]

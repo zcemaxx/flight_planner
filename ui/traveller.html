@@ -73,14 +73,6 @@ h1{max-width:62%;overflow-wrap:anywhere;text-wrap:balance}
 @media(max-width:520px){header,form,section{padding:16px}header svg.scene{right:0;opacity:.92;width:54%}form{gap:12px}.row{gap:10px}input:not([type=checkbox],[type=radio]),select{font-size:14px;padding:0 8px}.wide{grid-template-columns:1fr}h1{font-size:22px}.stepper button{width:33px}.stepper{font-size:14px}}
 @media(max-width:370px){.stepper button{width:28px}.stepper{font-size:13px}form,section{padding:12px}.row{gap:8px}.choices label{font-size:13px}}
 @media(prefers-color-scheme:dark){:root{--paper:#11282c;--ink:#edf6f6;--faint:#b0c7c9;--stroke:#405a60;--quiet:#1b3a3a;--accent:#8aead2;--cta:#8aead2;--on:#08343b}body.demo{background:#0d1b1e}}
-
-.route-progress{width:100%;border-collapse:collapse;font-size:13px;text-align:left}
-.route-progress caption{text-align:left;font-weight:600;padding:8px 0}
-.route-progress th,.route-progress td{text-align:left;padding:10px 5px;border-bottom:1px solid var(--line,var(--stroke));vertical-align:top}
-.route-progress summary,.route-progress+details summary{cursor:pointer;display:list-item;padding:0}
-.route-progress p,.route-progress+details p{font-size:13px;margin:8px 0}
-.route-progress+details{padding:12px 0;max-height:300px;overflow:auto}
-@media(max-width:440px){.route-progress tr:has(details[open]) td{overflow-wrap:anywhere}.route-progress{font-size:12px}}
 </style>
 </head>
 <body>
@@ -204,15 +196,14 @@ h1{max-width:62%;overflow-wrap:anywhere;text-wrap:balance}
 <div class="row"><label>Children<input id="children" type="number" min="0" value="0" required></label><label>Infants<input id="infants" type="number" min="0" value="0" required></label></div></details>
 <div class="row wide" id="preferences">
 <label id="borderField"><span id="borderTitle">UK passport control</span><select id="border"><option value="">Unsure · staffed queue</option><option value="staffed">Staffed queue</option><option value="egate">I can use eGates</option></select></label>
-<label id="sortField">Sort flights by<select id="rank"><option value="cost">Lowest fare</option><option value="duration">Shortest flight time</option><option value="queue">Shortest queue</option><option value="connections">Fewest connections</option><option value="arrival_day">Arrive on the day</option><option value="door_arrival">Earliest door arrival on the day</option><option value="deadline">Most time to spare</option></select></label>
+<label id="sortField">Sort flights by<select id="rank"><option value="cost">Lowest fare</option><option value="duration">Shortest flight time</option><option value="queue">Shortest queue</option><option value="connections">Fewest connections</option><option value="arrival_day">Arrive on the day</option><option value="deadline">Most time to spare</option></select></label>
 <label id="walkField" hidden>Walk from hall to pickup (min)<input id="walk" type="number" min="0" max="240" value="10" required></label>
 </div>
 <button type="submit" class="primary" id="confirm"><span>Confirm and search</span><svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 10h14m-6-6 6 6-6 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg></button>
-<p class="foot" id="foot" aria-live="polite">Flight searches check routes with Triplanner before sending details to chat. No booking or payment.</p>
+<p class="foot" id="foot">Sends these details to your chat. No booking or payment.</p>
 </form>
 <section hidden aria-live="polite" id="done">
 <h2 id="title" tabindex="-1"></h2><p id="details"></p>
-<div id="progress"></div>
 <div class="datebox" id="example" hidden></div>
 <label id="manual" hidden>Copy this into the conversation<textarea readonly id="reply"></textarea></label>
 <button class="secondary" id="edit">Edit details</button>
@@ -221,7 +212,6 @@ h1{max-width:62%;overflow-wrap:anywhere;text-wrap:balance}
 </main>
 <script>
 'use strict';
-// ROUTE_PROGRESS
 const $=id=>document.getElementById(id), form=document.querySelector('form');
 const preview=window===parent, day=$('day'), rank=$('rank');
 const fmt=new Intl.DateTimeFormat('en-GB',{weekday:'short',day:'numeric',month:'short',timeZone:'UTC'});
@@ -346,7 +336,7 @@ function refresh(){
   $('borderTitle').textContent=london?'UK passport control':'Passport control';
   $('less').disabled=adults<=1;
   $('adults').value=adults+(adults===1?' adult':' adults');
-  for(const opt of rank.options)opt.disabled=(!by&&['arrival_day','deadline','door_arrival'].includes(opt.value))||(!lane&&opt.value==='queue');
+  for(const opt of rank.options)opt.disabled=(!by&&['arrival_day','deadline'].includes(opt.value))||(!lane&&opt.value==='queue');
   if(rank.selectedOptions[0]?.disabled)rank.value='cost';
   $('arrivalNote').textContent=!city?'Choose your destination city.':!enabledAirports().length?'Coming soon. This city isn’t covered yet.':
     !lane?'Passport control uses a provisional allowance. Queue forecasts are unavailable.':
@@ -416,7 +406,7 @@ form.oninput=e=>{
 };
 form.addEventListener('invalid',e=>{if(e.target.closest('details'))$('family').open=true},true);
 $('edit').onclick=()=>{sent=false;form.hidden=false;$('done').hidden=true;refresh()};
-function travellerDetails(){
+function confirmation(){
   const booked=known(), door=modes.value==='door_to_door', by=door&&form.elements.goal.value==='by';
   const data={mode:modes.value,destination_city:cityName(),checked_bags:form.elements.bags.value==='yes'};
   if(!$('border').disabled&&$('border').value)data.egate=$('border').value==='egate';
@@ -442,35 +432,24 @@ function travellerDetails(){
     }
     if($('budget').value){data.max_fare=+$('budget').value;data.currency='GBP'}
   }
-  return data;
+  return 'Confirmed Triplanner '+(booked?'arrival':'search')+' · '+JSON.stringify(data);
 }
-function confirmation(data,discovery){
-  if(data.flight_number)return 'Confirmed Triplanner arrival · '+JSON.stringify(data);
-  const next=discovery?.historical_count
-    ?'Triplanner find_flights completed. Use the historical shortlist. Repeat find_flights with price_history=true and accessible providers, omitting route_legs and route_outcomes. Check actual dates and prices with the returned tasks. Verify each leg against dated sources. Only show final passenger_results from compare_itineraries.'
-    :discovery
-    ?'Triplanner find_flights completed. Attempt every pending_routes ID now using published timetables. Include every hub. Only show final passenger_results with matched schedules and prices. Use observed flights only as leads. Return all dated legs and explicit outcomes for missing routes to find_flights.'
-    :'Run Triplanner find_flights first.';
-  return 'Confirmed Triplanner search. '+next+' Only check fares after find_flights returns stage=pricing. '+
-    JSON.stringify({traveller:data,discovery});
-}
-function finish(title,details,reply=''){
-  const manual=!!reply;
+function finish(title,details,manual=false){
   form.hidden=true; $('done').hidden=false; $('title').textContent=title;
-  $('details').textContent=details; $('manual').hidden=!manual; $('reply').value=reply;
+  $('details').textContent=details; $('manual').hidden=!manual; $('reply').value=confirmation();
   $('sampleResults').hidden=!preview||known()||cityName().toLowerCase()!=='london';
   $('edit').hidden=!preview&&!manual;
   $('example').hidden=!preview||!day.value||known()||form.elements.basis.value==='departure';
   if(!$('example').hidden) $('example').textContent='Midnight example · For a 02:25 flight on '+dateLabel(day.value)+', plan to go to the airport the evening of '+dateLabel(day.value,-1)+'. The ticket date is '+dateLabel(day.value)+'. This is a timing example only.';
   $('title').focus();
 }
-let next=0, hostOrigin, initialized=false, ready;
+let next=0, hostOrigin, initialized=false;
 const waiting=new Map();
 function send(message){ parent.postMessage({jsonrpc:'2.0',...message},hostOrigin||'*') }
-function request(method,params,timeout=12000){
+function request(method,params){
   return new Promise((resolve,reject)=>{
     const id=++next;
-    const timer=setTimeout(()=>{waiting.delete(id);reject(new Error('No response'))},timeout);
+    const timer=setTimeout(()=>{waiting.delete(id);reject(new Error('No response'))},12000);
     waiting.set(id,response=>{
       clearTimeout(timer);waiting.delete(id);
       if(response.error || response.result?.isError) reject(new Error('Request failed'));
@@ -479,106 +458,27 @@ function request(method,params,timeout=12000){
     send({id,method,params});
   });
 }
-// Send only search inputs. Ranking, addresses and transport belong to the later comparison.
-function discoveryArgs(data){
-  const fields=['origin','destination_city','mode','airport','arrival_date','date','arrive_by',
-    'landing_period','flex_days','max_fare','passengers','checked_bags','egate'];
-  return Object.fromEntries(fields.filter(k=>data[k]!==undefined).map(k=>[k,data[k]]));
-}
-async function discover(data){
-  const args=discoveryArgs(data);
-  let result;
-  if(initialized){
-    result=await request('tools/call',{name:'find_flights',arguments:args},60000);
-  }else if(window.openai?.callTool){
-    let timer;
-    try{
-      result=await Promise.race([window.openai.callTool('find_flights',args),
-        new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error('No response')),60000)})]);
-    }finally{clearTimeout(timer)}
-  }else throw new Error('No tool bridge');
-  const output=result?.structuredContent??result?.toolOutput??result;
-  const hubs=output?.discovery?.allowed_hubs, dates=output?.departure_dates, airports=output?.arrival_airports;
-  const iata=value=>typeof value==='string'&&/^[A-Z]{3}$/.test(value);
-  if(result?.isError||output?.reason||output?.stage!=='discovery'||output.pricing_ready!==false||
-     output.backend_requests!==0||output.search?.origin?.trim()!==args.origin||
-     !Array.isArray(dates)||!dates.includes(args.date||args.arrival_date||args.arrive_by?.slice(0,10))||
-     !dates.every(d=>/^\d{4}-\d{2}-\d{2}$/.test(d))||
-     !Array.isArray(airports)||!airports.length||!airports.every(iata)||
-     (args.airport&&!airports.includes(args.airport))||
-     !hubs||typeof hubs!=='object'||Array.isArray(hubs)||
-     !Object.entries(hubs).every(([h,aps])=>iata(h)&&Array.isArray(aps)&&aps.every(ap=>airports.includes(ap)))||
-     !output.search_plan||Object.values(output.search_plan).some(t=>t.provider!=='published schedules'))
-    throw new Error('Invalid discovery response');
-  // Never forward free-form tool output, third-party instructions or prices into a user message.
-  const observed=output.discovery.observed;
-  const numbers=xs=>xs.filter(x=>typeof x==='string'&&/^[A-Z0-9]{2,3}\s?\d{1,4}[A-Z]?$/.test(x));
-  const valid=row=>iata(row.origin)&&airports.includes(row.airport);
-  const direct=observed.direct.filter(valid).map(({origin,airport,flights})=>({origin,airport,flights:numbers(flights)}));
-  const transfers=observed.transfers.filter(row=>valid(row)&&hubs[row.hub]?.includes(row.airport))
-    .map(({origin,hub,airport,inbound,onward})=>({origin,hub,airport,inbound:numbers(inbound),onward:numbers(onward)}));
-  const timetable_tasks=Object.values(output.search_plan).map(t=>t.id);
-  const pending_routes=output.pending_routes;
-  if(!timetable_tasks.every(id=>typeof id==='string'&&/^(?:\d{4}-\d{2}-\d{2}\/)?(?:direct|general|[A-Z]{3})-[A-Z]{3}$/.test(id))||
-     !Array.isArray(pending_routes)||!pending_routes.every(id=>timetable_tasks.includes(id)))
-    throw new Error('Invalid timetable tasks');
-  const history=output.discovery.historical;
-  const summary={stage:'discovery',departure_dates:dates,arrival_airports:airports,allowed_hubs:hubs,
-    observed:{direct,transfers},timetable_tasks,pending_routes};
-  if(Array.isArray(history?.candidates)&&Number.isSafeInteger(history.preferred_count)){
-    summary.historical_count=history.preferred_count;
-
-  }
-  return summary;
-}
 async function submitDetails(e){
   e.preventDefault();
-  if(busy||sent||form.hidden||$('confirm').disabled||!form.reportValidity())return;
+  if(busy||sent||form.hidden||$('confirm').disabled||!form.reportValidity()) return;
   for(const key of ['origin','destination_city','customCity','destination']){
     if($(key).disabled)continue;
     if(!$(key).value.trim()){ $(key).setCustomValidity('Enter a place.'); $(key).reportValidity(); return }
   }
   dirty=true;
-  const data=travellerDetails(), booked=known();
-  let text=confirmation(data), discovery;
+  const text=confirmation();
   if(preview){finish('Search preview',text+'\n\nPreview only. Nothing was sent.');return}
-  $('progress').replaceChildren();
   busy=$('confirm').disabled=true;
-  form.inert=true;
   try{
-    if(!booked){
-      $('foot').textContent='Checking routes with Triplanner...';
-      try{
-        if(!initialized&&!window.openai?.callTool)await ready;
-        discovery=await discover(data);
-        routeProgress($('progress'));
-        form.hidden=true;
-        $('done').hidden=false;
-        $('title').textContent='Routes checked';
-        $('details').textContent='Checking schedules and prices…';
-        $('edit').hidden=true;
-        $('manual').hidden=true;
-        $('example').hidden=true;
-        text=confirmation(data,discovery);
-      }catch{
-        finish('Route check incomplete','No fare search started. Edit and retry, or copy the request below into chat.',text);
-        return;
-      }
-    }
-    $('foot').textContent='Sending details to chat...';
-    if(initialized)await request('ui/message',{role:'user',content:[{type:'text',text}]});
-    else if(window.openai?.sendFollowUpMessage)await window.openai.sendFollowUpMessage({prompt:text});
+    if(initialized) await request('ui/message',{role:'user',content:[{type:'text',text}]});
+    else if(window.openai?.sendFollowUpMessage) await window.openai.sendFollowUpMessage({prompt:text});
     else throw new Error('No host bridge');
     sent=true;
-    finish(discovery?'Search submitted':'Sent to chat',discovery?'Your flight comparison will appear in chat.':'Your arrival details are in the conversation.');
+    finish('Sent to chat',text);
     try {await window.openai?.setWidgetState?.({submitted:true})}catch{}
   }catch{
-    finish('Check your chat','If your confirmation did not appear, paste the details below to continue.',text);
-  }finally{
-    form.inert=false;busy=false;
-    $('foot').textContent='Flight searches check routes with Triplanner before sending details to chat. No booking or payment.';
-    refresh();
-  }
+    finish('Check your chat', 'If your confirmation didn’t appear, paste the details below to continue.',true);
+  }finally{busy=false;refresh()}
 }
 form.onsubmit=submitDetails;
 $('confirm').onclick=submitDetails;
@@ -605,7 +505,7 @@ if(preview){
     else if(m.method==='ui/notifications/tool-input') fill(m.params?.arguments);
   });
   const resize=()=>send({method:'ui/notifications/size-changed',params:{height:Math.ceil(document.body.getBoundingClientRect().height)}});
-  ready=request('ui/initialize',{appInfo:{name:'triplanner',version:'1.9.8'},appCapabilities:{},protocolVersion:'2026-01-26'})
+  request('ui/initialize',{appInfo:{name:'triplanner',version:'1.9.9'},appCapabilities:{},protocolVersion:'2026-01-26'})
     .then(()=>{
       initialized=true; send({method:'ui/notifications/initialized'});
       new ResizeObserver(resize).observe(document.body);

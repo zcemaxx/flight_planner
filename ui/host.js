@@ -46,6 +46,6 @@ if(!preview){
       received=true;render(m.params.structuredContent);
     }
   });
-  send({id:1,method:'ui/initialize',params:{appInfo:{name:'triplanner-results',version:'1.9.8'},appCapabilities:{},protocolVersion:'2026-01-26'}});
+  send({id:1,method:'ui/initialize',params:{appInfo:{name:'triplanner-results',version:'1.9.9'},appCapabilities:{},protocolVersion:'2026-01-26'}});
   setTimeout(()=>{if(!received&&window.openai?.toolOutput)render(window.openai.toolOutput)},1500);
 }
